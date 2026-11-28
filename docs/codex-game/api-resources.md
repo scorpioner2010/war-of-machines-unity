@@ -11,6 +11,7 @@ Current owner scripts:
   - `RAV_API_BASE` is the primary endpoint variable. `WOM_API_BASE` remains a compatibility fallback; `API_BASE` and the `-apiBase`/`--api-base` command-line override remain available for explicit local/test routing.
 - `Assets/Game/Scripts/API/Endpoints/*.cs`
   - Endpoint managers for leaderboard, maps, matches, players, register, user vehicles, vehicles.
+  - `UserVehiclesManager.Sell` calls authenticated `POST /user-vehicles/me/sell/{vehicleId}` and returns the backend's `refundBolts`/`newBolts` result. The backend refunds `max(0, PurchaseCost / 2)`, rejects selling the last owned vehicle, and chooses a replacement active vehicle if the API receives an active vehicle; the main-menu UI intentionally exposes the action only for non-selected robots.
   - `PlayersManager.GetMyStatistics` calls authenticated `GET /players/me/statistics` and deserializes the server's overall and per-played-vehicle aggregates.
   - `MatchesManager` maps the match reward response fields `xpEarned`, `bolts`, `freeXp`, `mmrDelta`, and `rewardsCalculated`. The boolean is required because JSON's omitted numeric fields deserialize as zero in Unity; only a `true` value makes a per-match reward displayable as authoritative.
 - `Assets/Game/Scripts/API/ServerManagers/ProfileServer.cs`

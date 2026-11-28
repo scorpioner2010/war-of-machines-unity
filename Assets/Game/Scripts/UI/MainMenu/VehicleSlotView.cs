@@ -15,6 +15,7 @@ namespace RAV.Scripts.UI.MainMenu
         private int _vehicleId;
         private VehicleSlotVehicleData _vehicleData;
         private Action<int> _onVehicleSelected;
+        private Action<VehicleSlotVehicleData> _onVehicleSellRequested;
 
         public int SlotIndex { get; private set; }
         public bool HasVehicle => _vehicle != null;
@@ -31,6 +32,7 @@ namespace RAV.Scripts.UI.MainMenu
             _vehicleId = 0;
             _vehicleData = null;
             _onVehicleSelected = null;
+            _onVehicleSellRequested = null;
 
             if (_vehicle != null)
             {
@@ -45,7 +47,10 @@ namespace RAV.Scripts.UI.MainMenu
             }
         }
 
-        public bool TryUpdateVehicle(VehicleSlotVehicleData data, Action<int> onVehicleSelected)
+        public bool TryUpdateVehicle(
+            VehicleSlotVehicleData data,
+            Action<int> onVehicleSelected,
+            Action<VehicleSlotVehicleData> onVehicleSellRequested)
         {
             if (_vehicle == null || data == null || _vehicleId != data.VehicleId)
             {
@@ -54,7 +59,9 @@ namespace RAV.Scripts.UI.MainMenu
 
             _vehicleData = data;
             _onVehicleSelected = onVehicleSelected;
+            _onVehicleSellRequested = onVehicleSellRequested;
             _vehicle.Apply(data);
+            _vehicle.SetSellAction(_onVehicleSellRequested);
 
             if (slotButton != null)
             {
@@ -66,7 +73,11 @@ namespace RAV.Scripts.UI.MainMenu
             return true;
         }
 
-        public void PlaceVehicle(VehicleItemView vehicle, VehicleSlotVehicleData data, Action<int> onVehicleSelected)
+        public void PlaceVehicle(
+            VehicleItemView vehicle,
+            VehicleSlotVehicleData data,
+            Action<int> onVehicleSelected,
+            Action<VehicleSlotVehicleData> onVehicleSellRequested)
         {
             if (vehicle == null || data == null)
             {
@@ -82,10 +93,12 @@ namespace RAV.Scripts.UI.MainMenu
             _vehicleId = data.VehicleId;
             _vehicleData = data;
             _onVehicleSelected = onVehicleSelected;
+            _onVehicleSellRequested = onVehicleSellRequested;
 
             Transform root = vehicleRoot != null ? vehicleRoot : transform;
             _vehicle.transform.SetParent(root, false);
             _vehicle.Apply(data);
+            _vehicle.SetSellAction(_onVehicleSellRequested);
 
             if (slotButton != null)
             {
@@ -112,6 +125,9 @@ namespace RAV.Scripts.UI.MainMenu
         public string Name;
         public Sprite Icon;
         public bool IsSelected;
+        public bool HasSalePrice;
+        public int PurchaseCost;
+        public int SalePrice;
         public string FactionName;
         public string Class;
         public int Level;
@@ -139,6 +155,10 @@ namespace RAV.Scripts.UI.MainMenu
             {
                 return;
             }
+
+            PurchaseCost = Mathf.Max(0, vehicle.purchaseCost);
+            SalePrice = PurchaseCost / 2;
+            HasSalePrice = true;
 
             if (string.IsNullOrEmpty(Name))
             {

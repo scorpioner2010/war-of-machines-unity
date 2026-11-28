@@ -1,3 +1,4 @@
+using System;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -10,6 +11,25 @@ namespace RAV.Scripts.UI.MainMenu
         [SerializeField] private TMP_Text nameText;
         [SerializeField] private GameObject selectedMarker;
         [SerializeField] private VehicleBlink vehicleBlink;
+        [SerializeField] private Button sellButton;
+
+        private VehicleSlotVehicleData _vehicleData;
+        private Action<VehicleSlotVehicleData> _onSellRequested;
+
+        public void SetSellAction(Action<VehicleSlotVehicleData> onSellRequested)
+        {
+            _onSellRequested = onSellRequested;
+            if (sellButton == null)
+            {
+                return;
+            }
+
+            sellButton.onClick.RemoveListener(OnSellClicked);
+            if (_onSellRequested != null)
+            {
+                sellButton.onClick.AddListener(OnSellClicked);
+            }
+        }
 
         public void Apply(VehicleSlotVehicleData data)
         {
@@ -17,6 +37,8 @@ namespace RAV.Scripts.UI.MainMenu
             {
                 return;
             }
+
+            _vehicleData = data;
 
             string displayName = string.IsNullOrEmpty(data.Name) ? "Vehicle" : data.Name;
             name = displayName;
@@ -41,6 +63,23 @@ namespace RAV.Scripts.UI.MainMenu
             {
                 vehicleBlink.SetBlinking(data.IsSelected);
             }
+
+            if (sellButton != null)
+            {
+                bool canSell = !data.IsSelected;
+                sellButton.gameObject.SetActive(canSell);
+                sellButton.interactable = canSell;
+            }
+        }
+
+        private void OnSellClicked()
+        {
+            if (_vehicleData == null || _vehicleData.IsSelected || _onSellRequested == null)
+            {
+                return;
+            }
+
+            _onSellRequested.Invoke(_vehicleData);
         }
     }
 }

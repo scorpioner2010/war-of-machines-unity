@@ -63,6 +63,12 @@ namespace RAV.Scripts.UI.Settings
         
         public void SetData(SettingsModel model)
         {
+            if (LanguageDropdown != null)
+            {
+                LanguageDropdown.SetValueWithoutNotify(GetLanguageIndex(model != null ? model.Language : "English"));
+                LanguageDropdown.RefreshShownValue();
+            }
+
             if (ServerCrosshairToggle != null)
             {
                 _suppressServerCrosshairEvent = true;

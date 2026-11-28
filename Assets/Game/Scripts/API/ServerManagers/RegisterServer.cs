@@ -2,6 +2,7 @@ using Cysharp.Threading.Tasks;
 using FishNet.Connection;
 using FishNet.Object;
 using FishNet.Transporting;
+using RAV.Scripts.API.Authentication;
 using RAV.Scripts.API.Endpoints;
 using RAV.Scripts.Diagnostics;
 using RAV.Scripts.MenuController;
@@ -18,18 +19,11 @@ namespace RAV.Scripts.API.ServerManagers
     {
         [SerializeField] private TMP_InputField userLoginInputField;   
         [SerializeField] private TMP_InputField userPasswordInputField;  
+        [SerializeField] private Toggle saveLoginInfoToggle;
         
         [SerializeField] private Button loginButton;
         [SerializeField] private Button registerButton; 
         
-        private const string LastLoginName = "LastLogin";
-
-        public static string LastLogin
-        {
-            get => PlayerPrefs.GetString(LastLoginName, string.Empty);
-            set => PlayerPrefs.SetString(LastLoginName, value);
-        }
-
         public override void OnStartServer()
         {
             base.OnStartServer();
@@ -71,9 +65,16 @@ namespace RAV.Scripts.API.ServerManagers
 
             loginButton.onClick.AddListener(LoginButtonClicked);
             registerButton.onClick.AddListener(RegisterButtonClicked);
-            
-            userLoginInputField.text = LastLogin;
-            userPasswordInputField.text = string.Empty;
+
+            if (saveLoginInfoToggle != null)
+            {
+                saveLoginInfoToggle.onValueChanged.AddListener(SaveLoginInfoToggleChanged);
+                saveLoginInfoToggle.SetIsOnWithoutNotify(SavedLoginInfoStore.IsEnabled);
+            }
+
+            SavedLoginInfo savedLoginInfo = SavedLoginInfoStore.Load();
+            userLoginInputField.text = savedLoginInfo.Login;
+            userPasswordInputField.text = savedLoginInfo.Password;
             
         }
 
@@ -88,6 +89,16 @@ namespace RAV.Scripts.API.ServerManagers
             {
                 registerButton.onClick.RemoveListener(RegisterButtonClicked);
             }
+
+            if (saveLoginInfoToggle != null)
+            {
+                saveLoginInfoToggle.onValueChanged.RemoveListener(SaveLoginInfoToggleChanged);
+            }
+        }
+
+        private void SaveLoginInfoToggleChanged(bool isOn)
+        {
+            SavedLoginInfoStore.SetEnabled(isOn);
         }
 
         private void LoginButtonClicked()
@@ -123,6 +134,14 @@ namespace RAV.Scripts.API.ServerManagers
                         "token_received", !string.IsNullOrEmpty(result.token),
                         "expires_at", result.expiresAtUtc);
                     ClientAuthenticationState.SetSession(result.token, result.refreshToken, result.expiresAtUtc);
+                    if (saveLoginInfoToggle != null && saveLoginInfoToggle.isOn)
+                    {
+                        SavedLoginInfoStore.Save(userLogin, password);
+                    }
+                    else
+                    {
+                        SavedLoginInfoStore.Clear();
+                    }
                     MenuManager.CloseMenu(MenuType.Auth);
                     MenuManager.OpenMenu(MenuType.MainMenu);
                 }
@@ -155,10 +174,6 @@ namespace RAV.Scripts.API.ServerManagers
                     Popup.ShowText(result.message, Color.red);
                 }
 
-                if (result.isSuccess)
-                {
-                    LastLogin = userLoginInputField != null ? userLoginInputField.text.Trim() : string.Empty;
-                }
             }
         }
     }

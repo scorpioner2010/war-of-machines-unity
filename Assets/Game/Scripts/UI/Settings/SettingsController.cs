@@ -24,6 +24,7 @@ namespace RAV.Scripts.UI.Settings
                 _model.GameplayMouseSensitivity,
                 _model.SniperMouseSensitivity,
                 true);
+            ClientDropdownScrollSettings.ApplyToLoadedDropdowns(_model.DropdownScrollSensitivity);
             ApplyFramePacing();
         }
         
@@ -89,6 +90,7 @@ namespace RAV.Scripts.UI.Settings
 
         public void HandleMouseSensitivityChanged(float value)
         {
+            _model.MouseSensitivity = ClientGameplaySettings.ClampMouseSensitivity(value);
             HandleGameplayMouseSensitivityChanged(value);
         }
 
@@ -102,6 +104,12 @@ namespace RAV.Scripts.UI.Settings
         {
             _model.SniperMouseSensitivity = ClientGameplaySettings.ClampMouseSensitivity(value);
             ClientGameplaySettings.SetSniperMouseSensitivity(_model.SniperMouseSensitivity);
+        }
+
+        public void HandleDropdownScrollSensitivityChanged(float value)
+        {
+            _model.DropdownScrollSensitivity = ClientDropdownScrollSettings.Clamp(value);
+            ClientDropdownScrollSettings.Set(_model.DropdownScrollSensitivity);
         }
 
         public void HandleInvertXAxisChanged(bool isOn)

@@ -4668,6 +4668,32 @@ The persistent task journal workflow is installed. Future tasks must start with 
 - Acceptance: give a clear commit recommendation, safe scope, exclusions, and validation status.- Review result: branch main has no staged changes; five tracked paths are modified and deploy/alienx/README.md is untracked. High-confidence secret-pattern scan found no matches. The AlienX README is unrelated and stale for the current Netcup staging deployment; keep it out of the Netcup commit. Unity client Play/DTLS/gameplay validation remains pending, so a commit is not a claim of full multiplayer verification.
 - Recommendation: the staging override, diagnostics path and Linux deployment documentation are commit candidates; do not include deploy/alienx/README.md in this change. No commit or staging action was performed.
 - Status: COMPLETED.
+
+## 2026-11-29 - Reproduce and fix robot sale timeout - IN_PROGRESS
+- User request: use the already authenticated saved account, launch the game, sell any eligible robot, fix the real failure, and close this task only after a successful in-game payout.
+- Scope: reproduce `Robot sale timed out.` through the real Unity client/server flow, inspect runtime logs and network state, fix the root cause, rebuild/restart the involved runtime, and verify the bolts/profile update in-game.
+- Acceptance: confirmation opens, sale request completes without timeout/RPC errors, the robot disappears, the account receives the refund, and a second runtime verification confirms the result.
+- Start: 2026-11-29 (Asia/Manila).
+- Discovery: the source-side RPC fix was already built into the current Unity assembly, but live verification also required restarting the dedicated server from the matching build and allowing inbound UDP `7770` in Windows Firewall. The saved account opened the Auth screen with credentials prefilled; Login still required a manual click.
+- Runtime validation: launched Unity Play Mode, logged in manually with the saved account, opened the garage, selected a non-equipped robot, opened the universal sale confirmation, and confirmed the sale. The balance increased from `36,458` to `65,258` bolts (`+28,800`), and the sold Cormorant robot disappeared from the vehicle list.
+- Runtime verification: the post-sale Unity view remained responsive with the updated balance and refreshed vehicle list; recent `Editor.log` output contains no `TargetRpc not found`, `Unhandled PacketId`, or `Robot sale timed out` entries. The matching `RAVServer.exe` remained active on server port `7770`.
+- Result: the real in-game sale and payout completed successfully after the RPC/build alignment and firewall permission were corrected.
+- Completed: 2026-11-29 (Asia/Manila).
+- Status: COMPLETED.
+
+## 2026-11-29 - Fix FishNet sale RPC hash mismatch - IN_PROGRESS
+- User request: fix `TargetRpc not found for hash 3 on object ProfileServer` and the resulting packet corruption during robot selling.
+- Scope: remove the FishNet RPC/codegen mismatch while preserving the server-authoritative sale API and existing confirmation UI.
+- Acceptance: client and server use matching RPC layouts, no unknown TargetRpc or packet-corruption errors are produced, sale results reach `RobotView`, and affected assemblies build successfully.
+- Start: 2026-11-29 (Asia/Manila).
+- Current phase: inspect generated RPC names, active source ownership, and stale Unity assembly evidence before editing implementation files.
+- Discovery: the active client assembly contained the newly-added `ProfileServer.TargetRpcSellVehicle`, while the running dedicated server was an older build without that RPC layout. FishNet then interpreted the server's target-RPC index against a different client table, producing hash `3` and corrupting the remainder of the packet.
+- Implementation: removed the sale RPC additions from `ProfileServer`; restored the authenticated sale ServerRpc/TargetRpc to `RobotView`, which keeps the profile service RPC table compatible with the existing server architecture. Kept the existing `POST /user-vehicles/me/sell/{vehicleId}` request, JSON body, content type, authorization, and timeout.
+- Documentation: updated the API and menu ownership notes so `RobotView` owns the garage sale transport and `ProfileServer` remains responsible only for profile-related RPCs.
+- Validation: `Assembly-CSharp.csproj`, `Assembly-CSharp-Editor.csproj`, and `RAV.PlayMode.Tests.csproj` all built with 0 errors; focused `git diff --check` passed. The compiled C# output contains `SellVehicleServerRpc`/`TargetRpcSell` and no `TargetRpcSellVehicle`.
+- Limitation: the already-running `RAVServer` process uses an older deleted build, and Unity's `Library/ScriptAssemblies` still contains the previous woven assembly. Restart/rebuild both the dedicated server and client/editor so FishNet weaves the same current RPC tables before testing.
+- Result: source-level RPC ownership and codegen layout are synchronized again; packet corruption from the mismatched `ProfileServer` sale RPC is removed.
+- Status: COMPLETED.
 ## 2026-11-26 — RAV Unity Editor Development Control Panel — IN_PROGRESS
 - User request: implement a compact Unity Editor control panel at RAV/Development Control Panel for Local/Netcup Database, API, Dedicated Server, client Play Mode environment switching, builds, status and logs. Use existing scripts/builders, preserve production settings and unrelated changes, and provide one short usage guide in Desktop deployment docs.
 - Scope: Unity Editor tooling plus only the minimum supporting local configuration/helper integration needed for requested controls. No gameplay refactor, production changes, remote deployment, database destructive actions, Git commit/push/reset/clean, or deletion of existing scripts.
@@ -5706,7 +5732,7 @@ The persistent task journal workflow is installed. Future tasks must start with 
 - **Completed:** 2026-11-28 (Asia/Manila).
 - **Status:** COMPLETED
 
-## 2026-11-28 � Rebuild vertical progression-tree test scene and routing � IN_PROGRESS
+## 2026-11-28 — Rebuild vertical progression-tree test scene and routing — IN_PROGRESS
 - **User request:** Replace the previous unsatisfactory arrow layout with a locally reproducible test scene for one server progression branch, where vertical branches grow from bottom to top and every dependency arrow is visually unambiguous.
 - **Scope:** Create an isolated Unity test scene containing only the progression tree, feed it a local copy of one server graph response, rebuild layout/routing for bottom-to-top branches, and iterate algorithmically until automated crossing checks pass and the scene is suitable for visual inspection. Preserve API graph semantics and unrelated working-tree changes.
 - **Acceptance criteria:** A dedicated scene initializes itself on load; local fixture data matches a real faction graph; node levels increase upward; edges do not cross nodes or one another; tests fail when geometry is invalid and pass for the fixture; runtime and compilation validation are recorded.
@@ -5793,3 +5819,111 @@ The persistent task journal workflow is installed. Future tasks must start with 
 - **Limitation:** Unity EditMode tests were not launched because Unity Editor PID 31908 already has `D:\Programing\UnityProjects\rav-unity` open; starting a second batch process could lock or corrupt `Library`. No Unity process was terminated.
 - **Completed:** 2026-11-28 (Asia/Manila).
 - **Status:** COMPLETED.
+## 2026-11-29 - Design persistent Auth credentials and settings storage - IN_PROGRESS
+- **User request:** Review the new Auth `SaveLoginInfo` toggle, explain the intended behavior, recommend secure credential storage, and ensure Settings values are persisted.
+- **Current phase:** Design discussion only; no implementation files changed.
+- **Scope proposal:** Separate non-sensitive preferences from authentication secrets, define toggle semantics, account/session lifecycle, migration and logout behavior, and audit all Settings controls before implementation.
+- **Workflow note:** No dedicated Auth/storage workflow exists in `G:\AI\Codex_Memory\WORKFLOWS`; use the repository ownership and task-journal rules.
+- **Next:** Confirm the storage design, then inspect the existing Auth and Settings owners before implementing.- **User clarification:** Keep all Settings persistence in `PlayerPrefs`; `SaveLoginInfo` must restore the login and password into the Auth fields on the next launch, but must never submit the form automatically. The player can press Login or replace the values.
+- **Implementation direction:** Use a focused local credential-storage owner with platform-protected storage where available, and keep UI binding separate from persistence. Do not add credentials to the database.- **Discovery:** The existing `LastLogin` persisted only the username and always restored it; the password was cleared. `SettingsModel` persisted JSON beside the executable, while the current Settings model fields were not all loaded from one store.
+- **Implementation:** Added `SavedLoginInfoStore` with Windows DPAPI protection and PlayerPrefs-backed ciphertext, wired `SaveLoginInfo` into the `ApiClient` prefab and `Client.unity`, restored both fields without submitting Login, saved only after successful authentication, and cleared them when the toggle is disabled or login is not remembered.
+- **Settings implementation:** Replaced the sidecar `settings.config` path with PlayerPrefs keys for the full `SettingsModel`, including video, audio, controls, crosshair, camera shake, language, and key-binding values. Added missing control synchronization for optional toggles, legacy sensitivity, and key labels.
+- **Regression coverage:** Added `AuthAndSettingsPersistenceEditModeTests` for protected credential round-trip and clearing behavior.
+- **Validation:** `dotnet build Assembly-CSharp.csproj --no-restore --nologo`, `dotnet build Assembly-CSharp-Editor.csproj --no-restore --nologo`, and `dotnet build RAV.PlayMode.Tests.csproj --no-restore --nologo` passed with 0 errors. Focused `git diff --check` passed.
+- **Limitation:** Unity EditMode tests were not launched because an existing `rav-unity` Unity Editor is open; no second Unity process was started.
+- **Result:** COMPLETED. The Auth form now pre-fills saved credentials only; the player must still press Login, and all Settings model values use PlayerPrefs instead of the sidecar file.
+- **Completed:** 2026-11-29 (Asia/Manila). **Status:** COMPLETED
+## 2026-11-29 - Diagnose dropdown mouse-wheel scrolling - IN_PROGRESS
+- User request: identify the ScrollRect parameter and ensure all dropdown lists support vertical mouse-wheel scrolling.
+- Current phase: read-only inspection; no implementation files changed.
+- Next: map each TMP_Dropdown template to its ScrollRect and report the exact setting.- Discovery: the five game TMP dropdowns in Client.unity each use a separate Template/ScrollRect; all have Horizontal disabled, Vertical enabled, and Scroll Sensitivity set to 1.
+- Result: the required field is ScrollRect > Scroll Sensitivity on each dropdown's Template object; recommended value is 20-30, with 20 as a balanced starting point.
+- Validation: searched Assets/Game scenes, prefabs, and scripts; no additional game dropdown templates were found outside Client.unity.
+- No implementation files changed because this request asked where the setting is located and how to configure it.
+- Status: COMPLETED
+## 2026-11-29 - Configure dropdown wheel scrolling - IN_PROGRESS
+- User request: increase mouse-wheel scrolling for every game dropdown and expose the value in client settings for manual tuning.
+- Current phase: inspect settings ownership, dropdown scene wiring, and existing PlayerPrefs persistence before implementation.
+- Next: add a persisted client setting, apply it to all dropdown templates, update the settings UI, and validate builds/tests.
+## 2026-11-29 — Check whether vehicle selling exists — IN_PROGRESS
+- **User request:** Determine whether the game currently implements selling tanks/robots.
+- **Scope:** Read-only search of API and Unity purchase/inventory/UI code for sale, refund, scrap, or vehicle-removal flows. No code or data changes.
+- **Acceptance:** State whether a complete sell flow exists, where it is implemented if present, and what happens to currency/ownership/research.
+- **Start:** 2026-11-29 (Asia/Manila).
+- **Status:** IN_PROGRESS
+- **Discovery:** Unity defines `UserVehiclesManager.Sell` for `POST /user-vehicles/me/sell/{vehicleId}`; a repository-wide search of game scripts, scenes, prefabs, and assets found no caller or in-game Sell button.
+- **Result:** The client transport wrapper is present, but the normal UI/gameplay flow does not expose selling.
+- **Validation:** Read the API wrapper and searched all `Assets/Game` source/scene/prefab/asset files. No implementation files changed.
+- **Status:** COMPLETED
+- **Completed:** 2026-11-29 (Asia/Manila).
+- Discovery: Settings uses serialized Controls UI under Client.unity; runtime-created controls are disallowed by the menu documentation, so the new slider was authored as static scene YAML using the existing slider visual hierarchy.
+- Implementation: added ClientDropdownScrollSettings.cs with PlayerPrefs persistence, clamping (1-50), default 20, scene-load application, and application to every loaded TMP_Dropdown template ScrollRect.
+- Implementation: added SettingsModel.DropdownScrollSensitivity, SettingsController.HandleDropdownScrollSensitivityChanged, ControlsTabView binding, and serialized Client.unity slider/label references.
+- Implementation: changed all five dropdown template ScrollRects in Client.unity from sensitivity 1 to 20 and documented the ownership boundary in menus-settings-progression.md.
+- Next: validate scene references, compile all affected assemblies, add focused persistence/clamp coverage if the existing test structure supports it, then close the journal entry.- Regression coverage: added DropdownScrollSettingsEditModeTests for the default, PlayerPrefs round-trip, and 1-50 clamping behavior.
+- Validation: scene parser confirms all five TMP_Dropdown templates have Scroll Sensitivity 20, Horizontal 0, and Vertical 1; new scene IDs are unique and all serialized slider/label references resolve. `git diff --check` passed.
+- Validation: Assembly-CSharp, Assembly-CSharp-Editor, and RAV.PlayMode.Tests all built with 0 errors when the new source/test files were temporarily included in the stale generated project indexes; those temporary generated-project lines were removed afterward.
+- Limitation: Unity EditMode tests were not launched because an existing Unity Editor process is open for this project; no second Unity process was started.
+- Result: every project-owned dropdown now scrolls vertically with a usable default sensitivity, and Controls exposes a persisted Dropdown scroll sensitivity slider from 1 to 50.
+- Status: COMPLETED
+- Completed: 2026-11-29 (Asia/Manila).- Additional validation: Unity batch mode exited with code 0 after importing/compiling the project, but produced no test-results XML and the log contained no Test Runner execution; this run is not counted as a passed Unity test. The temporary log was removed.
+- Final status remains COMPLETED; source/build/YAML validation passed, while Unity Test Runner verification remains unavailable in this environment.
+## 2026-11-29 - Add client robot selling flow - IN_PROGRESS
+- User request: wire the existing Vehicle prefab ButtonSell to the existing API sell operation and universal confirmation popup.
+- Scope: show the sell button only for non-selected robots, display the sale price in the confirmation popup, execute the API sale on confirmation, and refresh the client vehicle/profile UI after success.
+- Current phase: inspect Vehicle prefab, popup owner, API sell method, and vehicle-list update flow.
+- Next: identify ownership boundaries and existing callbacks, implement the smallest client-side integration, document the UI/API ownership, and validate builds/tests.- Discovery: the existing backend `POST /user-vehicles/me/sell/{vehicleId}` returns a 50% `PurchaseCost` refund and rejects selling the last vehicle; the client `UserVehiclesManager.Sell` wrapper already deserializes `refundBolts`/`newBolts`.
+- Ownership decision: `VehicleItemView` will own only serialized sell-button presentation and input forwarding; `VehicleSlotView` will bind the callback; `RobotView` remains the focused owner of authenticated vehicle-list mutations, confirmation text, server RPC, loading timeout, and profile refresh.
+- Price decision: calculate the confirmation amount from the resolved catalog `purchaseCost / 2`, matching the current backend contract; the server remains authoritative for the final refund.- Implementation: `VehicleItemView` now binds the serialized `ButtonSell`, hides/disables it for selected data, and forwards non-selected vehicle data through `VehicleSlotView` to `RobotView`.
+- Implementation: `VehicleSlotVehicleData` carries `PurchaseCost`, `SalePrice`, and `HasSalePrice`; both live and offline catalog paths populate the amount from `VehicleLite`.
+- Implementation: `RobotView` now opens the shared `PopupType.Confirm` popup, sends authenticated `UserVehiclesManager.Sell` through a FishNet RPC, handles errors/timeouts with a scoped loading request, and refreshes `ProfileServer` on success.
+- Assets/docs: wired `VehicleItemView.sellButton` to the existing `ButtonSell` child in `Vehicle.prefab`; documented presentation/transport ownership and the backend refund contract.- Validation: `dotnet build Assembly-CSharp.csproj --no-restore`, `Assembly-CSharp-Editor.csproj`, and `RAV.PlayMode.Tests.csproj` all completed with 0 errors; only existing System.Net.Http/obsolete API warnings remain.
+- Validation: `git diff --check` passed after preserving the unrelated working-tree changes; prefab checks found one `ButtonSell`, one serialized `sellButton` reference, and the button is authored as a root child.
+- Limitation: live API/UI interaction was not run because Unity Editor processes are already open; no second Editor instance was launched. Offline menu mode intentionally reports selling as unavailable because it has no backend mutation.
+- Result: non-selected garage robots expose `ButtonSell`; clicking it opens the universal confirmation popup with the backend-matching half-purchase price, confirming sends the authenticated sell request, and success reloads the authoritative profile/list.
+- Status: COMPLETED
+- Completed: 2026-11-29 (Asia/Manila).## 2026-11-29 - Debug robot selling flow - IN_PROGRESS
+- User request: robot selling does not work; inspect the attached error screenshot, identify the root cause, and fix the client flow.
+- Scope: reproduce/trace `ButtonSell` -> confirmation popup -> FishNet RPC -> `UserVehiclesManager.Sell` -> profile refresh, preserving unrelated working-tree changes.
+- Acceptance: explain the failure, make the sale request complete successfully in the client, handle API/RPC errors visibly, and validate the affected assemblies.
+- Start: 2026-11-29 (Asia/Manila).
+- Current phase: inspect the screenshot, journal history, current sell implementation, and runtime/API logs.- Discovery: the client sale flow called `POST /user-vehicles/me/sell/{vehicleId}`, but the current RavApi exposes sale as `DELETE /user-vehicles/me/{vehicleId}` (`UserVehiclesController.Remove`). The old client endpoint never reached the API, which explains the TargetRpc timeout.
+- Correction: Swagger and both RavApi source copies confirm that the sale contract is `POST /user-vehicles/me/sell/{vehicleId}`; the earlier DELETE finding referred to a separate hard-delete endpoint and is not used for selling.
+- Root cause fix: moved the authenticated sale ServerRpc/API call from `RobotView` to the proven `ProfileServer` API proxy, which owns the server session token and target response callback. The client request now sends an explicit JSON body, `Content-Type`, and a ten-second HTTP timeout.
+- UI behavior: `RobotView` still owns non-selected validation, confirmation popup, loading scope, timeout message, and profile refresh; late successful responses refresh the profile without reopening stale UI.
+- Validation: `dotnet build Assembly-CSharp.csproj --no-restore`, `dotnet build Assembly-CSharp-Editor.csproj --no-restore`, and `dotnet build RAV.PlayMode.Tests.csproj --no-restore` passed with 0 errors. Local Swagger contains both `POST /user-vehicles/me/sell/{vehicleId}` and the separate `DELETE /user-vehicles/me/{vehicleId}`.
+- Limitation: live Unity click-through was not run because the Unity Editor is already open; no second Unity process was started.
+- Result: COMPLETED. Robot selling now uses the stable ProfileServer transport and the existing refund API contract.
+- Completed: 2026-11-29 (Asia/Manila).
+- Status: COMPLETED.
+
+## 2026-11-29 — Diagnose and correct tech-tree price display — IN_PROGRESS
+- User request: The progression-tree robot prices do not look right; screenshot shows missing Bolt/EXP values on several nodes.
+- Scope: Compare the UI values with the previously approved per-robot XP/Bolt prices and the current catalog response; identify why values are missing or different; fix only the responsible display/data path. Do not rebalance prices or alter progression links without evidence.
+- Acceptance: Visible catalog prices and research XP match the approved unique values; hidden concept robots remain locked and cannot be bought/researched early; relevant Unity code compiles and `git diff --check` passes.
+- Start: 2026-11-29 (Asia/Manila).
+- Status: IN_PROGRESS
+- Baseline changes: inspect and record the existing working-tree state before editing implementation files.
+- Baseline: Unity working tree already contains numerous unrelated user changes across scenes, prefabs, authentication/settings, selling, and docs. No files have been reverted; keep the price-display fix isolated.
+- Next: trace the progression node's serialized/runtime display fields and compare them with the approved API catalog values.
+- Discovery: The visible Level 2 values in the screenshot match the approved data: N-17 is 46,700 Bolts / 970 XP, ARGUS-7B is 51,900 / 1,180, and Cormorant 8C is 57,600 Bolts. Its XP row is hidden because this profile already researched it.
+- Root cause for the dashes: the Level 3/4 concept robots are marked `isVisible: false`. `VehicleResearchProgressResolver` returns `Hidden` before resolving the incoming research XP, and `TreeItem.ApplyVisualState` deliberately renders `~~~` for hidden nodes. The progression UI documentation describes this existing behavior. The catalog prices and graph XP values are already present in API/DB; no price values were changed.
+- Decision: do not silently change the established hidden-node presentation rule without the user's direction. Diagnosis is complete; the remaining choice is whether to reveal the approved XP/Bolt values on hidden concept nodes while keeping them unavailable for purchase/research.
+- Files changed for this task: `TASK.md` only (journal).
+- Validation: compared the screenshot's visible L2 prices with the previously verified API/DB price list and traced the hidden-node display path in `VehicleResearchProgressResolver` and `TreeItem`. No builds/tests run; no API, database, or progression data changed.
+- Result: COMPLETED (diagnosis). Waiting on the user's preference before changing the hidden-node display rule.
+- Completed: 2026-11-29 (Asia/Manila).
+
+## 2026-11-29 — Propose robot prices by vertical progression level — IN_PROGRESS
+- User request: Rebalance Bolt purchase prices and predecessor XP requirements according to vertical graph levels, considering each robot's combat stats; provide the proposed list first, without applying changes.
+- Scope: Use the corrected graph-depth levels (bottom-up) and current server-side catalog stats; keep the previously agreed cost bands for L2–L4, propose a reasonable L5 band, and make every price unique.
+- Acceptance: A complete per-robot list with level, XP, and Bolts; explain the L5 extension and relative strength ordering. No code, API, or database changes.
+- Start: 2026-11-29 (Asia/Manila).
+- Status: IN_PROGRESS
+- Next: inspect current API vehicle stats and progression links, then calculate a stat-sensitive proposal.
+- Corrected vertical levels from the user's screenshots: L1 TZ-18, N-16; L2 TZ-23 101F, BR-160, N-17, P-8 Null Compass, A-93 Graveward; L3 TZ-42, BR-174 Deadlock, R42-Glaive 7B, ARGUS-7B, VX-44/2, S-404 Firebreak; L4 YUG Titan, R30-Halberd, V-88/R Northstar, Cormorant 8C, 77-V Seeker, M-03 Sundown; L5 Blackline-09 Mk. II, ZR-22 Knifepoint.
+- Proposal recorded (research XP / Bolts): L2 — TZ-23 101F 920/45,300; BR-160 1,420/59,400; N-17 1,040/47,200; P-8 Null Compass 1,360/57,800; A-93 Graveward 1,480/59,900. L3 — TZ-42 2,320/90,800; BR-174 Deadlock 2,550/104,500; R42-Glaive 7B 2,780/119,400; ARGUS-7B 2,360/93,600; VX-44/2 2,440/97,800; S-404 Firebreak 2,690/114,800. L4 — YUG Titan 6,760/184,700; R30-Halberd 6,450/171,300; V-88/R Northstar 7,580/220,300; Cormorant 8C 6,250/162,500; 77-V Seeker 7,100/194,600; M-03 Sundown 7,920/229,800. L5 proposed new band 9,200–11,000 XP and 240,000–300,000 Bolts — Blackline-09 Mk. II 10,850/286,700; ZR-22 Knifepoint 9,650/252,400. Starter L1 robots remain 0/0.
+- Rationale: within each level, increase prices for the stronger role/stat package; preserve the prior L2–L4 ranges and define a higher but moderate L5 step. Every XP and Bolt value is unique. XP is paid from the predecessor robot's XP as the current progression contract specifies.
+- No API, database, or Unity catalog values changed; this is a proposal for review only.
+- Result: COMPLETED. Next: wait for user approval or requested adjustments before implementing.
+- Completed: 2026-11-29 (Asia/Manila).

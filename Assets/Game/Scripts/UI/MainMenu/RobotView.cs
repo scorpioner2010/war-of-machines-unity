@@ -26,6 +26,7 @@ namespace RAV.Scripts.UI.MainMenu
     public class RobotView : NetworkBehaviour
     {
         private const float VehicleSelectionTimeoutSeconds = 10f;
+        private const float VehicleSellTimeoutSeconds = 10f;
 
         public Transform spawnPosition;
         public GameObject rootSpawnPlace;
@@ -40,6 +41,8 @@ namespace RAV.Scripts.UI.MainMenu
         private int _spawnVersion;
         private int _vehicleSelectionRequestVersion;
         private StandardLoadingOverlay.LoadingRequest _vehicleSelectionLoadingRequest;
+        private int _vehicleSellRequestVersion;
+        private StandardLoadingOverlay.LoadingRequest _vehicleSellLoadingRequest;
         private bool _hiddenForGameplay;
         private bool _hiddenForMatchmaking;
         private bool _wasActiveBeforeMatchmaking;
@@ -61,6 +64,8 @@ namespace RAV.Scripts.UI.MainMenu
             MenuManager.OnDisable -= HandleMenuDisabled;
             _vehicleSelectionRequestVersion++;
             EndVehicleSelectionLoading();
+            _vehicleSellRequestVersion++;
+            EndVehicleSellLoading();
             if (_in == this)
             {
                 _buildVersion++;
@@ -436,7 +441,7 @@ namespace RAV.Scripts.UI.MainMenu
         private void UpdateVehicleSlot(VehicleSlotView slot, int slotIndex, VehicleSlotVehicleData vehicleData)
         {
             slot.SetSlotIndex(slotIndex);
-            if (slot.TryUpdateVehicle(vehicleData, OnVehicleSelected))
+            if (slot.TryUpdateVehicle(vehicleData, OnVehicleSelected, OnVehicleSellRequested))
             {
                 return;
             }
@@ -449,7 +454,7 @@ namespace RAV.Scripts.UI.MainMenu
             }
 
             VehicleItemView vehicle = Instantiate(vehiclePrefab);
-            slot.PlaceVehicle(vehicle, vehicleData, OnVehicleSelected);
+            slot.PlaceVehicle(vehicle, vehicleData, OnVehicleSelected, OnVehicleSellRequested);
         }
 
         private static VehicleLite FindVehicleStats(VehicleLite[] vehicles, string code, int vehicleId)
@@ -516,6 +521,103 @@ namespace RAV.Scripts.UI.MainMenu
             }
         }
 
+        private void OnVehicleSellRequested(VehicleSlotVehicleData vehicleData)
+        {
+            if (vehicleData == null || vehicleData.IsSelected || vehicleData.VehicleId <= 0)
+            {
+                return;
+            }
+
+            if (!vehicleData.HasSalePrice)
+            {
+                Popup.ShowText("Vehicle data is not loaded.", Color.red);
+                return;
+            }
+
+            if (ClientMenuTestMode.IsEnabled)
+            {
+                Popup.ShowText("Vehicle selling is unavailable in offline menu test mode.", Color.yellow);
+                return;
+            }
+
+            string vehicleName = string.IsNullOrEmpty(vehicleData.Name) ? "robot" : vehicleData.Name;
+            int vehicleId = vehicleData.VehicleId;
+            Popup.ShowText(
+                "Sell " + vehicleName + "?\nprice: " + vehicleData.SalePrice,
+                Color.green,
+                () => StartVehicleSell(vehicleId),
+                PopupType.Confirm);
+        }
+
+        private void StartVehicleSell(int vehicleId)
+        {
+            if (vehicleId <= 0 || (_vehicleSellLoadingRequest != null && _vehicleSellLoadingRequest.IsActive))
+            {
+                return;
+            }
+
+            int requestVersion = BeginVehicleSellLoading();
+            try
+            {
+                SellVehicleServerRpc(vehicleId, requestVersion);
+                WaitForVehicleSellTimeoutAsync(requestVersion).Forget();
+            }
+            catch (Exception exception)
+            {
+                GameplayRuntimeDiagnostics.Record(
+                    "robot_sale_failed",
+                    "reason", exception.Message,
+                    "vehicle_id", vehicleId);
+                Popup.ShowText("Unable to sell robot.", Color.red);
+                EndVehicleSellLoading(requestVersion);
+            }
+        }
+
+        private int BeginVehicleSellLoading()
+        {
+            _vehicleSellRequestVersion++;
+            _vehicleSellLoadingRequest = StandardLoadingOverlay.BeginRequest();
+            return _vehicleSellRequestVersion;
+        }
+
+        private void EndVehicleSellLoading()
+        {
+            if (_vehicleSellLoadingRequest == null)
+            {
+                return;
+            }
+
+            _vehicleSellLoadingRequest.End();
+            _vehicleSellLoadingRequest = null;
+        }
+
+        private void EndVehicleSellLoading(int requestVersion)
+        {
+            if (requestVersion != _vehicleSellRequestVersion)
+            {
+                return;
+            }
+
+            EndVehicleSellLoading();
+        }
+
+        private async UniTask WaitForVehicleSellTimeoutAsync(int requestVersion)
+        {
+            await UniTask.Delay(TimeSpan.FromSeconds(VehicleSellTimeoutSeconds), ignoreTimeScale: true);
+            if (this == null
+                || requestVersion != _vehicleSellRequestVersion
+                || _vehicleSellLoadingRequest == null)
+            {
+                return;
+            }
+
+            GameplayRuntimeDiagnostics.Record(
+                "robot_sale_failed",
+                "reason", "timeout");
+            Popup.ShowText("Robot sale timed out.", Color.red);
+            EndVehicleSellLoading(requestVersion);
+        }
+
         private int BeginVehicleSelectionLoading()
         {
             if (_vehicleSelectionLoadingRequest != null && _vehicleSelectionLoadingRequest.IsActive)
@@ -578,6 +680,54 @@ namespace RAV.Scripts.UI.MainMenu
             SelectVehicleAsync(sender, code, requestVersion).Forget();
         }
 
+        [ServerRpc(RequireOwnership = false)]
+        private void SellVehicleServerRpc(int vehicleId, int requestVersion, NetworkConnection sender = null)
+        {
+            if (!ServerPlayerSessions.TryGetAuthenticated(sender, out _))
+            {
+                TargetRpcSell(sender, requestVersion, false, "Not logged in.");
+                return;
+            }
+
+            SellVehicleAsync(sender, vehicleId, requestVersion).Forget();
+        }
+
+        private async UniTask SellVehicleAsync(NetworkConnection sender, int vehicleId, int requestVersion)
+        {
+            try
+            {
+                if (vehicleId <= 0)
+                {
+                    TargetRpcSell(sender, requestVersion, false, "Choose a robot to sell.");
+                    return;
+                }
+
+                if (!ServerPlayerSessions.TryGetAuthenticated(sender, out ServerPlayerSession session))
+                {
+                    TargetRpcSell(sender, requestVersion, false, "Not logged in.");
+                    return;
+                }
+
+                string token = session.Token;
+                if (string.IsNullOrEmpty(token))
+                {
+                    TargetRpcSell(sender, requestVersion, false, "Not logged in.");
+                    return;
+                }
+
+                (bool ok, string message, SellVehicleResult _) result = await UserVehiclesManager.Sell(vehicleId, token);
+                TargetRpcSell(sender, requestVersion, result.ok, result.message);
+            }
+            catch (Exception exception)
+            {
+                GameplayRuntimeDiagnostics.Record(
+                    "robot_sale_failed",
+                    "reason", exception.Message,
+                    "vehicle_id", vehicleId);
+                TargetRpcSell(sender, requestVersion, false, "Unable to sell robot.");
+            }
+        }
+
         private async UniTask SelectVehicleAsync(NetworkConnection sender, int id, int requestVersion)
         {
             try
@@ -637,6 +787,63 @@ namespace RAV.Scripts.UI.MainMenu
 
             Popup.ShowText(errorMessage, Color.red);
             EndVehicleSelectionLoading(requestVersion);
+        }
+
+        [TargetRpc]
+        private void TargetRpcSell(NetworkConnection target, int requestVersion, bool success, string errorMessage)
+        {
+            if (requestVersion != _vehicleSellRequestVersion)
+            {
+                if (success)
+                {
+                    ProfileServer.UpdateProfile();
+                }
+
+                return;
+            }
+
+            try
+            {
+                if (success)
+                {
+                    ProfileServer.UpdateProfile();
+                    return;
+                }
+
+                Popup.ShowText(errorMessage, Color.red);
+            }
+            finally
+            {
+                EndVehicleSellLoading(requestVersion);
+            }
+        }
+
+        private void HandleVehicleSellResult(int requestVersion, bool success, string errorMessage)
+        {
+            if (requestVersion != _vehicleSellRequestVersion)
+            {
+                if (success)
+                {
+                    ProfileServer.UpdateProfile();
+                }
+
+                return;
+            }
+
+            try
+            {
+                if (success)
+                {
+                    ProfileServer.UpdateProfile();
+                    return;
+                }
+
+                Popup.ShowText(errorMessage, Color.red);
+            }
+            finally
+            {
+                EndVehicleSellLoading(requestVersion);
+            }
         }
 
         [Button]

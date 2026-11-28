@@ -168,9 +168,11 @@ namespace RAV.Scripts.API.Endpoints
 
             var req = new UnityWebRequest(url, UnityWebRequest.kHttpVerbPOST)
             {
-                uploadHandler = new UploadHandlerRaw(new byte[0]),
+                uploadHandler = new UploadHandlerRaw(Encoding.UTF8.GetBytes("{}")),
                 downloadHandler = new DownloadHandlerBuffer(),
+                timeout = 10,
             };
+            req.SetRequestHeader("Content-Type", "application/json");
             req.SetRequestHeader("Authorization", "Bearer " + token);
 
             try { await req.SendWebRequest(); } catch (UnityWebRequestException) { }

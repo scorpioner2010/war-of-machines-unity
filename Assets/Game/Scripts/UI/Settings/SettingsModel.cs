@@ -1,4 +1,4 @@
-using System.IO;
+using RAV.Scripts.Audio;
 using RAV.Scripts.Client;
 using UnityEngine;
 
@@ -24,6 +24,7 @@ namespace RAV.Scripts.UI.Settings
         public float MouseSensitivity = 1.0f;
         public float GameplayMouseSensitivity = ClientGameplaySettings.DefaultGameplayMouseSensitivity;
         public float SniperMouseSensitivity = ClientGameplaySettings.DefaultSniperMouseSensitivity;
+        public float DropdownScrollSensitivity = ClientDropdownScrollSettings.DefaultSensitivity;
         public bool InvertXAxis = false;
         public bool InvertYAxis = false;
         public string WalkKey = "WASD";
@@ -31,42 +32,55 @@ namespace RAV.Scripts.UI.Settings
         public bool ServerCrosshairEnabled = false;
         public bool CameraShakeEnabled = true;
 
-        private static string configFileName = "settings.config";
-
-        private static string ConfigFilePath
-        {
-            get
-            {
-                string exeFolder = Directory.GetParent(Application.dataPath)?.FullName;
-                return Path.Combine(exeFolder, configFileName);
-            }
-        }
+        public const string LanguageKey = "Settings.Language";
+        public const string FullScreenIndexKey = "Settings.FullScreenIndex";
+        public const string ResolutionIndexKey = "Settings.ResolutionIndex";
+        public const string QualityIndexKey = "Settings.QualityIndex";
+        public const string GammaKey = "Settings.Gamma";
+        public const string TargetFrameRateKey = "Settings.TargetFrameRate";
+        public const string VerticalSyncEnabledKey = "Settings.VerticalSyncEnabled";
+        public const string FramePacingOverrideSavedKey = "Settings.FramePacingOverrideSaved";
+        public const string MouseSensitivityKey = "Settings.MouseSensitivity";
+        public const string InvertXAxisKey = "Settings.InvertXAxis";
+        public const string InvertYAxisKey = "Settings.InvertYAxis";
+        public const string WalkKeyKey = "Settings.WalkKey";
+        public const string AttackKeyKey = "Settings.AttackKey";
+        public const string CameraShakeEnabledKey = "Settings.CameraShakeEnabled";
 
         public static bool LoadStoredCameraShakeEnabled()
         {
-            SettingsModel storedSettings = new SettingsModel();
-            if (!File.Exists(ConfigFilePath))
-            {
-                return storedSettings.CameraShakeEnabled;
-            }
-
-            string json = File.ReadAllText(ConfigFilePath);
-            JsonUtility.FromJsonOverwrite(json, storedSettings);
-            return storedSettings.CameraShakeEnabled;
+            return PlayerPrefs.GetInt(CameraShakeEnabledKey, 1) == 1;
         }
         
         public void Load()
         {
             ApplyFramePacingDefaultsFromClientSettings();
 
-            if (File.Exists(ConfigFilePath))
-            {
-                string json = File.ReadAllText(ConfigFilePath);
-                JsonUtility.FromJsonOverwrite(json, this);
-            }
-            else
-            {
-            }
+            Language = PlayerPrefs.GetString(LanguageKey, Language);
+            FullScreenIndex = PlayerPrefs.GetInt(FullScreenIndexKey, FullScreenIndex);
+            ResolutionIndex = PlayerPrefs.GetInt(ResolutionIndexKey, ResolutionIndex);
+            QualityIndex = PlayerPrefs.GetInt(QualityIndexKey, QualityIndex);
+            Gamma = PlayerPrefs.GetFloat(GammaKey, Gamma);
+            TargetFrameRate = PlayerPrefs.GetInt(TargetFrameRateKey, TargetFrameRate);
+            VerticalSyncEnabled = PlayerPrefs.GetInt(VerticalSyncEnabledKey, VerticalSyncEnabled ? 1 : 0) == 1;
+            FramePacingOverrideSaved = PlayerPrefs.GetInt(
+                FramePacingOverrideSavedKey,
+                FramePacingOverrideSaved ? 1 : 0) == 1;
+
+            UiVolume = PlayerPrefs.GetFloat(AudioManager.UIVol, UiVolume);
+            MusicVolume = PlayerPrefs.GetFloat(AudioManager.MusicVol, MusicVolume);
+            SfxVolume = PlayerPrefs.GetFloat(AudioManager.SfxVol, SfxVolume);
+
+            MouseSensitivity = PlayerPrefs.GetFloat(MouseSensitivityKey, MouseSensitivity);
+            GameplayMouseSensitivity = ClientGameplaySettings.GameplayMouseSensitivity;
+            SniperMouseSensitivity = ClientGameplaySettings.SniperMouseSensitivity;
+            DropdownScrollSensitivity = ClientDropdownScrollSettings.Load();
+            InvertXAxis = PlayerPrefs.GetInt(InvertXAxisKey, InvertXAxis ? 1 : 0) == 1;
+            InvertYAxis = PlayerPrefs.GetInt(InvertYAxisKey, InvertYAxis ? 1 : 0) == 1;
+            WalkKey = PlayerPrefs.GetString(WalkKeyKey, WalkKey);
+            AttackKey = PlayerPrefs.GetString(AttackKeyKey, AttackKey);
+            ServerCrosshairEnabled = ClientGameplaySettings.ServerCrosshairEnabled;
+            CameraShakeEnabled = LoadStoredCameraShakeEnabled();
 
             if (!FramePacingOverrideSaved || !ClientFramePacingSettings.IsSupportedTargetFrameRate(TargetFrameRate))
             {
@@ -80,8 +94,31 @@ namespace RAV.Scripts.UI.Settings
         
         public void Save()
         {
-            string json = JsonUtility.ToJson(this, true);
-            File.WriteAllText(ConfigFilePath, json);
+            PlayerPrefs.SetString(LanguageKey, Language ?? string.Empty);
+            PlayerPrefs.SetInt(FullScreenIndexKey, FullScreenIndex);
+            PlayerPrefs.SetInt(ResolutionIndexKey, ResolutionIndex);
+            PlayerPrefs.SetInt(QualityIndexKey, QualityIndex);
+            PlayerPrefs.SetFloat(GammaKey, Gamma);
+            PlayerPrefs.SetInt(TargetFrameRateKey, TargetFrameRate);
+            PlayerPrefs.SetInt(VerticalSyncEnabledKey, VerticalSyncEnabled ? 1 : 0);
+            PlayerPrefs.SetInt(FramePacingOverrideSavedKey, FramePacingOverrideSaved ? 1 : 0);
+
+            PlayerPrefs.SetFloat(AudioManager.UIVol, Mathf.Clamp01(UiVolume));
+            PlayerPrefs.SetFloat(AudioManager.MusicVol, Mathf.Clamp01(MusicVolume));
+            PlayerPrefs.SetFloat(AudioManager.SfxVol, Mathf.Clamp01(SfxVolume));
+
+            PlayerPrefs.SetFloat(MouseSensitivityKey, MouseSensitivity);
+            ClientGameplaySettings.SetMouseSensitivities(GameplayMouseSensitivity, SniperMouseSensitivity, false);
+            PlayerPrefs.SetFloat(
+                ClientDropdownScrollSettings.PlayerPrefsKey,
+                ClientDropdownScrollSettings.Clamp(DropdownScrollSensitivity));
+            PlayerPrefs.SetInt(InvertXAxisKey, InvertXAxis ? 1 : 0);
+            PlayerPrefs.SetInt(InvertYAxisKey, InvertYAxis ? 1 : 0);
+            PlayerPrefs.SetString(WalkKeyKey, WalkKey ?? string.Empty);
+            PlayerPrefs.SetString(AttackKeyKey, AttackKey ?? string.Empty);
+            ClientGameplaySettings.SetServerCrosshairEnabled(ServerCrosshairEnabled, false);
+            PlayerPrefs.SetInt(CameraShakeEnabledKey, CameraShakeEnabled ? 1 : 0);
+            PlayerPrefs.Save();
         }
 
         public void SaveGeneral()
@@ -115,6 +152,7 @@ namespace RAV.Scripts.UI.Settings
             SniperMouseSensitivity = ClientGameplaySettings.ClampMouseSensitivity(
                 SniperMouseSensitivity,
                 ClientGameplaySettings.DefaultSniperMouseSensitivity);
+            DropdownScrollSensitivity = ClientDropdownScrollSettings.Clamp(DropdownScrollSensitivity);
         }
 
         private void ValidateVideo()

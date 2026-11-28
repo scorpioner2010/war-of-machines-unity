@@ -133,6 +133,7 @@ MonoBehaviour:
   _networkObjectCache: {fileID: 0}
   userLoginInputField: {fileID: 0}
   userPasswordInputField: {fileID: 0}
+  saveLoginInfoToggle: {fileID: 0}
   loginButton: {fileID: 0}
   registerButton: {fileID: 0}
 --- !u!1 &6948987706155438271
