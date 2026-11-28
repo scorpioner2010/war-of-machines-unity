@@ -146,6 +146,79 @@ namespace RAV.Editor.Tests
             Object.DestroyImmediate(layerObject);
         }
 
+        [Test]
+        public void SeparatesMultipleOutgoingPortsByConfiguredSpacing()
+        {
+            GameObject layerObject = new GameObject("TreeArrowPortSpacingTestLayer", typeof(RectTransform));
+            RectTransform layer = layerObject.GetComponent<RectTransform>();
+            layer.anchorMin = new Vector2(0.5f, 0.5f);
+            layer.anchorMax = new Vector2(0.5f, 0.5f);
+            layer.pivot = new Vector2(0.5f, 0.5f);
+            layer.sizeDelta = new Vector2(1000f, 1000f);
+
+            RectTransform from = CreateNode(layer, new Vector2(0f, -200f));
+            RectTransform leftTarget = CreateNode(layer, new Vector2(-200f, 200f));
+            RectTransform rightTarget = CreateNode(layer, new Vector2(200f, 200f));
+            Dictionary<int, RectTransform> nodeMap = new Dictionary<int, RectTransform>
+            {
+                { 1, from },
+                { 2, leftTarget },
+                { 3, rightTarget }
+            };
+
+            IReadOnlyList<TreeArrowRoute> routes = new TreeArrowRoutePlanner().Plan(
+                new[] { CreateEdge(1, 2), CreateEdge(1, 3) },
+                nodeMap,
+                layer,
+                0f,
+                5f,
+                32f);
+
+            TreeArrowRoute leftRoute = routes[0].Edge.toId == 2 ? routes[0] : routes[1];
+            TreeArrowRoute rightRoute = routes[0].Edge.toId == 3 ? routes[0] : routes[1];
+            Assert.That(Mathf.Abs(leftRoute.Points[0].x - rightRoute.Points[0].x), Is.EqualTo(32f).Within(0.01f));
+
+            Object.DestroyImmediate(layerObject);
+        }
+
+        [Test]
+        public void KeepsAlignedOutgoingTargetOnTheCenterSourcePort()
+        {
+            GameObject layerObject = new GameObject("TreeArrowAlignedPortTestLayer", typeof(RectTransform));
+            RectTransform layer = layerObject.GetComponent<RectTransform>();
+            layer.anchorMin = new Vector2(0.5f, 0.5f);
+            layer.anchorMax = new Vector2(0.5f, 0.5f);
+            layer.pivot = new Vector2(0.5f, 0.5f);
+            layer.sizeDelta = new Vector2(1000f, 1000f);
+
+            RectTransform from = CreateNode(layer, new Vector2(0f, -200f));
+            RectTransform alignedTarget = CreateNode(layer, new Vector2(0f, 200f));
+            RectTransform sideTarget = CreateNode(layer, new Vector2(200f, 200f));
+            Dictionary<int, RectTransform> nodeMap = new Dictionary<int, RectTransform>
+            {
+                { 1, from },
+                { 2, alignedTarget },
+                { 3, sideTarget }
+            };
+
+            IReadOnlyList<TreeArrowRoute> routes = new TreeArrowRoutePlanner().Plan(
+                new[] { CreateEdge(1, 2), CreateEdge(1, 3) },
+                nodeMap,
+                layer,
+                0f,
+                5f,
+                32f);
+
+            TreeArrowRoute alignedRoute = routes[0].Edge.toId == 2 ? routes[0] : routes[1];
+            TreeArrowRoute sideRoute = routes[0].Edge.toId == 3 ? routes[0] : routes[1];
+            Assert.That(alignedRoute.Points[0].x, Is.EqualTo(0f).Within(0.01f));
+            Assert.That(alignedRoute.Points[1].x, Is.EqualTo(0f).Within(0.01f));
+            Assert.That(alignedRoute.Points[alignedRoute.Points.Count - 1].x, Is.EqualTo(0f).Within(0.01f));
+            Assert.That(Mathf.Abs(alignedRoute.Points[0].x - sideRoute.Points[0].x), Is.EqualTo(32f).Within(0.01f));
+
+            Object.DestroyImmediate(layerObject);
+        }
+
         private static RectTransform CreateNode(RectTransform layer, Vector2 position)
         {
             GameObject nodeObject = new GameObject("TreeArrowRouteTestNode", typeof(RectTransform));

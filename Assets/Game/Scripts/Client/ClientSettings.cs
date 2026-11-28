@@ -289,6 +289,8 @@ namespace RAV.Scripts.Client
         public float treeArrowHeadOffset = 0f;
         [Tooltip("Distance in UI pixels between each arrow endpoint and its connected item.")]
         public float treeArrowItemOffset = 0f;
+        [Tooltip("Horizontal distance in UI pixels between multiple arrows sharing the same node port.")]
+        public float treeArrowPortSpacing = 28f;
 
         public static GameplayRuntimeSettings Default
         {
@@ -406,6 +408,7 @@ namespace RAV.Scripts.Client
             treeArrowHeadScale = ClampFinite(treeArrowHeadScale, 0.01f, Default.treeArrowHeadScale);
             treeArrowHeadOffset = ClampFinite(treeArrowHeadOffset, Default.treeArrowHeadOffset);
             treeArrowItemOffset = ClampFinite(treeArrowItemOffset, 0f, Default.treeArrowItemOffset);
+            treeArrowPortSpacing = ClampFinite(treeArrowPortSpacing, 10f, Default.treeArrowPortSpacing);
         }
 
         public static float ClampParticleCameraOffset(float value)
@@ -507,6 +510,7 @@ namespace RAV.Scripts.Client
             treeArrowHeadScale = source.treeArrowHeadScale;
             treeArrowHeadOffset = source.treeArrowHeadOffset;
             treeArrowItemOffset = source.treeArrowItemOffset;
+            treeArrowPortSpacing = source.treeArrowPortSpacing;
         }
 
         private void ValidateCameraZoomProfiles()

@@ -104,6 +104,8 @@ namespace RAV.Scripts.Gameplay.Robots
                 return;
             }
 
+            RefreshVehicleIcon();
+
             float target01 = Mathf.Clamp01(_displayHealth.Current / _displayHealth.MaxHealth);
             GameplayRuntimeSettings settings = GameplayRuntimeSettingsProvider.Get();
             float smoothSpeed = settings.ownerHealthBarSmoothSpeed;
@@ -175,6 +177,16 @@ namespace RAV.Scripts.Gameplay.Robots
 
             _lastVehicleName = vehicleName;
             _healthBar.vehicleNameLabel.text = vehicleName;
+        }
+
+        private void RefreshVehicleIcon()
+        {
+            if (_healthBar == null)
+            {
+                return;
+            }
+
+            _healthBar.SetVehicleIcon(_displayTarget != null ? _displayTarget : vehicleRoot);
         }
 
         private string ResolveVehicleName()

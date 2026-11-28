@@ -20,6 +20,7 @@ namespace RAV.Scripts.UI.Tree
     public sealed class TreeArrowRoutePlanner
     {
         private const float CoordinateEpsilon = 0.01f;
+        private const float DefaultPortSpacing = 28f;
 
         private readonly struct PortGroupKey : IEquatable<PortGroupKey>
         {
@@ -102,6 +103,23 @@ namespace RAV.Scripts.UI.Tree
             float itemOffset,
             float shaftThickness)
         {
+            return Plan(
+                edges,
+                nodeById,
+                layer,
+                itemOffset,
+                shaftThickness,
+                DefaultPortSpacing);
+        }
+
+        public IReadOnlyList<TreeArrowRoute> Plan(
+            IEnumerable<VehicleEdge> edges,
+            Dictionary<int, RectTransform> nodeById,
+            RectTransform layer,
+            float itemOffset,
+            float shaftThickness,
+            float portSpacing)
+        {
             List<TreeArrowRoute> routes = new List<TreeArrowRoute>();
             if (edges == null || nodeById == null || layer == null)
             {
@@ -115,8 +133,8 @@ namespace RAV.Scripts.UI.Tree
                 return routes;
             }
 
-            float portSpacing = Mathf.Max(10f, shaftThickness * 2f + 4f);
-            AssignPorts(edgeInfos, nodeRects, Mathf.Max(0f, itemOffset), portSpacing);
+            float safePortSpacing = Mathf.Max(10f, portSpacing);
+            AssignPorts(edgeInfos, nodeRects, Mathf.Max(0f, itemOffset), safePortSpacing);
 
             Dictionary<GapKey, List<EdgeInfo>> verticalGroups = new Dictionary<GapKey, List<EdgeInfo>>();
             List<EdgeInfo> horizontalEdges = new List<EdgeInfo>();
@@ -277,13 +295,18 @@ namespace RAV.Scripts.UI.Tree
         {
             group.Sort((left, right) =>
             {
-                float leftPosition = source ? left.ToCenter.x : left.FromCenter.x;
-                float rightPosition = source ? right.ToCenter.x : right.FromCenter.x;
+                float leftPosition = GetPortOrderingPosition(left, source);
+                float rightPosition = GetPortOrderingPosition(right, source);
                 int positionCompare = leftPosition.CompareTo(rightPosition);
                 return positionCompare != 0
                     ? positionCompare
                     : left.Edge.toId.CompareTo(right.Edge.toId);
             });
+
+            if (source && TryAssignAlignedSourcePort(group, rect, itemOffset, portSpacing))
+            {
+                return;
+            }
 
             for (int edgeIndex = 0; edgeIndex < group.Count; edgeIndex++)
             {
@@ -300,6 +323,91 @@ namespace RAV.Scripts.UI.Tree
                     edgeInfo.End = point;
                 }
             }
+        }
+
+        private static float GetPortOrderingPosition(EdgeInfo edgeInfo, bool source)
+        {
+            Vector2 direction = source ? edgeInfo.SourceDirection : edgeInfo.TargetDirection;
+            Vector2 otherCenter = source ? edgeInfo.ToCenter : edgeInfo.FromCenter;
+            return Mathf.Abs(direction.y) >= Mathf.Abs(direction.x)
+                ? otherCenter.x
+                : otherCenter.y;
+        }
+
+        private static bool TryAssignAlignedSourcePort(
+            List<EdgeInfo> group,
+            Rect rect,
+            float itemOffset,
+            float portSpacing)
+        {
+            int alignedEdgeIndex = -1;
+            float smallestAlignmentDistance = float.MaxValue;
+            for (int edgeIndex = 0; edgeIndex < group.Count; edgeIndex++)
+            {
+                EdgeInfo edgeInfo = group[edgeIndex];
+                float alignmentDistance = GetAlignmentDistance(edgeInfo);
+                if (alignmentDistance > CoordinateEpsilon
+                    || alignmentDistance >= smallestAlignmentDistance)
+                {
+                    continue;
+                }
+
+                alignedEdgeIndex = edgeIndex;
+                smallestAlignmentDistance = alignmentDistance;
+            }
+
+            if (alignedEdgeIndex < 0)
+            {
+                return false;
+            }
+
+            EdgeInfo alignedEdge = group[alignedEdgeIndex];
+            AssignSourcePort(alignedEdge, rect, 0f, itemOffset);
+
+            float alignedPosition = GetPortOrderingPosition(alignedEdge, true);
+            int lowerSideIndex = 0;
+            int upperSideIndex = 0;
+            for (int edgeIndex = 0; edgeIndex < group.Count; edgeIndex++)
+            {
+                if (edgeIndex == alignedEdgeIndex)
+                {
+                    continue;
+                }
+
+                EdgeInfo edgeInfo = group[edgeIndex];
+                float targetPosition = GetPortOrderingPosition(edgeInfo, true);
+                float offset;
+                if (targetPosition < alignedPosition - CoordinateEpsilon)
+                {
+                    lowerSideIndex++;
+                    offset = -lowerSideIndex * portSpacing;
+                }
+                else
+                {
+                    upperSideIndex++;
+                    offset = upperSideIndex * portSpacing;
+                }
+
+                AssignSourcePort(edgeInfo, rect, offset, itemOffset);
+            }
+
+            return true;
+        }
+
+        private static float GetAlignmentDistance(EdgeInfo edgeInfo)
+        {
+            return Mathf.Abs(edgeInfo.SourceDirection.y) >= Mathf.Abs(edgeInfo.SourceDirection.x)
+                ? Mathf.Abs(edgeInfo.ToCenter.x - edgeInfo.FromCenter.x)
+                : Mathf.Abs(edgeInfo.ToCenter.y - edgeInfo.FromCenter.y);
+        }
+
+        private static void AssignSourcePort(
+            EdgeInfo edgeInfo,
+            Rect rect,
+            float offset,
+            float itemOffset)
+        {
+            edgeInfo.Start = GetPort(rect, edgeInfo.SourceDirection, offset, itemOffset);
         }
 
         private static Vector2 GetPort(Rect rect, Vector2 direction, float offset, float itemOffset)

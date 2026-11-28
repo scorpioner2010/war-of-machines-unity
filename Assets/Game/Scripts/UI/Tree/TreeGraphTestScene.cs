@@ -63,7 +63,8 @@ namespace RAV.Scripts.UI.Tree
                 _nodeMap,
                 _arrowsLayer,
                 GameplayRuntimeSettingsProvider.Get().treeArrowItemOffset,
-                GameplayRuntimeSettingsProvider.Get().treeArrowShaftThickness);
+                GameplayRuntimeSettingsProvider.Get().treeArrowShaftThickness,
+                GameplayRuntimeSettingsProvider.Get().treeArrowPortSpacing);
 
             ValidationPassed = _routeValidator.TryValidate(routes, _nodeMap, _arrowsLayer, out string validationError);
             LastValidationError = ValidationPassed ? "OK" : validationError;

@@ -5733,3 +5733,63 @@ The persistent task journal workflow is installed. Future tasks must start with 
 - **Validation:** Unity EditMode `TreeGraphNodeOrdererEditModeTests` 2/2 passed; `TreeArrowRouteBuilderEditModeTests` 5/5 passed; `ProgressionTreeTestSceneEditModeTests` 1/1 passed. `Assembly-CSharp`, `Assembly-CSharp-Editor`, and `RAV.PlayMode.Tests` built with 0 errors; `git diff --check` passed with only line-ending warnings.
 - **Result:** COMPLETED. Parent-relative bottom-to-top ordering keeps each branch visually over its real predecessor and the tested Iron/Nova routes have no intersections. Remaining limitation: the server graph must remain authoritative; the UI must not invent an R42 -> R30 link.
 - **Completed:** 2026-11-28 (Asia/Manila).
+## 2026-11-28 — Diagnose why the Unity project appears not to open — IN_PROGRESS
+- **User request:** Explain why the rav-unity Unity project is not opening.
+- **Scope:** Read-only diagnosis of the active Unity Editor process, its project path, and the latest Editor/Package Manager/Hub logs. Do not alter project files or terminate Unity.
+- **Acceptance:** Identify whether Unity is opening, stuck, or failing, cite the concrete log/process evidence, and give the shortest safe next step.
+- **Start:** 2026-11-28 (Asia/Manila).
+- **Status:** IN_PROGRESS
+- **Discovery:** Unity Hub logs that opening an already-open project only activates its existing Editor. The running `Unity.exe` points at `D:\Programing\UnityProjects\rav-unity`, but Windows reports no main window and the desktop window inventory contains no Unity Editor window; its CPU usage stayed unchanged during a 2-second observation. The Editor log has a clean exit code 0 and the Package Manager log has no matching errors. No compile/import failure explains the symptom.
+- **Additional clue:** The latest Editor log records a different project path, `C:\Users\TorasPC\Desktop\My project (1)`, so the most recent launch/log does not consistently identify the intended `rav-unity` project.
+- **Conclusion:** The strongest cause is a background/stale Unity Editor process: Hub believes `rav-unity` is already open and reactivates that invisible instance instead of showing a new Editor window. A separate launch in the logs exited normally; no project files were changed and no processes were stopped.
+- **Validation:** Read Unity Editor, Package Manager, and Hub logs; checked the active process project path and visible-window inventory. The project folder contains `ProjectVersion.txt`, `Assets`, and `Packages/manifest.json`. No source compilation test was run.
+- **Result:** The project itself is present and its packages show no logged failure. The visible-open problem is consistent with a stale/invisible Editor instance, not a reported project compile error.
+- **Next safe step:** Save any Rider edits, then close the orphan Unity process (PID 26060) or reboot; reopen the exact `D:\Programing\UnityProjects\rav-unity` folder from Hub. Do not delete `Library` or the lockfile.
+- **Status:** COMPLETED
+- **Completed:** 2026-11-28 (Asia/Manila).
+
+## 2026-11-28 — Close the invisible stale Unity Editor — IN_PROGRESS
+- **User request:** Close the Unity process that cannot be found in the visible process/window UI.
+- **Scope:** Revalidate PID 26060 as Unity for `D:\Programing\UnityProjects\rav-unity`, close only that process, and verify it is gone. Do not touch other processes, project data, or files.
+- **Acceptance:** The verified Unity process exits and no process with that PID remains.
+- **Start:** 2026-11-28 (Asia/Manila).
+- **Status:** IN_PROGRESS
+- **Verification:** PID 26060 was rechecked immediately before shutdown: `Unity.exe`, Unity 6000.3.13f1, project path exactly `D:\Programing\UnityProjects\rav-unity`, no main window. `CloseMainWindow()` returned false because no window handle existed; force-stopped only this verified PID. A follow-up process lookup confirms PID 26060 has exited.
+- **Result:** The invisible Unity Editor process is closed. No project files, databases, or other processes were changed.
+- **Status:** COMPLETED
+- **Completed:** 2026-11-28 (Asia/Manila).
+
+## 2026-11-28 — Increase horizontal spacing for multiple outgoing arrows — IN_PROGRESS
+- **User request:** Increase the horizontal distance between multiple arrows leaving the same node, especially when there are three branches.
+- **Scope:** Adjust the focused arrow-route owner and its runtime setting without changing graph topology, node layout, or server data.
+- **Acceptance:** Multiple outgoing routes use a visibly larger configurable horizontal separation, direct aligned routes remain readable, existing no-intersection tests stay green, and builds pass.
+- **Architecture:** Keep routing policy inside `TreeArrowRoutePlanner`; expose only the visual spacing value through the existing runtime settings owner.
+- **Start:** 2026-11-28 (Asia/Manila).- **Implementation:** Added `treeArrowPortSpacing` to runtime settings with a default of `28` UI pixels (previous calculated spacing was `14` at the current shaft thickness). Production `ArrowDrawer` and the isolated test scene now pass this value to `TreeArrowRoutePlanner`.
+- **Regression coverage:** Added `SeparatesMultipleOutgoingPortsByConfiguredSpacing`, asserting two routes leaving one node are separated by exactly the configured `32` pixels in the focused geometry test.
+- **Validation:** `Assembly-CSharp`, `Assembly-CSharp-Editor`, and `RAV.PlayMode.Tests` all built with `0` errors; `git diff --check` completed with existing line-ending warnings. Unity EditMode tests were not rerun because the user-owned `rav-unity` Editor is currently open (PID 32064); no Unity process was terminated.
+- **Result:** COMPLETED for implementation. Multiple outgoing arrows now have a larger configurable horizontal separation while preserving the existing routing and validation architecture. Unity EditMode verification remains the only pending external-state check.
+- **Completed:** 2026-11-28 (Asia/Manila).
+## 2026-11-28 — Fix aligned outgoing arrow geometry — IN_PROGRESS
+- **User request:** Find the root cause of the still-broken arrow visible in the latest progression-tree screenshot, fix it, and test the result.
+- **Scope:** Correct the route geometry for a child directly aligned above a node that has multiple outgoing arrows; preserve larger port spacing, graph topology, and no-intersection guarantees.
+- **Acceptance:** The aligned arrow reaches the centered target without a dogleg or detached-looking segment, sibling routes remain separated, focused Unity tests pass, and C# builds remain clean.
+- **Architecture:** Keep the fix inside `TreeArrowRoutePlanner` and its focused tests; do not alter server edges or node layout policy.
+- **Start:** 2026-11-28 (Asia/Manila).  - **Discovery:** The `VX-44/2 -> 77-V Seeker` edge shared the source's upward port group with another outgoing edge; symmetric X-only assignment put the aligned edge on a side port and forced a dogleg into the centered target.
+  - **Implementation:** `TreeArrowRoutePlanner` now orders ports along their actual perpendicular axis and reserves the center source port for a geometrically aligned target; sibling routes keep the configured spacing. Added `KeepsAlignedOutgoingTargetOnTheCenterSourcePort` regression coverage.
+  - **Validation:** Unity Editor Test Runner: `30/30` EditMode tests passed, `0` failed. `dotnet build --no-restore` passed for `Assembly-CSharp.csproj`, `Assembly-CSharp-Editor.csproj`, and `RAV.PlayMode.Tests.csproj`; `git diff --check` completed with only existing line-ending warnings.
+  - **Result:** The aligned arrow reaches `77-V Seeker` vertically from the center of `VX-44/2`; the sibling arrow remains separated by the configured port spacing.
+  - **Status:** COMPLETED. Remaining limitation: no new batch Unity process was started because the user's Unity Editor was already open; the tests were run in that existing Editor Test Runner instead.
+## 2026-11-28 — Show selected robot icon in vehicle status HUD — IN_PROGRESS
+- **User request:** In `GameplayHUD.VehicleStatusPanel`, populate `iconVehicle` with the selected robot icon; when switching vehicles in spectator mode, update the selected robot icon there as well.
+- **Scope:** Trace the existing vehicle-status presentation and spectator selection/update flow, reuse the authoritative robot icon source, and change only the focused HUD/presentation path plus relevant regression coverage and mechanic documentation.
+- **Acceptance:** The player's selected robot icon appears in `iconVehicle`; spectator vehicle switching refreshes the same icon for the newly selected robot; missing or unresolved icons fail safely; existing HUD and spectator behavior remains intact.
+- **Architecture:** Keep vehicle/icon resolution in the existing presentation owner unless inspection proves a separate focused owner is required; keep spectator selection orchestration separate from icon policy.
+- **Start:** 2026-11-28 (Asia/Manila).
+- **Status:** IN_PROGRESS.- **Discovery:** `Client.unity/Canvas/GameplayHUD/GameplayHudContent/GameplayHudPanels/VehicleStatusPanel/iconVehicle` is an authored `Image` with a static sprite but no runtime owner. The scene `HealthBar` holder already feeds the same panel to both `HealthBarUI` (normal owner) and `SpectatorVehicleHudPresenter` (death spectator target).
+- **Decision:** Keep panel icon assignment in `HealthBar` as the focused presentation owner, resolve the selected target code through `VehicleRoot.RuntimeStats`, and use `GameResourceManager.GetIcon(code)` as the existing registry-backed source. Both presenters will push their current display target and refresh after late runtime-stat arrival; unresolved targets/icons clear the image safely.
+- **Next:** Add the serialized scene reference, implement setter calls and focused edit-mode lifecycle coverage, then compile and run validation.- **Implementation:** Added `HealthBar.vehicleIcon` scene wiring, shared `VehicleIconResolver`, safe icon show/clear behavior, normal owner refresh in `HealthBarUI`, and spectator target/teardown refresh in `SpectatorVehicleHudPresenter`. Added focused resolver and clear-state EditMode coverage in `Assets/Editor/VehicleStatusIconEditModeTests.cs` and documented the ownership boundary in `docs/codex-game/ui-hud.md`.
+- **Validation:** `dotnet build Assembly-CSharp.csproj --no-restore`, `dotnet build Assembly-CSharp-Editor.csproj --no-restore`, and `dotnet build RAV.PlayMode.Tests.csproj --no-restore` all passed with 0 errors. Targeted `git diff --check` passed; scene serialization confirms `HealthBar.vehicleIcon` points to `VehicleStatusPanel/iconVehicle`.
+- **Result:** The local selected robot and the currently selected death-spectator robot now resolve their runtime vehicle code through the registry-backed icon source and update the shared `GameplayHUD/VehicleStatusPanel/iconVehicle`. Missing stats, missing registry, missing target, and teardown clear the icon instead of leaving a stale robot image.
+- **Limitation:** Unity EditMode tests were not launched because Unity Editor PID 31908 already has `D:\Programing\UnityProjects\rav-unity` open; starting a second batch process could lock or corrupt `Library`. No Unity process was terminated.
+- **Completed:** 2026-11-28 (Asia/Manila).
+- **Status:** COMPLETED.

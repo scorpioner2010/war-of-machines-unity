@@ -32,16 +32,22 @@ Current owner scripts:
 - `Assets/Game/Scripts/Gameplay/HealthBar.cs`
   - Inspector-wired holder for the local vehicle HP slider/fill image, HP value, and vehicle-name label in `Client.unity/Canvas/GameplayHUD/GameplayHudContent/GameplayHudPanels/VehicleStatusPanel`.
   - `SetNormalizedValue` updates either the legacy `Slider` or the new `Image` fill, so the `VehicleStatusPanel/barHp` image can replace the removed slider without changing the health presenter.
+  - Owns the inspector-wired `VehicleStatusPanel/iconVehicle` image and applies the selected display target's resolved robot icon, hiding it when the target or icon is unavailable.
+- `Assets/Game/Scripts/UI/HUD/VehicleIconResolver.cs`
+  - Resolves the selected `VehicleRoot.RuntimeStats.Code` through the existing `GameResourceManager`/`RobotRegistry` icon source.
+  - Keeps vehicle-code-to-sprite policy separate from owner and spectator lifecycle orchestration and exposes an injectable lookup for focused tests.
 - `Assets/Game/Scripts/Gameplay/Robots/HealthBarUI.cs`
   - Drives the local owner's screen-space HP panel.
   - Shows the runtime vehicle name above the HP bar, falling back to the vehicle code and then the prefab instance name until runtime stats are available.
   - Updates only the HP amount on `VehicleStatusPanel/barHp`; it does not override the `Image.color` authored in the HUD Inspector.
+  - Refreshes `VehicleStatusPanel/iconVehicle` from the local display target, including after runtime stats arrive later than vehicle initialization.
 - `Assets/Game/Scripts/UI/HUD/SpectatorVehicleHudPresenter.cs`
   - Owns screen-space HP, vehicle-name, and speed presentation during death spectator mode from the scene-owned HUD hierarchy.
   - Subscribes to `CameraController.DeathSpectatorCameraChanged` and the active controller's `SpectatorTargetChanged`, so it remains alive after the local network vehicle despawns and follows each selected robot.
   - Keeps the smooth health-bar value update continuous, but gates unchanged HP/name TMP assignments and interpolation-string creation until the displayed value, resolved name, or label reference changes.
   - Samples the selected target's client-visible movement transform with the configured speed interval, multiplier, smoothing, and stop-snap settings; changing targets resets the speed display to zero.
   - Writes the selected target's current/max HP and runtime name to `VehicleStatusPanel` without changing normal owner HUD or sniper presentation.
+  - Pushes the selected spectator target to the shared `HealthBar` icon presenter whenever the camera target changes and clears the icon during spectator teardown.
 - `Assets/Game/Scripts/UI/HUD/DamageScreen.cs`
   - Fullscreen local hit indicator in the scene-owned `Client.unity/Canvas/GameplayHUD` hierarchy.
   - Subscribes to `VehicleRoot.LocalPlayerVehicleChanged`, then to the local vehicle `VehicleHealth.OnDamaged`.

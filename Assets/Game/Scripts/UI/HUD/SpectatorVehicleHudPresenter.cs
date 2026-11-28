@@ -38,6 +38,11 @@ namespace RAV.Scripts.UI.HUD
         {
             CameraController.DeathSpectatorCameraChanged -= OnDeathSpectatorCameraChanged;
             UnsubscribeFromSpectatorTarget();
+            if (_healthBar != null)
+            {
+                _healthBar.SetVehicleIcon((VehicleRoot)null);
+            }
+
             _cameraController = null;
             _displayTarget = null;
             _displayHealth = null;
@@ -77,9 +82,7 @@ namespace RAV.Scripts.UI.HUD
             _cameraController = cameraController;
             if (_cameraController == null)
             {
-                _displayTarget = null;
-                _displayHealth = null;
-                _displayTransform = null;
+                BindDisplayTarget(null);
                 return;
             }
 
@@ -153,6 +156,7 @@ namespace RAV.Scripts.UI.HUD
             }
 
             _healthBar.SetNormalizedValue(_displayHealth01);
+            _healthBar.SetVehicleIcon(_displayTarget);
             if (_healthBar.label != null)
             {
                 int current = _displayHealth != null ? Mathf.RoundToInt(_displayHealth.Current) : 0;

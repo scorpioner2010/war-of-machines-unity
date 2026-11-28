@@ -22,6 +22,7 @@ namespace RAV.Scripts.UI.Tree
         private float _lastArrowHeadScale;
         private float _lastArrowHeadOffset;
         private float _lastItemOffset;
+        private float _lastPortSpacing;
 
         private sealed class DrawRequest
         {
@@ -94,7 +95,8 @@ namespace RAV.Scripts.UI.Tree
                 nodeById,
                 layer,
                 settings.treeArrowItemOffset,
-                settings.treeArrowShaftThickness);
+                settings.treeArrowShaftThickness,
+                settings.treeArrowPortSpacing);
 
             _routeRenderer.Draw(
                 routes,
@@ -134,7 +136,8 @@ namespace RAV.Scripts.UI.Tree
                 || !Mathf.Approximately(_lastArrowHeadHeight, settings.treeArrowHeadHeight)
                 || !Mathf.Approximately(_lastArrowHeadScale, settings.treeArrowHeadScale)
                 || !Mathf.Approximately(_lastArrowHeadOffset, settings.treeArrowHeadOffset)
-                || !Mathf.Approximately(_lastItemOffset, settings.treeArrowItemOffset);
+                || !Mathf.Approximately(_lastItemOffset, settings.treeArrowItemOffset)
+                || !Mathf.Approximately(_lastPortSpacing, settings.treeArrowPortSpacing);
         }
 
         private void StoreRuntimeAppearance(GameplayRuntimeSettings settings)
@@ -147,6 +150,7 @@ namespace RAV.Scripts.UI.Tree
             _lastArrowHeadScale = settings.treeArrowHeadScale;
             _lastArrowHeadOffset = settings.treeArrowHeadOffset;
             _lastItemOffset = settings.treeArrowItemOffset;
+            _lastPortSpacing = settings.treeArrowPortSpacing;
         }
 
         private static bool ColorsApproximatelyEqual(Color left, Color right)
