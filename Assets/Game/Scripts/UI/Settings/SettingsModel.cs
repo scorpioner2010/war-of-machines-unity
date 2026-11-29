@@ -9,7 +9,7 @@ namespace RAV.Scripts.UI.Settings
     {
         public string Language = "English";
 
-        public int FullScreenIndex = 0;
+        public int FullScreenIndex = (int)FullScreenMode.FullScreenWindow;
         public int ResolutionIndex = 0;
         public int QualityIndex = 2;
         public float Gamma = 1.0f;
@@ -92,8 +92,11 @@ namespace RAV.Scripts.UI.Settings
             ValidateControls();
         }
         
-        public void Save()
+    public void Save()
         {
+            FullScreenIndex = ClientVideoSettings.NormalizeFullScreenModeIndex(FullScreenIndex);
+            QualityIndex = ClientVideoSettings.ClampQualityIndex(QualityIndex);
+            Gamma = ClientVideoSettings.ClampGamma(Gamma);
             PlayerPrefs.SetString(LanguageKey, Language ?? string.Empty);
             PlayerPrefs.SetInt(FullScreenIndexKey, FullScreenIndex);
             PlayerPrefs.SetInt(ResolutionIndexKey, ResolutionIndex);
@@ -157,6 +160,9 @@ namespace RAV.Scripts.UI.Settings
 
         private void ValidateVideo()
         {
+            FullScreenIndex = ClientVideoSettings.NormalizeFullScreenModeIndex(FullScreenIndex);
+            QualityIndex = ClientVideoSettings.ClampQualityIndex(QualityIndex);
+            Gamma = ClientVideoSettings.ClampGamma(Gamma);
             TargetFrameRate = ClientFramePacingSettings.ClampTargetFrameRate(TargetFrameRate);
             VideoResolutionOptions.Refresh();
             ResolutionIndex = VideoResolutionOptions.ClampIndex(ResolutionIndex);

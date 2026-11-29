@@ -26,6 +26,7 @@ namespace RAV.Scripts.UI.Settings
                 true);
             ClientDropdownScrollSettings.ApplyToLoadedDropdowns(_model.DropdownScrollSensitivity);
             ApplyFramePacing();
+            ApplyVideoSettings();
         }
         
         public void SetPostProcessingVolume(Volume volume)
@@ -41,7 +42,7 @@ namespace RAV.Scripts.UI.Settings
         
         public void HandleFullScreenChanged(int index)
         {
-            _model.FullScreenIndex = index;
+            _model.FullScreenIndex = ClientVideoSettings.NormalizeFullScreenModeIndex(index);
         }
 
         public void HandleResolutionChanged(int index)
@@ -51,12 +52,12 @@ namespace RAV.Scripts.UI.Settings
 
         public void HandleQualityChanged(int index)
         {
-            _model.QualityIndex = index;
+            _model.QualityIndex = ClientVideoSettings.ClampQualityIndex(index);
         }
 
         public void HandleGammaChanged(float value)
         {
-            _model.Gamma = value;
+            _model.Gamma = ClientVideoSettings.ClampGamma(value);
         }
 
         public void HandleTargetFrameRateChanged(int value)
@@ -159,24 +160,7 @@ namespace RAV.Scripts.UI.Settings
                     break;
                 case SettingsView.TabType.Video:
                     _model.SaveVideo();
-                    var fullScreenMode = (FullScreenMode)_model.FullScreenIndex;
-
-                    VideoResolutionOptions.Refresh();
-                    int chosenIndex = VideoResolutionOptions.ClampIndex(_model.ResolutionIndex);
-                    _model.ResolutionIndex = chosenIndex;
-                    Resolution chosenResolution = VideoResolutionOptions.GetResolution(chosenIndex);
-                    Screen.SetResolution(chosenResolution.width, chosenResolution.height, fullScreenMode, chosenResolution.refreshRateRatio);
-
-                    QualitySettings.SetQualityLevel(_model.QualityIndex);
-                    ApplyFramePacing();
-
-                    if (_postProcessingVolume != null &&
-                        _postProcessingVolume.profile.TryGet(out ColorAdjustments colorAdjustments))
-                    {
-                        float postExposure = Mathf.Log(_model.Gamma);
-                        colorAdjustments.postExposure.Override(postExposure);
-                    }
-                    
+                    ApplyVideoSettings();
                     break;
                 case SettingsView.TabType.Sounds:
                     _model.SaveAudio();
@@ -203,6 +187,12 @@ namespace RAV.Scripts.UI.Settings
             PlayerPrefs.Save();
         }
 
+        private void ApplyVideoSettings()
+        {
+            VideoResolutionOptions.Refresh();
+            ClientVideoSettings.Apply(_model, _postProcessingVolume);
+        }
+
         private string GetLanguageByIndex(int index)
         {
             return "English";
@@ -211,6 +201,90 @@ namespace RAV.Scripts.UI.Settings
         private void ApplyFramePacing()
         {
             ClientSettings.ApplyFramePacing(_model.TargetFrameRate, _model.VerticalSyncEnabled);
+        }
+    }
+
+    public static class ClientVideoSettings
+    {
+        private const float MinimumGamma = 0.001f;
+
+        public static void Apply(SettingsModel model, Volume sceneVolume)
+        {
+            if (model == null)
+            {
+                return;
+            }
+
+            int fullScreenIndex = NormalizeFullScreenModeIndex(model.FullScreenIndex);
+            int resolutionIndex = VideoResolutionOptions.ClampIndex(model.ResolutionIndex);
+            Resolution resolution = VideoResolutionOptions.GetResolution(resolutionIndex);
+            if (resolution.width > 0 && resolution.height > 0)
+            {
+                Screen.SetResolution(
+                    resolution.width,
+                    resolution.height,
+                    (FullScreenMode)fullScreenIndex,
+                    resolution.refreshRateRatio);
+            }
+
+            QualitySettings.SetQualityLevel(ClampQualityIndex(model.QualityIndex));
+            ApplyGamma(model.Gamma, sceneVolume);
+        }
+
+        public static int NormalizeFullScreenModeIndex(int index)
+        {
+            return index == (int)FullScreenMode.Windowed
+                ? (int)FullScreenMode.Windowed
+                : (int)FullScreenMode.FullScreenWindow;
+        }
+
+        public static int ClampQualityIndex(int index)
+        {
+            int qualityCount = QualitySettings.names.Length;
+            if (qualityCount == 0)
+            {
+                return 0;
+            }
+
+            return Mathf.Clamp(index, 0, qualityCount - 1);
+        }
+
+        public static float ClampGamma(float value)
+        {
+            if (float.IsNaN(value) || float.IsInfinity(value))
+            {
+                return 1f;
+            }
+
+            return Mathf.Clamp01(value);
+        }
+
+        public static float GetPostExposure(float gamma)
+        {
+            return Mathf.Log(Mathf.Max(MinimumGamma, ClampGamma(gamma)));
+        }
+
+        private static void ApplyGamma(float gamma, Volume sceneVolume)
+        {
+            ColorAdjustments colorAdjustments = GetColorAdjustments(sceneVolume);
+            if (colorAdjustments == null)
+            {
+                return;
+            }
+
+            colorAdjustments.postExposure.Override(GetPostExposure(gamma));
+        }
+
+        private static ColorAdjustments GetColorAdjustments(Volume sceneVolume)
+        {
+            if (sceneVolume != null && sceneVolume.profile != null &&
+                sceneVolume.profile.TryGet(out ColorAdjustments sceneColorAdjustments))
+            {
+                return sceneColorAdjustments;
+            }
+
+            VolumeStack volumeStack = VolumeManager.instance.stack;
+            return volumeStack != null ? volumeStack.GetComponent<ColorAdjustments>() : null;
         }
     }
 }

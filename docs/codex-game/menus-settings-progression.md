@@ -86,10 +86,11 @@ Current owner scripts:
   - The root `Vehicle` owns `VehicleBlink`, and `VehicleItemView.vehicleBlink` is wired to it. Its serialized `blackScreen` reference targets the existing inactive-by-default `BlackScreen` child `CanvasGroup`; only selected generated vehicle items activate and pulse it.
 - `Assets/Game/Scripts/UI/Tree/VehicleResearchProgressResolver.cs`
   - Vehicle research/progression data support.
-- `Assets/Game/Scripts/UI/Settings/*.cs`
+  - `Assets/Game/Scripts/UI/Settings/*.cs`
   - Settings tabs and settings model/view/controller. Their controls are authored and wired as serialized primitive UI objects in `Assets/Game/Scenes/Client.unity`; the views only bind values and events at runtime.
   - `GeneralTabView` owns the Server crosshair and Camera shake toggles, `ControlsTabView` owns gameplay, sniper, and dropdown-scroll-sensitivity sliders, and `VideoTabView` owns FPS-limit and vertical-sync controls.
   - `SettingsModel` is the single persistence owner for local Settings values. It stores the model fields in `PlayerPrefs`; `ClientGameplaySettings` applies the loaded gameplay preferences at runtime and supports the non-persistent VehicleTest override.
+  - `SettingsController` coordinates video Apply and startup restoration, while `ClientVideoSettings` owns the runtime application of screen mode, supported resolution, quality level, and URP `ColorAdjustments.postExposure`. Gamma uses the scene-owned Volume when available and otherwise the active URP `VolumeManager` stack; no runtime UI object discovery is required.
   - `ClientDropdownScrollSettings` owns the `Settings.DropdownScrollSensitivity` PlayerPrefs value and applies the clamped value to every loaded TMP dropdown's inactive template `ScrollRect`. `ControlsTabView` only binds the authored slider, while `SettingsController` coordinates changes and persistence. The default is `20`, with a user-adjustable range of `1` to `50`.
   - `VideoTabView` owns four serialized native `TMP_Dropdown` controls for screen mode, resolution, quality, and frame rate. It fills each with `ClearOptions`, `AddOptions`, `SetValueWithoutNotify`, and `onValueChanged`; VSync directly changes the frame-rate dropdown's `interactable` state.
   - `SettingsView` disables the Video-tab `ApplyButton` while the saved video baseline matches the current dropdown, toggle, and gamma-slider values. `VideoTabView` raises `PendingChangesChanged` after each video-control edit and refreshes that baseline after Apply; other settings tabs retain their existing Apply behavior.

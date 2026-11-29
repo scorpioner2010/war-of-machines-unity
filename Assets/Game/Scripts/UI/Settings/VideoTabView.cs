@@ -101,16 +101,10 @@ namespace RAV.Scripts.UI.Settings
         {
             _suppressEvents = true;
 
-            int fullScreenIndex = model != null ? model.FullScreenIndex : 1;
-            if (fullScreenIndex == 1)
-            {
-                FullScreenDropdown.SetValueWithoutNotify(0);
-            }
-
-            if (fullScreenIndex == 3)
-            {
-                FullScreenDropdown.SetValueWithoutNotify(1);
-            }
+            int fullScreenIndex = ClientVideoSettings.NormalizeFullScreenModeIndex(
+                model != null ? model.FullScreenIndex : (int)FullScreenMode.FullScreenWindow);
+            FullScreenDropdown.SetValueWithoutNotify(fullScreenIndex == (int)FullScreenMode.Windowed ? 1 : 0);
+            FullScreenDropdown.RefreshShownValue();
 
             if (ResolutionDropdown != null)
             {

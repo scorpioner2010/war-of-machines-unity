@@ -5927,3 +5927,97 @@ The persistent task journal workflow is installed. Future tasks must start with 
 - No API, database, or Unity catalog values changed; this is a proposal for review only.
 - Result: COMPLETED. Next: wait for user approval or requested adjustments before implementing.
 - Completed: 2026-11-29 (Asia/Manila).
+
+## 2026-11-29 — Prepare War of Machines GDD and website content — IN_PROGRESS
+- User request: Analyze the current game and prepare a GDD plus polished, unusual website copy and supporting site/profile documents in a separate Desktop folder.
+- Scope: Read-only inspection of current Unity gameplay/client/server and RavApi contracts/data; document implemented capabilities separately from planned website features. Do not change gameplay, API, database, Unity assets, production, or Git history. Create new Markdown documents only in the requested Desktop deliverable folder and append this journal entry.
+- Acceptance: A source-grounded game overview/genre, GDD, ready-to-use Ukrainian website copy, and clear requirements/limits for website login and player profile/statistics; cite inspected project paths and avoid claiming unimplemented features as live.
+- Start: 2026-11-29 (Asia/Manila). Status: IN_PROGRESS.
+
+## 2026-11-29 — Complete War of Machines GDD and website content — COMPLETED
+- Deliverables: Desktop/War of Machines Website Content contains GAME_DESIGN_DOCUMENT.md, WEBSITE_COPY_UA.md, WEBSITE_SITEMAP_AND_SEO.md, PLAYER_ACCOUNT_AND_PROFILE_SPEC.md, FEATURES_AND_RELEASE_STATUS.md, and README.md.
+- Findings documented: online team-based robot combat; two factions; bottom-up branching progression; visible roster vs hidden concept machines; server-authoritative match flow; bot support; API-backed account/profile statistics.
+- Website boundary: login/profile pages are planned site work; API supports authenticated own-profile aggregates, but a user-facing recent-match history endpoint was not found.
+- Validation: confirmed all six Markdown files exist, contain their expected headings, and have no TODO/TBD placeholder markers. This was a source/documentation task; no Unity/API runtime tests were run.
+- No gameplay/API/database/production changes, rebuilds, commits, or pushes.
+- Completed: 2026-11-29 (Asia/Manila).
+
+## 2026-11-29 — Re-ground RAV GDD in current project source — IN_PROGRESS
+- User correction: the GDD must be based on the current Unity/API project, not old context or legacy notes; the official game title has changed and is not yet supplied here.
+- Scope: re-check current Unity scenes/scripts/build settings and current API models/controllers/seed data; correct the Desktop content pack; use RAV only as a working project label and do not infer a public title.
+- Acceptance: all claims in the GDD and website copy reflect current source or are explicitly marked as proposed/unverified; remove the assumed War of Machines branding from deliverables and persistent memory; preserve the prepared materials under a neutral RAV folder.
+- Start: 2026-11-29 (Asia/Manila). Status: IN_PROGRESS.
+
+- Source checkpoint: ProjectSettings/ProjectSettings.asset declares productName RAV; enabled build scenes are Client, Map, and Server (Map1 and VehicleTest are disabled). ServerSettings.prefab currently sets 20 participants, 30-second room search, bot fill enabled, and 600-second match timer. Current battle code ends on team elimination or draws at the timer.
+- Current-data discrepancy recorded for the deliverables: API vehicle data has Level 5 concept entries, while Vehicle.Level still declares Range(1,4); API Vehicle.Class still stores Scout/Guardian/Colossus labels. Website/GDD must distinguish catalog facts from these schema inconsistencies.
+
+## 2026-11-29 — Audit and repair graphics settings — IN_PROGRESS
+- **User request:** Проаналізувати меню графіки, визначити які параметри не працюють, повідомити про них, а потім запрограмувати їхню роботу.
+- **Scope:** Перевірити графічні/відео налаштування Unity-клієнта, їх UI-зв’язки, збереження та runtime-застосування; виправити лише підтверджені несправності, не зачіпаючи сторонні незакомічені зміни.
+- **Acceptance criteria:** Перед реалізацією надати список непрацюючих параметрів; після погодженого аналізу забезпечити коректне застосування й збереження відповідних налаштувань та виконати доступну статичну/компіляційну перевірку.
+- **Start:** 2026-11-29 (Asia/Manila).
+- **Current phase:** Початковий read-only аудит; implementation-файли ще не змінювалися.
+- **Next:** Знайти UI меню графіки, модель налаштувань, PlayerPrefs/старе сховище та runtime-застосування кожного параметра.
+- **Discovery:** `SettingsModel.Load()` читає FullScreen, Resolution, Quality і Gamma з PlayerPrefs, але `SettingsController` під час старту застосовує лише FPS/VSync. Через це збережені режим екрана, роздільність і якість не відновлюються фактично після перезапуску, хоча UI показує їх як уже застосовані й може вимкнути Apply.
+- **Discovery:** Gamma має тільки запис у модель і код у `ApplyChanges`; `_postProcessingVolume` ніколи не отримує посилання (`SetPostProcessingVolume` не викликається), а в `Client.unity` немає scene-owned Volume. Тому Gamma не змінює зображення навіть після Apply.
+- **Discovery:** FPS limit і VSync мають робочий runtime path через `ClientFramePacingSettings.Apply` і застосовуються під час старту та Apply. Quality/Resolution/FullScreen застосовуються лише в поточній сесії після Apply; їхній головний дефект — відсутність стартового застосування.
+- **Discovery:** FullScreen має додаткову неузгодженість: модель за замовчуванням зберігає enum `0` (ExclusiveFullScreen), тоді як UI нормалізує лише `1` (FullScreenWindow) та `3` (Windowed), тому початковий стан моделі й UI не збігається. Resolution також має обмежений список поширених режимів і fallback на поточну роздільність, що є окремим compatibility limitation.
+- **Implementation decision pending:** після цього повідомлення користувачу виправити стартове застосування всіх відео-параметрів, підключити runtime Volume stack для Gamma, нормалізувати FullScreen/Quality та додати focused regression coverage.
+- **Implementation:** `SettingsController` now applies saved video settings during startup and reuses the same path for Apply; `ClientVideoSettings` normalizes FullScreen/Quality, applies resolution and quality, and updates URP `ColorAdjustments` through the scene volume or active `VolumeManager` stack with a finite Gamma minimum.
+- **Implementation:** `SettingsModel` validates video values before load/save, `VideoTabView` always synchronizes the screen-mode dropdown, and `GraphicsSettingsEditModeTests` covers fullscreen normalization, quality clamping, and finite Gamma conversion.
+- **Changed files:** `Assets/Game/Scripts/UI/Settings/SettingsController.cs`, `SettingsModel.cs`, `VideoTabView.cs`, `Assets/Editor/GraphicsSettingsEditModeTests.cs` plus its `.meta`, and `docs/codex-game/menus-settings-progression.md`.
+- **Next:** compile affected Unity assemblies, run focused tests where the open Editor state permits, and validate the working-tree diff without overwriting unrelated changes.
+- **Validation:** `dotnet build Assembly-CSharp.csproj --no-restore --nologo`, `Assembly-CSharp-Editor.csproj`, and `RAV.PlayMode.Tests.csproj` all passed with 0 errors; existing dependency/obsolete API warnings remain.
+- **Validation:** focused Unity batch EditMode run passed `3/3` `GraphicsSettingsEditModeTests` with exit code `0`. XML: `Temp\\Codex_GraphicsSettings_Focused.xml`; log: `Temp\\Codex_GraphicsSettings_Focused.log`. Scene reference checks for all Video controls passed, and `git diff --check` passed with only existing line-ending warnings.
+- **Limitation:** no manual visual client run was performed; the fix is validated by source/build, serialized scene wiring, and focused Unity EditMode coverage. The first unfiltered batch invocation produced no XML because Unity quit after import; the explicit focused `Start-Process -Wait` invocation completed successfully and is the counted test run.
+- **Result:** Graphics settings now restore and apply FullScreen, Resolution, Quality, and Gamma at startup and on Apply; Gamma reaches the active URP volume stack, unsupported fullscreen/quality values are normalized, and regression coverage is present.
+- **Status:** COMPLETED
+- **Completed:** 2026-11-29 (Asia/Manila).
+
+## 2026-11-29 — Re-ground RAV GDD in current project source — COMPLETED
+- Confirmed product name directly from ProjectSettings/ProjectSettings.asset: RAV. The previous Desktop folder was renamed from War of Machines Website Content to RAV Website Content, and all six documents were rewritten from current project/source data.
+- GDD now reflects enabled Unity scenes, serialized server settings (20 target slots, bots enabled, 30-second search, 600-second match timer), actual battle end rules, current visible/hidden vehicle catalog, current progression links, game menus, combat, account/profile, and API-backed statistics.
+- Documented source discrepancies instead of hiding them: Vehicle.Level model range 1–4 vs two Level 5 seed records; legacy Vehicle.Class field; API map labels not mapped to enabled Unity scenes.
+- Persistent memory rule updated to derive product names from current PlayerSettings or direct user confirmation, not legacy folder/script names.
+- Validation: confirmed old output directory no longer exists; six Markdown files exist in the RAV folder; no obsolete title or unresolved placeholder markers remain in deliverables.
+- No gameplay/API/database/production changes or runtime tests/builds. Completed: 2026-11-29 (Asia/Manila).
+- Supersedes the earlier source review/package entry that used an assumed public title.
+
+## 2026-11-29 — Format RAV Game Design Document as Word — IN_PROGRESS
+- User request: Professionally format the current source-grounded RAV GDD and save a Word document that reads like an experienced game designer prepared it.
+- Scope: Use the current GDD as the content authority; improve document structure, editorial clarity, typography, tables, navigation, and pagination. Do not invent features or alter game/API/database source.
+- Acceptance: A polished Ukrainian `.docx` saved beside the current RAV documentation, all content remains source-grounded, and every rendered page passes visual inspection.
+- Start: 2026-11-29 (Asia/Manila). Status: IN_PROGRESS.
+- Next: Read the document-creation guidance, inspect the current GDD and output folder, author the Word version, render all pages, visually review and correct layout, then close this entry.
+- Discovery: the current GDD is `C:\Users\TorasPC\Desktop\RAV Website Content\GAME_DESIGN_DOCUMENT.md`, written from current Unity/API source in Ukrainian-adjacent English, and no Word version exists yet. It contains the verified match configuration, combat loop, roster/progression graph, profile/economy scope, technical architecture, and current source mismatches.
+- Editorial decision: create a Ukrainian Word edition with a clear cover, navigable Word heading styles, compact comparison tables for configuration/rosters/progression, restrained black/navy/bronze styling, and page-number footer. Preserve all source qualifications; do not add lore or unimplemented features. Keep the Markdown source unchanged.
+- Validation plan: create with the bundled Python runtime, render every page with the packaged DOCX renderer, visually inspect all page images, correct and rerender if needed.
+- Initial render attempt: the canonical DOCX renderer could not start because `soffice.exe` is absent from the workspace dependency bundle. The failure occurred before conversion; no page output was produced. Read the renderer troubleshooting guide and checked the configured dependency tree; it contains no bundled LibreOffice executable. Next, check whether a Word-based export is available and use it only to produce page images for the required visual review.
+- Editorial update from user: omit robot-by-robot research prerequisites and individual machine characteristics from the GDD. Replaced the detailed progression graph with a short bottom-up branching-system description and aggregate visible/hidden catalog counts; removed the characteristic list. The separate game-balance detail is not duplicated here.
+- Deliverable: `C:\Users\TorasPC\Desktop\RAV Website Content\RAV_GAME_DESIGN_DOCUMENT.docx` (editable Word document, Ukrainian, six rendered pages). The existing Markdown GDD remains unchanged.
+- Layout: restrained cover, document metadata, consistent heading hierarchy, compact project/match/economy/roster/system tables, repeating table headers, and page-number footer.
+- Validation: python-docx reopened the final file; required sections are present, no specific robot names or prerequisite-edge table remain, and all six Word-rendered page images were visually reviewed. Tables and page breaks are clean. The packaged renderer could not locate bundled LibreOffice, so Word exported the PDF and the bundled Poppler renderer created the review images. No game/API/database source or runtime services were changed.
+- Result: professionally structured Word GDD saved. No further implementation or runtime testing was part of this documentation task.
+- Status: COMPLETED
+- Completed: 2026-11-29 (Asia/Manila).
+
+## 2026-11-29 — Git history lookup for visible RAV robot names — IN_PROGRESS
+- User request: Check Git to identify how the eight non-hidden robots were previously named and what they are called now, four per faction.
+- Scope: Read-only inspection of the RAV repository and its Git history; do not change source files, branches, commits, or repository state. This journal entry is the only planned write.
+- Acceptance: Verify the correct repository, inspect working-tree state and commit history, and report only name mappings supported by actual historical/current source evidence; otherwise explain the limitation.
+- Start: 2026-11-29 (Asia/Manila).
+- Repository candidate: `D:\Programing\UnityProjects\rav-unity`, matching the `rav-unity` project referenced in global memory. Root `AGENTS.md` and `TASK.md` have been read.
+- Current phase: Before Git analysis; working-tree status and local instructions are being checked.
+- Next: Record current `git status`, inspect relevant robot catalog/source history and present-day entries, then close this entry with evidence and limitations.
+
+### Progress — current catalog/prefab mapping identified
+- Located the RAV Unity checkout at `D:\Programing\UnityProjects\rav-unity`. Read its `AGENTS.md` and `TASK.md`; its current task journal contains other recent tasks, so this lookup is appended as a new entry.
+- `git status --short --branch` shows pre-existing unstaged settings edits and untracked graphics tests. This lookup has not touched those implementation files; only the required task-journal entry is being added.
+- Current prefab folders use generic role names (`IA_L1_Starter`, `IA_L2_Scout/Guardian/Colossus`; `NV_L1_Starter`, `NV_L2_Scout/Guardian/Colossus`), while prefabs inside use the current vehicle names. `TreeGraphTestFixture.cs` maps these code/role keys to current display names.
+- Next: inspect Git rename/name history and current source data to determine which old labels can be defensibly paired with each visible robot.
+
+### Completion — API Git history confirmed the robot renames
+- User redirected the lookup to the API repo. API commit `c3d33d1e417b9a705c0866ca63586852d5020c1f` (`2026-11-28`, `fix dev tree`, on `main`) changed all eight visible `Name` values; stable API codes were retained.
+- Confirmed these pairs: Iron Alliance — IA Skirmisher → TZ-18, IA Strider → TZ-23 101F, IA Bulwark → TZ-42, IA Juggernaut → YUG Titan; Nova Syndicate — Nova Wisp → N-16 Whitecap, Nova Flicker → N-17, Nova Aegis → ARGUS-7B, Nova Titan → Cormorant 8C.
+- Current Unity `TreeGraphTestFixture.cs` uses the current display names alongside the same role-based codes. The Unity repo already had unrelated graphics-settings changes before this lookup; they were preserved. Only the required journal entry was appended.
+- No source code, API/database, Git refs, staging, or production state changed. Status: COMPLETED. Completed: 2026-11-29 (Asia/Manila).
