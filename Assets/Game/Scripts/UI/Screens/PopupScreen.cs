@@ -1,5 +1,6 @@
 using System;
 using RAV.Scripts.Audio;
+using RAV.Scripts.MenuController;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -84,7 +85,7 @@ namespace RAV.Scripts.UI.Screens
                 return;
             }
 
-            popup.transform.SetAsLastSibling();
+            MenuManager.BringUiElementToFront(popup.transform);
         }
     }
 }

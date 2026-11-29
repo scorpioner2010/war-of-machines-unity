@@ -6021,3 +6021,93 @@ The persistent task journal workflow is installed. Future tasks must start with 
 - Confirmed these pairs: Iron Alliance — IA Skirmisher → TZ-18, IA Strider → TZ-23 101F, IA Bulwark → TZ-42, IA Juggernaut → YUG Titan; Nova Syndicate — Nova Wisp → N-16 Whitecap, Nova Flicker → N-17, Nova Aegis → ARGUS-7B, Nova Titan → Cormorant 8C.
 - Current Unity `TreeGraphTestFixture.cs` uses the current display names alongside the same role-based codes. The Unity repo already had unrelated graphics-settings changes before this lookup; they were preserved. Only the required journal entry was appended.
 - No source code, API/database, Git refs, staging, or production state changed. Status: COMPLETED. Completed: 2026-11-29 (Asia/Manila).
+
+## 2026-11-29 — Add client-side Ukrainian/English/Russian localization — IN_PROGRESS
+- User request: implement complete client-side localization for Ukrainian, English, and Russian, driven by the existing Language dropdowns in Auth and Settings.
+- Scope: inspect current Client scenes, prefabs, UI scripts, and API-facing models; add a focused localization owner that updates client-authored UI text in scenes and prefabs while leaving API-provided content unchanged; persist and apply the selected language from both dropdowns.
+- Acceptance: all discoverable client UI text is localized without server/API text translation; Auth and Settings language controls stay synchronized; prefabs containing supported text update at runtime; focused automated coverage and compile validation pass where available.
+- Start: 2026-11-29 (Asia/Manila). Status: IN_PROGRESS.
+- Discovery: `Client.unity` contains one serialized `Language` group under Settings/General; its `TMP_Dropdown` has no options and `GeneralTabView.LanguageDropdown` is unassigned. The Auth hierarchy has no Language group in the current scene, so the client runtime must add a matching control there without changing server/API assets.
+- Discovery: language persistence already uses `Settings.Language`, but both index-to-language methods are stubs and `SettingsController.GetLanguageByIndex` always returns `English`.
+- Ownership decision: add a focused client localization runtime that owns language state, dropdown synchronization, static client-text translations, and runtime prefab discovery. It will translate only cataloged client UI strings/templates; unknown text, vehicle/player names, and API messages remain unchanged.
+- Implementation: added `Assets/Game/Scripts/UI/Localization/ClientLocalizationRuntime.cs` with English/Ukrainian/Russian language state, persisted selection, synchronized language dropdowns, runtime Auth dropdown fallback, scene/prefab text discovery, dynamic UI templates, and a client-owned translation catalog.
+- Implementation: fixed `SettingsController`, `GeneralTabView`, and `SettingsModel` so language indices are real, the existing Settings dropdown is auto-bound/configured, and stored values are normalized to the supported languages.
+- Implementation: added `Assets/Editor/ClientLocalizationEditModeTests.cs` covering dropdown ordering, Ukrainian/Russian translation, dynamic-value preservation, unknown/API text preservation, and PlayerPrefs persistence.
+- Next: compile the affected Unity assemblies, run focused EditMode tests, inspect the diff, and close this entry.
+- Discovery: `Assets/Game/Scenes/Client.unity` contains the Settings `LanguageRateDropdown` under the `Language` object, but `GeneralTabView.LanguageDropdown` is unassigned and the dropdown has no serialized options. No separate Auth language dropdown was found by object-name or component search; the runtime owner will discover any Auth-side language dropdown if present in a loaded prefab.
+- Discovery: `SettingsController.GetLanguageByIndex` and `GeneralTabView.GetLanguageIndex` currently support only English. The client scene and UI prefabs contain static English labels plus sample/dynamic API fields; the latter must remain unchanged.
+- Decision: add a dedicated `ClientLocalization` owner with a three-language catalog, persisted `Settings.Language` selection, automatic registration of known static `TMP_Text`/legacy `Text` components in loaded scenes and instantiated prefabs, and language-dropdown synchronization. Unknown text is never translated, which preserves API-provided content.
+- Discovery: after the user saved the Auth UI, `Client.unity` now contains two serialized language controls: Settings/General uses dropdown component `1011314311`, and Auth/AnimationPanel uses dropdown component `926807836`. The Settings `GeneralTabView.LanguageDropdown` field is still unassigned and should be wired to the existing Settings component rather than creating a duplicate.
+- Discovery: the in-progress localization owner is present as one untracked runtime file and focused editor tests already exist. The runtime must be hardened so tracked text keeps its original client source across language changes, unknown/API text is left untouched, and code-authored client status strings use the same catalog.
+- Implementation: fixed the duplicate catalog key, added missing scene/prefab labels and client-generated status templates, normalized the actual high-ping scene message, synchronized the loaded language into `ClientLanguageService`, and serialized `GeneralTabView.LanguageDropdown` to the saved Settings dropdown.
+- Next: implement the catalog/owner, wire the serialized Settings dropdown and client-generated messages, then add focused tests and compile validation.
+
+### Completion
+- Implemented `ClientLocalizationRuntime` as the focused client-only owner for language persistence, dropdown synchronization, scene/prefab text discovery, catalog translation, and safe source recovery when switching languages.
+- Added Ukrainian, English, and Russian translations for the discovered scene/prefab labels, Auth/Settings UI, HUD/loading statuses, client popups, battle summaries, and runtime templates. API vehicle/player/map values and API response/error messages remain unchanged.
+- Wired both saved `Language` controls in `Client.unity`; `GeneralTabView` now references the existing Settings dropdown and Auth is discovered under its saved hierarchy.
+- Added ownership documentation at `docs/codex-game/client-localization.md` and focused tests at `Assets/Editor/ClientLocalizationEditModeTests.cs`.
+- Validation: `dotnet build Assembly-CSharp.csproj --no-restore` passed; `dotnet build Assembly-CSharp-Editor.csproj --no-restore` passed; Unity batch EditMode run passed `5/5` tests. XML: `Temp/ClientLocalizationEditModeTests.xml`; log: `Temp/ClientLocalizationEditModeTests-rerun.log`.
+- Limitation: Unity batch mode was used for automated validation; no manual visual review of every localized scene/prefab was performed.
+- Result: client-side three-language localization is implemented and the saved Auth dropdown is included. Status: COMPLETED. Completed: 2026-11-29 (Asia/Manila).
+- Implementation: completed the focused catalog/runtime wiring across Auth, Settings, HUD, loading, lobby result screens, main-menu vehicle actions, development-tree actions, and client-owned status/pop-up messages. API-returned messages and dynamic vehicle/player/map values remain outside the translation catalog or are preserved as template values.
+- Validation: exact catalog-key duplicate check passed; `git diff --check` passed with only Git line-ending normalization warnings; `dotnet build Assembly-CSharp.csproj --no-restore --nologo` and `dotnet build Assembly-CSharp-Editor.csproj --no-restore --nologo` both passed with 0 errors. Existing System.Net.Http and obsolete TMP warnings remain.
+- Validation: focused Unity EditMode test invocation was attempted with `ClientLocalizationEditModeTests`, but this Unity batch invocation exited after compilation without producing a TestRunner result XML or test markers; tests are therefore recorded as not executed rather than passed.
+- Result: client language selection now persists as `English`, `Ukrainian`, or `Russian`, synchronizes Settings/Auth controls, updates loaded scene and instantiated prefab text, and preserves API-provided values. Remaining limitation: visual playmode verification and successful Unity Test Runner execution still require a normal Unity Editor/test-runner session.
+- Status: COMPLETED. Completed: 2026-11-29 (Asia/Manila).
+
+## 2026-11-29 — Keep client-menu PING above opened menus — IN_PROGRESS
+- User request: keep the client-menu `PING` overlay above every opened menu while preserving menu stacking below it.
+- Scope: update the focused menu-layering logic, wire the saved Client-scene `PING` boundary, and validate the serialized hierarchy and affected assemblies.
+- Acceptance: opening or bringing any menu to front places it immediately before `PING`; `PING` remains the last sibling in its Canvas parent; fallback behavior remains unchanged when no boundary is configured.
+- Start: 2026-11-29 (Asia/Manila). Status: IN_PROGRESS.
+- Discovery: `Menu.Open()` and `MenuManager.BringMenuToFront()` currently rely on `Menu.BringToFront()`, which always calls `SetAsLastSibling()` and can move a menu below `PING`.
+- Decision: make the menu owner accept an optional reserved top-sibling boundary, assign the Client-scene `PING` object to `MenuManager`, and keep that boundary last without coupling generic menu code to the object name.
+- Discovery: the serialized `PING` RectTransform is already the last direct child of the Client Canvas; the runtime guard now preserves that order if another UI action changes sibling indices.
+- Implementation: added the optional reserved-sibling boundary to `Menu`, wired `MenuManager.alwaysOnTopSibling` to Client `PING`, updated menu-layering documentation, and added a focused EditMode regression test for placement immediately before the boundary.
+- Discovery: profile statistics, Free XP, and generic popup owners also raised direct Canvas roots with `SetAsLastSibling`, so they could bypass the routed-menu boundary.
+- Implementation: added `MenuManager.BringUiElementToFront` as the shared client UI-layer operation and routed those popup owners through it; menus without an explicit boundary now use the same helper.
+- Validation: `dotnet build Assembly-CSharp.csproj --no-restore --nologo` and `dotnet build Assembly-CSharp-Editor.csproj --no-restore --nologo` passed with 0 errors; serialized PING-boundary assertions, direct-popup source checks, and focused source `git diff --check` passed.
+
+### Completion
+- Result: routed menus and direct client popup roots now move immediately before the saved `Canvas/PING` boundary; `PING` is kept as the last direct Canvas sibling and remains visually above those windows.
+- Ownership: `MenuManager` owns the reserved client UI-layer boundary; `Menu` owns menu placement relative to it; popup presenters only request the shared placement operation.
+- Limitation: Unity EditMode tests were not run because the project Unity Editor is open; no Editor process was terminated and no automated Unity test result is claimed.
+- Status: COMPLETED. Completed: 2026-11-29 (Asia/Manila).
+
+### Revalidation after final runtime-template hardening
+- Added reverse recognition for one-shot client prompts containing API values (`Sell`, `Research`, `price`, and bolt prompts) so later language changes preserve those values and update only client labels.
+- Validation: `dotnet build Assembly-CSharp-Editor.csproj --no-restore --nologo` passed with 0 errors; final Unity batch EditMode run passed `5/5` tests. XML: `Temp/ClientLocalizationEditModeTests.xml`; log: `Temp/ClientLocalizationEditModeTests-final.log`.
+- Final status remains COMPLETED. Completed: 2026-11-29 (Asia/Manila).
+
+## 2026-11-29 — Connect live ping to the client menu — IN_PROGRESS
+- User request: verify whether client-menu PING is functional and connect it if necessary.
+- Scope: inspect the existing FishNet RTT calculation, the Client scene's `PING` UI, and connection lifecycle; keep the change client-side and preserve API-provided values.
+- Acceptance: the saved client-menu `PING` label shows the live FishNet round-trip time after connection, shows a neutral unavailable state before connection, and remains valid when the client language changes.
+- Start: 2026-11-29 (Asia/Manila). Status: IN_PROGRESS.
+- Discovery: `Assets/Game/Scripts/UI/HUD/PINGController.cs` already reads `TimeManager.RoundTripTime`, but its scene GameObject `Ping` is disabled in `Assets/Game/Scenes/Client.unity`, so the controller cannot update the menu label. The menu `PING` Canvas object is active and its `Textping` is assigned to that controller.
+- Decision: keep ping measurement in the existing focused `PingController`; enable its client-scene object, use FishNet client-start state to avoid displaying a fake `1 ms` while disconnected, and add focused regression coverage for ping-state formatting.
+- Implementation: enabled the serialized `Networking/Ping` object, gated RTT reads on `InstanceFinder.IsClientStarted`, and added `PingController.FormatPing` so disconnected clients render `--` while connected clients render the measured milliseconds.
+- Implementation: added `Assets/Editor/ClientPingEditModeTests.cs` and ownership documentation at `docs/codex-game/client-ping.md`.
+- Validation: `dotnet build Assembly-CSharp.csproj --no-restore --nologo` and `dotnet build Assembly-CSharp-Editor.csproj --no-restore --nologo` passed with 0 errors; the new editor test compiles. Focused serialized-scene assertions and `git diff --check` for task files passed.
+- Validation limitation: Unity EditMode batch tests were not run because the project Unity Editor is currently open; no Editor process was terminated and no automated test result is claimed.
+
+### Completion
+- Result: the client menu now drives the existing `PING` label from the live FishNet RTT after client connection and displays localized `Пінг: --`/`Пинг: --`/`Ping: --` until a network RTT is available. Warning and critical thresholds remain unchanged.
+- Ownership: `PingController` remains the focused owner of client ping measurement and presentation; API data and server responses are not involved.
+- Status: COMPLETED. Completed: 2026-11-29 (Asia/Manila).
+
+## 2026-11-29 — Fix Auth language dropdown position — IN_PROGRESS
+- User request: move the Auth window language dropdown to X `150`; keep the Settings language dropdown unchanged.
+- Scope: inspect the client localization runtime and saved Client scene, identify whether Auth reuses or creates the language control, then apply only the Auth-side position correction.
+- Acceptance: Auth language dropdown uses the requested X position, Settings retains its current serialized position, and the affected assemblies still compile.
+- Start: 2026-11-29 (Asia/Manila). Status: IN_PROGRESS.
+- Discovery: `ClientLocalizationRuntime.EnsureAuthLanguageDropdown()` clones the scene `Language` group under `Auth` at runtime; the Settings source group remains serialized at its existing position.
+- Decision: adjust only the cloned Auth group's `RectTransform.anchoredPosition.x` to `150f`, preserving its authored Y position and leaving the Settings dropdown untouched.
+- Implementation: set only the runtime Auth clone's anchored X position to `150f` after instantiation; the serialized Settings dropdown remains unchanged.
+- Validation: `dotnet build Assembly-CSharp.csproj --no-restore --nologo` and `dotnet build Assembly-CSharp-Editor.csproj --no-restore --nologo` passed with 0 errors; focused source and scene assertions passed.
+
+### Completion
+- Result: the Auth language dropdown now uses X `150` while preserving its existing Y position; Settings keeps its authored position.
+- Limitation: no separate Unity visual test was run because the project Unity Editor is already open; the runtime change is compile-validated and scoped to the Auth clone.
+- Status: COMPLETED. Completed: 2026-11-29 (Asia/Manila).

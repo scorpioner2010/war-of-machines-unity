@@ -1,6 +1,7 @@
 using RAV.Scripts.Audio;
 using RAV.Scripts.MenuController;
 using RAV.Scripts.Networking.Lobby;
+using RAV.Scripts.UI.Localization;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -41,6 +42,8 @@ namespace RAV.Scripts.UI.Lobby
         private void Awake()
         {
             _in = this;
+            ClientLanguageService.LanguageChanged -= OnLanguageChanged;
+            ClientLanguageService.LanguageChanged += OnLanguageChanged;
 
             if (_pendingResult.HasValue)
             {
@@ -55,9 +58,19 @@ namespace RAV.Scripts.UI.Lobby
 
         private void OnDestroy()
         {
+            ClientLanguageService.LanguageChanged -= OnLanguageChanged;
+
             if (okButton != null)
             {
                 okButton.onClick.RemoveListener(ReturnToMainMenu);
+            }
+        }
+
+        private void OnLanguageChanged(ClientLanguage language)
+        {
+            if (status != null && _pendingResult.HasValue)
+            {
+                status.text = BuildSummary(_pendingResult.Value, _pendingSnapshot ?? default(EndGameSnapshot));
             }
         }
 
@@ -111,14 +124,15 @@ namespace RAV.Scripts.UI.Lobby
         {
             string outcome = FormatResult(result);
             string outcomeColor = GetResultColor(result);
+            string mode = ClientLocalizationRuntime.Translate(ModeText);
 
             return
-                $"<align=center><size=30><color={GoldColor}><b>BATTLE COMPLETE</b></color></size>\n" +
+                $"<align=center><size=30><color={GoldColor}><b>{ClientLocalizationRuntime.Translate("BATTLE COMPLETE")}</b></color></size>\n" +
                 $"<size=28><color={outcomeColor}><b>{outcome}</b></color></size>\n" +
                 $"<size=10><color={OliveColor}>------------------------------</color></size>\n" +
-                $"<size=11><color={MutedColor}>TACTICAL SNAPSHOT</color></size>\n" +
+                $"<size=11><color={MutedColor}>{ClientLocalizationRuntime.Translate("TACTICAL SNAPSHOT")}</color></size>\n" +
                 BuildSnapshotLine("MAP", FormatMapName(snapshot.MapName)) + "\n" +
-                BuildSnapshotLine("MODE", ModeText) + "\n" +
+                BuildSnapshotLine("MODE", mode) + "\n" +
                 BuildSnapshotLine("DURATION", FormatDuration(snapshot.DurationSeconds)) + "\n" +
                 BuildSnapshotLine("TEAM SCORE", FormatTeamScore(snapshot.TeamAScore, snapshot.TeamBScore)) +
                 "</align>";
@@ -126,22 +140,22 @@ namespace RAV.Scripts.UI.Lobby
 
         private static string BuildSnapshotLine(string label, string value)
         {
-            return $"<size=14><color={LabelColor}>{label}</color> <color={OliveColor}>:</color> <color={ValueColor}><b>{value}</b></color></size>";
+            return $"<size=14><color={LabelColor}>{ClientLocalizationRuntime.Translate(label)}</color> <color={OliveColor}>:</color> <color={ValueColor}><b>{value}</b></color></size>";
         }
 
         private static string FormatResult(EndGameResult result)
         {
             if (result == EndGameResult.Win)
             {
-                return VictoryText;
+                return ClientLocalizationRuntime.Translate(VictoryText);
             }
 
             if (result == EndGameResult.Lose)
             {
-                return DefeatText;
+                return ClientLocalizationRuntime.Translate(DefeatText);
             }
 
-            return DrawText;
+            return ClientLocalizationRuntime.Translate(DrawText);
         }
 
         private static string GetResultColor(EndGameResult result)
@@ -163,7 +177,7 @@ namespace RAV.Scripts.UI.Lobby
         {
             if (string.IsNullOrWhiteSpace(mapName))
             {
-                return UnknownMapText;
+                return ClientLocalizationRuntime.Translate(UnknownMapText);
             }
 
             return mapName.Replace("_", " ").Replace("-", " ").ToUpperInvariant();

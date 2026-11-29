@@ -14,6 +14,7 @@ using RAV.Scripts.Networking.Sessions;
 using RAV.Scripts.Player.Data;
 using RAV.Scripts.Testing;
 using RAV.Scripts.UI.Helpers;
+using RAV.Scripts.UI.Localization;
 using RAV.Scripts.UI.MainMenu;
 using RAV.Scripts.UI.Tree;
 using UnityEngine;
@@ -265,19 +266,19 @@ namespace RAV.Scripts.API.ServerManagers
             if (ClientMenuTestMode.IsEnabled)
             {
                 FreeXpConversionPopup.NotifyConversionFailed();
-                Popup.ShowText("Free XP conversion is disabled in offline menu test mode.", Color.yellow);
+                Popup.ShowText(ClientLocalizationRuntime.Translate("Free XP conversion is disabled in offline menu test mode."), Color.yellow);
                 return;
             }
 
             if (_in == null)
             {
-                Popup.ShowText("Profile service is not available.", Color.red);
+                Popup.ShowText(ClientLocalizationRuntime.Translate("Profile service is not available."), Color.red);
                 return;
             }
 
             if (vehicleId <= 0 || amount <= 0)
             {
-                Popup.ShowText("Choose a vehicle and XP amount.", Color.red);
+                Popup.ShowText(ClientLocalizationRuntime.Translate("Choose a vehicle and XP amount."), Color.red);
                 return;
             }
 
@@ -297,7 +298,7 @@ namespace RAV.Scripts.API.ServerManagers
                 _in.EndFreeXpLoadingScope(requestVersion);
                 GameplayRuntimeDiagnostics.Record("freexp_conversion_failed", "reason", exception.Message);
                 FreeXpConversionPopup.NotifyConversionFailed();
-                Popup.ShowText("Unable to convert Free XP.", Color.red);
+                Popup.ShowText(ClientLocalizationRuntime.Translate("Unable to convert Free XP."), Color.red);
             }
         }
 
@@ -348,7 +349,7 @@ namespace RAV.Scripts.API.ServerManagers
                 "freexp_conversion_failed",
                 "reason", "timeout");
             FreeXpConversionPopup.NotifyConversionFailed();
-            Popup.ShowText("Free XP conversion timed out.", Color.red);
+            Popup.ShowText(ClientLocalizationRuntime.Translate("Free XP conversion timed out."), Color.red);
             EndFreeXpLoadingScope(requestVersion);
         }
 

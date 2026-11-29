@@ -2,6 +2,7 @@ using RAV.Scripts.Gameplay.Robots;
 using RAV.Scripts.MenuController;
 using RAV.Scripts.Networking.Lobby;
 using RAV.Scripts.UI.Loading;
+using RAV.Scripts.UI.Localization;
 using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -185,9 +186,10 @@ namespace RAV.Scripts.UI.HUD
 
             if (autonomousControlButtonLabel != null)
             {
-                autonomousControlButtonLabel.text = inputController != null && inputController.IsAutonomous
-                    ? "DISABLE AUTOPILOT"
-                    : "ENABLE AUTOPILOT";
+                autonomousControlButtonLabel.text = ClientLocalizationRuntime.Translate(
+                    inputController != null && inputController.IsAutonomous
+                        ? "DISABLE AUTOPILOT"
+                        : "ENABLE AUTOPILOT");
             }
         }
 

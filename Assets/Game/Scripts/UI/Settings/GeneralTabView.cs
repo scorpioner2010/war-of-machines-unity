@@ -1,4 +1,5 @@
 using TMPro;
+using RAV.Scripts.UI.Localization;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -23,8 +24,24 @@ namespace RAV.Scripts.UI.Settings
         {
             _controller = controller;
 
+            if (LanguageDropdown == null)
+            {
+                TMP_Dropdown[] dropdowns = GetComponentsInChildren<TMP_Dropdown>(true);
+                for (int index = 0; index < dropdowns.Length; index++)
+                {
+                    if (dropdowns[index].gameObject.name.IndexOf("Language", System.StringComparison.OrdinalIgnoreCase) >= 0
+                        || dropdowns[index].transform.parent != null
+                        && dropdowns[index].transform.parent.name.IndexOf("Language", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        LanguageDropdown = dropdowns[index];
+                        break;
+                    }
+                }
+            }
+
             if (LanguageDropdown != null)
             {
+                ClientLocalizationRuntime.ConfigureLanguageDropdown(LanguageDropdown);
                 LanguageDropdown.onValueChanged.RemoveListener(OnLanguageDropdownChanged);
                 LanguageDropdown.onValueChanged.AddListener(OnLanguageDropdownChanged);
             }
@@ -93,7 +110,10 @@ namespace RAV.Scripts.UI.Settings
 
         private void OnLanguageDropdownChanged(int index)
         {
-            _controller.HandleLanguageChanged(index);
+            if (_controller != null)
+            {
+                _controller.HandleLanguageChanged(index);
+            }
         }
 
         private void OnServerCrosshairToggleChanged(bool isOn)
@@ -128,7 +148,7 @@ namespace RAV.Scripts.UI.Settings
 
         private int GetLanguageIndex(string language)
         {
-            return 0;
+            return ClientLanguageUtility.ToDropdownIndex(language);
         }
     }
 }

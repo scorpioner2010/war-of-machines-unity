@@ -10,6 +10,7 @@ namespace RAV.Scripts.MenuController
         private static MenuManager _in;
 
         [SerializeField] private List<MenuEntry> menus;
+        [SerializeField] private Transform alwaysOnTopSibling;
         private Dictionary<MenuType, Menu> _map;
         private Dictionary<MenuType, Component> _presenters;
         public static Action<MenuType> OnDisable;
@@ -40,10 +41,12 @@ namespace RAV.Scripts.MenuController
                 e.controller.SetActive(false);
             }
 
+            KeepAlwaysOnTopSibling();
         }
 
         private void Start()
         {
+            KeepAlwaysOnTopSibling();
             OpenMenu(MenuType.Auth);
         }
 
@@ -83,6 +86,7 @@ namespace RAV.Scripts.MenuController
                 PreviousType = CurrentType;
             }
 
+            _in.KeepAlwaysOnTopSibling();
             CurrentType = type;
             OnEnable?.Invoke(type);
             foreach (KeyValuePair<MenuType, Menu> kv in _in._map)
@@ -94,13 +98,15 @@ namespace RAV.Scripts.MenuController
 
                 if (kv.Key == type)
                 {
-                    kv.Value.Open();
+                    kv.Value.Open(_in.alwaysOnTopSibling);
                 }
                 else if (ShouldCloseMenu(type, kv.Key))
                 {
                     kv.Value.CloseAsync().Forget();
                 }
             }
+
+            _in.KeepAlwaysOnTopSibling();
         }
 
         public static void CloseMenu(MenuType type)
@@ -140,8 +146,53 @@ namespace RAV.Scripts.MenuController
 
             if (_in._map.TryGetValue(type, out Menu controller) && controller != null)
             {
-                controller.BringToFront();
+                controller.BringToFront(_in.alwaysOnTopSibling);
+                _in.KeepAlwaysOnTopSibling();
             }
+        }
+
+        public static void BringUiElementToFront(Transform element)
+        {
+            if (element == null)
+            {
+                return;
+            }
+
+            if (!IsReady)
+            {
+                element.SetAsLastSibling();
+                return;
+            }
+
+            _in.PlaceBeforeAlwaysOnTopSibling(element);
+        }
+
+        private void KeepAlwaysOnTopSibling()
+        {
+            if (alwaysOnTopSibling != null)
+            {
+                alwaysOnTopSibling.SetAsLastSibling();
+            }
+        }
+
+        private void PlaceBeforeAlwaysOnTopSibling(Transform element)
+        {
+            if (alwaysOnTopSibling == null || alwaysOnTopSibling == element ||
+                alwaysOnTopSibling.parent != element.parent)
+            {
+                element.SetAsLastSibling();
+                KeepAlwaysOnTopSibling();
+                return;
+            }
+
+            int targetIndex = alwaysOnTopSibling.GetSiblingIndex();
+            if (element.GetSiblingIndex() < targetIndex)
+            {
+                targetIndex--;
+            }
+
+            element.SetSiblingIndex(Mathf.Max(0, targetIndex));
+            KeepAlwaysOnTopSibling();
         }
 
         [Serializable]

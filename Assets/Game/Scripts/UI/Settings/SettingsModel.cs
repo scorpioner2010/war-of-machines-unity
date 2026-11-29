@@ -1,5 +1,6 @@
 using RAV.Scripts.Audio;
 using RAV.Scripts.Client;
+using RAV.Scripts.UI.Localization;
 using UnityEngine;
 
 namespace RAV.Scripts.UI.Settings
@@ -56,7 +57,8 @@ namespace RAV.Scripts.UI.Settings
         {
             ApplyFramePacingDefaultsFromClientSettings();
 
-            Language = PlayerPrefs.GetString(LanguageKey, Language);
+            Language = ClientLanguageUtility.ToPreferenceValue(
+                ClientLanguageUtility.Parse(PlayerPrefs.GetString(LanguageKey, Language)));
             FullScreenIndex = PlayerPrefs.GetInt(FullScreenIndexKey, FullScreenIndex);
             ResolutionIndex = PlayerPrefs.GetInt(ResolutionIndexKey, ResolutionIndex);
             QualityIndex = PlayerPrefs.GetInt(QualityIndexKey, QualityIndex);
@@ -97,7 +99,8 @@ namespace RAV.Scripts.UI.Settings
             FullScreenIndex = ClientVideoSettings.NormalizeFullScreenModeIndex(FullScreenIndex);
             QualityIndex = ClientVideoSettings.ClampQualityIndex(QualityIndex);
             Gamma = ClientVideoSettings.ClampGamma(Gamma);
-            PlayerPrefs.SetString(LanguageKey, Language ?? string.Empty);
+            Language = ClientLanguageUtility.ToPreferenceValue(ClientLanguageUtility.Parse(Language));
+            PlayerPrefs.SetString(LanguageKey, Language);
             PlayerPrefs.SetInt(FullScreenIndexKey, FullScreenIndex);
             PlayerPrefs.SetInt(ResolutionIndexKey, ResolutionIndex);
             PlayerPrefs.SetInt(QualityIndexKey, QualityIndex);

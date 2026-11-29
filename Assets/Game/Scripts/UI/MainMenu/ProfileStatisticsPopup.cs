@@ -4,6 +4,7 @@ using RAV.Scripts.API.Models;
 using RAV.Scripts.API.ServerManagers;
 using RAV.Scripts.Core.Resources;
 using RAV.Scripts.Audio;
+using RAV.Scripts.MenuController;
 using TMPro;
 using UnityEngine;
 using UnityEngine.Serialization;
@@ -55,7 +56,7 @@ namespace RAV.Scripts.UI.MainMenu
         public void Open()
         {
             gameObject.SetActive(true);
-            transform.SetAsLastSibling();
+            MenuManager.BringUiElementToFront(transform);
             SoundCaller.PlayMusic(AudioEventNames.ProfileMusic);
             ShowLoading();
             ProfileServer.RequestProfileStatistics();

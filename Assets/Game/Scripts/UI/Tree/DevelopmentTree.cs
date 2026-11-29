@@ -17,6 +17,7 @@ using RAV.Scripts.Networking.Sessions;
 using RAV.Scripts.Player.Data;
 using RAV.Scripts.Testing;
 using RAV.Scripts.UI.Helpers;
+using RAV.Scripts.UI.Localization;
 using RAV.Scripts.UI.MainMenu;
 using RAV.Scripts.UI;
 using RAV.Scripts.UI.Screens;
@@ -155,7 +156,7 @@ namespace RAV.Scripts.UI.Tree
             (bool ok, _, VehicleLite[] items) = await VehiclesManager.GetAll();
             if (!ok || items == null || items.Length == 0)
             {
-                Popup.ShowText("No vehicle data received from server!", Color.red);
+                Popup.ShowText(ClientLocalizationRuntime.Translate("No vehicle data received from server!"), Color.red);
                 _graphs = Array.Empty<VehicleGraph>();
                 _vehicleLites = Array.Empty<VehicleLite>();
                 _factionCodes = Array.Empty<string>();
@@ -193,7 +194,7 @@ namespace RAV.Scripts.UI.Tree
                     continue;
                 }
 
-                Popup.ShowText($"Failed to get graph for faction: {factionCode}", Color.red);
+                Popup.ShowText(ClientLocalizationRuntime.Translate($"Failed to get graph for faction: {factionCode}"), Color.red);
                 graphs.Add(new VehicleGraph
                 {
                     nodes = Array.Empty<VehicleNode>(),
@@ -209,7 +210,7 @@ namespace RAV.Scripts.UI.Tree
         {
             if (!HasRuntimeTreeConfiguration())
             {
-                Popup.ShowText("Development tree UI is not configured.", Color.red);
+                Popup.ShowText(ClientLocalizationRuntime.Translate("Development tree UI is not configured."), Color.red);
                 return;
             }
 
@@ -218,7 +219,7 @@ namespace RAV.Scripts.UI.Tree
 
             if (_factionCodes == null || _graphs == null || _factionCodes.Length == 0 || _graphs.Length == 0)
             {
-                Popup.ShowText("No data to build UI!", Color.red);
+                Popup.ShowText(ClientLocalizationRuntime.Translate("No data to build UI!"), Color.red);
                 return;
             }
 
@@ -750,7 +751,7 @@ namespace RAV.Scripts.UI.Tree
 
             if (progress.PredecessorVehicleId <= 0)
             {
-                Popup.ShowText("Required predecessor vehicle is not owned.", Color.red);
+                Popup.ShowText(ClientLocalizationRuntime.Translate("Required predecessor vehicle is not owned."), Color.red);
                 return;
             }
 
@@ -759,7 +760,7 @@ namespace RAV.Scripts.UI.Tree
                 : progress.PredecessorName;
 
             Popup.ShowText(
-                "Research vehicle?\n" + predecessorName + ": -" + progress.RequiredXp + " XP",
+                ClientLocalizationRuntime.Translate("Research vehicle?\n" + predecessorName + ": -" + progress.RequiredXp + " XP"),
                 Color.green,
                 () =>
                 {
@@ -774,7 +775,7 @@ namespace RAV.Scripts.UI.Tree
                         GameplayRuntimeDiagnostics.Record(
                             "vehicle_research_failed",
                             "reason", exception.Message);
-                        Popup.ShowText("Unable to research robot.", Color.red);
+                        Popup.ShowText(ClientLocalizationRuntime.Translate("Unable to research robot."), Color.red);
                         EndVehicleMutationLoading(requestVersion);
                     }
                 },
@@ -791,26 +792,26 @@ namespace RAV.Scripts.UI.Tree
             IPlayerClientInfo info = ServiceLocator.Get<IPlayerClientInfo>();
             if (info == null || info.Profile == null)
             {
-                Popup.ShowText("Profile is not loaded.", Color.red);
+                Popup.ShowText(ClientLocalizationRuntime.Translate("Profile is not loaded."), Color.red);
                 return;
             }
 
             VehicleLite vehicle = progress.Vehicle ?? FindVehicleLite(progress.Node.id);
             if (vehicle == null)
             {
-                Popup.ShowText("Vehicle data is not loaded.", Color.red);
+                Popup.ShowText(ClientLocalizationRuntime.Translate("Vehicle data is not loaded."), Color.red);
                 return;
             }
 
             if (info.Profile.bolts < vehicle.purchaseCost)
             {
                 SoundCaller.PlayUi(AudioEventNames.UiInsufficientBolts);
-                Popup.ShowText("Not enough bolts.\nprice: " + vehicle.purchaseCost, Color.red);
+                Popup.ShowText(ClientLocalizationRuntime.Translate("Not enough bolts.\nprice: " + vehicle.purchaseCost), Color.red);
                 return;
             }
 
             Popup.ShowText(
-                "Do you want buy?\nprice: " + vehicle.purchaseCost,
+                ClientLocalizationRuntime.Translate("Do you want buy?\nprice: " + vehicle.purchaseCost),
                 Color.green,
                 () =>
                 {
@@ -825,7 +826,7 @@ namespace RAV.Scripts.UI.Tree
                         GameplayRuntimeDiagnostics.Record(
                             "vehicle_purchase_failed",
                             "reason", exception.Message);
-                        Popup.ShowText("Unable to buy robot.", Color.red);
+                        Popup.ShowText(ClientLocalizationRuntime.Translate("Unable to buy robot."), Color.red);
                         EndVehicleMutationLoading(requestVersion);
                     }
                 },
@@ -1022,7 +1023,7 @@ namespace RAV.Scripts.UI.Tree
             GameplayRuntimeDiagnostics.Record(
                 "vehicle_mutation_failed",
                 "reason", "timeout");
-            Popup.ShowText("Robot operation timed out.", Color.red);
+            Popup.ShowText(ClientLocalizationRuntime.Translate("Robot operation timed out."), Color.red);
             EndVehicleMutationLoading(requestVersion);
         }
 

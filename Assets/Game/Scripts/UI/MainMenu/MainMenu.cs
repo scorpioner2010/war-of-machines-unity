@@ -97,7 +97,7 @@ namespace RAV.Scripts.UI.MainMenu
             }
 
             profileStatisticsPopup.SetActive(true);
-            profileStatisticsPopup.transform.SetAsLastSibling();
+            MenuManager.BringUiElementToFront(profileStatisticsPopup.transform);
             if (profileStatisticsPopupView != null)
             {
                 profileStatisticsPopupView.Open();

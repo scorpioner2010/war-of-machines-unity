@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using RAV.Scripts.API.Models;
 using RAV.Scripts.API.ServerManagers;
 using RAV.Scripts.Core.Services;
+using RAV.Scripts.MenuController;
 using RAV.Scripts.Player.Data;
 using TMPro;
 using UnityEngine;
@@ -72,7 +73,7 @@ namespace RAV.Scripts.UI.MainMenu
             }
 
             gameObject.SetActive(true);
-            transform.SetAsLastSibling();
+            MenuManager.BringUiElementToFront(transform);
             UpdateAmountDisplay();
         }
 

@@ -1,6 +1,7 @@
 using System;
 using RAV.Scripts.Audio;
 using RAV.Scripts.Client;
+using RAV.Scripts.UI.Localization;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
@@ -17,6 +18,7 @@ namespace RAV.Scripts.UI.Settings
         {
             _model = model;
             _model.Load();
+            ClientLanguageService.SetLanguage(ClientLanguageUtility.Parse(_model.Language), false);
             SyncAudioVolumePreferences();
             ClientGameplaySettings.SetServerCrosshairEnabled(_model.ServerCrosshairEnabled, false);
             ClientGameplaySettings.SetCameraShakeEnabled(_model.CameraShakeEnabled, false);
@@ -36,7 +38,9 @@ namespace RAV.Scripts.UI.Settings
 
         public void HandleLanguageChanged(int index)
         {
-            _model.Language = GetLanguageByIndex(index);
+            ClientLanguage language = ClientLanguageUtility.FromDropdownIndex(index);
+            _model.Language = ClientLanguageUtility.ToPreferenceValue(language);
+            ClientLanguageService.SetLanguage(language);
         }
 
         
@@ -195,7 +199,7 @@ namespace RAV.Scripts.UI.Settings
 
         private string GetLanguageByIndex(int index)
         {
-            return "English";
+            return ClientLanguageUtility.ToPreferenceValue(ClientLanguageUtility.FromDropdownIndex(index));
         }
 
         private void ApplyFramePacing()

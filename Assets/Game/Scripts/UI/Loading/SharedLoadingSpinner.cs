@@ -2,6 +2,7 @@ using UnityEngine;
 using TMPro;
 using FishNet.Managing;
 using FishNet.Transporting;
+using RAV.Scripts.UI.Localization;
 using UnityEngine.UI;
 
 namespace RAV.Scripts.UI.Loading
@@ -140,29 +141,29 @@ namespace RAV.Scripts.UI.Loading
             string dots = BuildDots();
             if (MenuLoadingScreenManager.CurrentMode == MenuLoadingScreenMode.SceneLoading)
             {
-                targetText.text = sceneLoadingLabel + dots;
+                targetText.text = ClientLocalizationRuntime.Translate(sceneLoadingLabel + dots);
                 return;
             }
 
             if (MenuLoadingScreenManager.TryGetConnectionStatus(out string explicitStatus))
             {
-                targetText.text = explicitStatus;
+                targetText.text = ClientLocalizationRuntime.Translate(explicitStatus);
                 return;
             }
 
             if (_clientState == LocalConnectionState.Starting)
             {
-                targetText.text = connectingLabel;
+                targetText.text = ClientLocalizationRuntime.Translate(connectingLabel);
                 return;
             }
 
             if (_clientState == LocalConnectionState.Started)
             {
-                targetText.text = connectedLabel;
+                targetText.text = ClientLocalizationRuntime.Translate(connectedLabel);
                 return;
             }
 
-            targetText.text = offlineLabel;
+            targetText.text = ClientLocalizationRuntime.Translate(offlineLabel);
         }
 
         private static string BuildDots()

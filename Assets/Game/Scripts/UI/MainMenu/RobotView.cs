@@ -17,6 +17,7 @@ using RAV.Scripts.Networking.Sessions;
 using RAV.Scripts.Player.Data;
 using RAV.Scripts.Testing;
 using RAV.Scripts.UI.Helpers;
+using RAV.Scripts.UI.Localization;
 using RAV.Scripts.UI.Screens;
 using NaughtyAttributes;
 using UnityEngine;
@@ -516,7 +517,7 @@ namespace RAV.Scripts.UI.MainMenu
                     "robot_selection_failed",
                     "reason", exception.Message,
                     "vehicle_id", id);
-                Popup.ShowText("Unable to switch robot.", Color.red);
+                Popup.ShowText(ClientLocalizationRuntime.Translate("Unable to switch robot."), Color.red);
                 EndVehicleSelectionLoading(requestVersion);
             }
         }
@@ -530,20 +531,20 @@ namespace RAV.Scripts.UI.MainMenu
 
             if (!vehicleData.HasSalePrice)
             {
-                Popup.ShowText("Vehicle data is not loaded.", Color.red);
+                Popup.ShowText(ClientLocalizationRuntime.Translate("Vehicle data is not loaded."), Color.red);
                 return;
             }
 
             if (ClientMenuTestMode.IsEnabled)
             {
-                Popup.ShowText("Vehicle selling is unavailable in offline menu test mode.", Color.yellow);
+                Popup.ShowText(ClientLocalizationRuntime.Translate("Vehicle selling is unavailable in offline menu test mode."), Color.yellow);
                 return;
             }
 
             string vehicleName = string.IsNullOrEmpty(vehicleData.Name) ? "robot" : vehicleData.Name;
             int vehicleId = vehicleData.VehicleId;
             Popup.ShowText(
-                "Sell " + vehicleName + "?\nprice: " + vehicleData.SalePrice,
+                ClientLocalizationRuntime.Translate("Sell " + vehicleName + "?\nprice: " + vehicleData.SalePrice),
                 Color.green,
                 () => StartVehicleSell(vehicleId),
                 PopupType.Confirm);
@@ -568,7 +569,7 @@ namespace RAV.Scripts.UI.MainMenu
                     "robot_sale_failed",
                     "reason", exception.Message,
                     "vehicle_id", vehicleId);
-                Popup.ShowText("Unable to sell robot.", Color.red);
+                Popup.ShowText(ClientLocalizationRuntime.Translate("Unable to sell robot."), Color.red);
                 EndVehicleSellLoading(requestVersion);
             }
         }
@@ -614,7 +615,7 @@ namespace RAV.Scripts.UI.MainMenu
             GameplayRuntimeDiagnostics.Record(
                 "robot_sale_failed",
                 "reason", "timeout");
-            Popup.ShowText("Robot sale timed out.", Color.red);
+            Popup.ShowText(ClientLocalizationRuntime.Translate("Robot sale timed out."), Color.red);
             EndVehicleSellLoading(requestVersion);
         }
 
@@ -664,7 +665,7 @@ namespace RAV.Scripts.UI.MainMenu
             GameplayRuntimeDiagnostics.Record(
                 "robot_selection_failed",
                 "reason", "timeout");
-            Popup.ShowText("Robot switch timed out.", Color.red);
+            Popup.ShowText(ClientLocalizationRuntime.Translate("Robot switch timed out."), Color.red);
             EndVehicleSelectionLoading(requestVersion);
         }
 

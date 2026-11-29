@@ -9,6 +9,7 @@ using RAV.Scripts.Player.Data;
 using RAV.Scripts.Server;
 using RAV.Scripts.Testing;
 using RAV.Scripts.UI.Loading;
+using RAV.Scripts.UI.Localization;
 using System.Collections;
 using System.Collections.Generic;
 using System.Net;
@@ -181,7 +182,7 @@ namespace RAV.Scripts.UI.Helpers
             WaitForSeconds authenticationWait = new WaitForSeconds(Mathf.Max(0.1f, clientRetryDelaySeconds));
             while (ClientAuthenticationState.HasAuthenticationSession == false)
             {
-                MenuLoadingScreenManager.SetConnectionStatus("Login required before multiplayer connection");
+                MenuLoadingScreenManager.SetConnectionStatus(ClientLocalizationRuntime.Translate("Login required before multiplayer connection"));
                 yield return authenticationWait;
             }
 
@@ -195,7 +196,8 @@ namespace RAV.Scripts.UI.Helpers
             {
                 if (_clientState == LocalConnectionState.Stopped && _clientConnectCoroutine == null && _clientStartRequested == false)
                 {
-                    MenuLoadingScreenManager.SetConnectionStatus("Connection attempt " + (attempts + 1) + " / " + maxAttempts);
+                    MenuLoadingScreenManager.SetConnectionStatus(ClientLocalizationRuntime.Translate(
+                        "Connection attempt " + (attempts + 1) + " / " + maxAttempts));
                     OnConnectClicked();
                     attempts++;
                 }
@@ -205,7 +207,8 @@ namespace RAV.Scripts.UI.Helpers
 
             if (_clientState != LocalConnectionState.Started)
             {
-                MenuLoadingScreenManager.SetConnectionStatus("Connection failed. Battle server is not responding");
+                MenuLoadingScreenManager.SetConnectionStatus(ClientLocalizationRuntime.Translate(
+                    "Connection failed. Battle server is not responding"));
             }
         }
 
@@ -239,7 +242,7 @@ namespace RAV.Scripts.UI.Helpers
             if (ClientAuthenticationState.HasAuthenticationSession == false)
             {
                 LastServerStatus = "Client connection requires an authenticated HTTPS session.";
-                Popup.ShowText("Log in before connecting to the battle server.", Color.red);
+                Popup.ShowText(ClientLocalizationRuntime.Translate("Log in before connecting to the battle server."), Color.red);
                 return;
             }
 
@@ -259,7 +262,7 @@ namespace RAV.Scripts.UI.Helpers
 
             _clientStartRequested = true;
             ClientAuthenticationState.ClearConnectionTicket();
-            MenuLoadingScreenManager.ShowConnectionLoading("Preparing multiplayer connection");
+            MenuLoadingScreenManager.ShowConnectionLoading(ClientLocalizationRuntime.Translate("Preparing multiplayer connection"));
 
             bool started;
             if (requestClientServerAddressFromApi)
@@ -268,7 +271,8 @@ namespace RAV.Scripts.UI.Helpers
                 bool hasConnectionInfo = false;
                 string lookupError = string.Empty;
 
-                MenuLoadingScreenManager.SetConnectionStatus("API: requesting multiplayer server address");
+                MenuLoadingScreenManager.SetConnectionStatus(
+                    ClientLocalizationRuntime.Translate("API: requesting multiplayer server address"));
                 yield return RequestActiveServerConnectionInfo((isSuccess, result, message) =>
                 {
                     hasConnectionInfo = isSuccess;
@@ -284,7 +288,8 @@ namespace RAV.Scripts.UI.Helpers
                     yield break;
                 }
 
-                MenuLoadingScreenManager.SetConnectionStatus("API: server address received " + connectionInfo.Address + ":" + connectionInfo.Port);
+                MenuLoadingScreenManager.SetConnectionStatus(ClientLocalizationRuntime.Translate(
+                    "API: server address received " + connectionInfo.Address + ":" + connectionInfo.Port));
                 bool ticketIssued = false;
                 string ticketError = string.Empty;
                 yield return RequestConnectionTicket(connectionInfo.ServerId, (success, message) =>
@@ -301,12 +306,13 @@ namespace RAV.Scripts.UI.Helpers
                     yield break;
                 }
 
-                MenuLoadingScreenManager.SetConnectionStatus("Dedicated server: connecting to " + connectionInfo.Address + ":" + connectionInfo.Port);
+                MenuLoadingScreenManager.SetConnectionStatus(ClientLocalizationRuntime.Translate(
+                    "Dedicated server: connecting to " + connectionInfo.Address + ":" + connectionInfo.Port));
                 started = networkManager.ClientManager.StartConnection(connectionInfo.Address, connectionInfo.Port);
             }
             else
             {
-                MenuLoadingScreenManager.SetConnectionStatus("Dedicated server: connecting");
+                MenuLoadingScreenManager.SetConnectionStatus(ClientLocalizationRuntime.Translate("Dedicated server: connecting"));
                 started = networkManager.ClientManager.StartConnection();
             }
 
@@ -797,7 +803,7 @@ namespace RAV.Scripts.UI.Helpers
             {
                 _clientStartRequested = false;
                 RegisterClientInfo();
-                MenuLoadingScreenManager.SetConnectionStatus("Dedicated server: connected");
+                MenuLoadingScreenManager.SetConnectionStatus(ClientLocalizationRuntime.Translate("Dedicated server: connected"));
                 MenuLoadingScreenManager.HideConnectionLoading();
             }
             else if (_clientState == LocalConnectionState.Stopped)
@@ -810,15 +816,16 @@ namespace RAV.Scripts.UI.Helpers
                 if (autoStartMode == NetworkAutoStartMode.Client && _isStoppingConnections == false)
                 {
                     _clientStartRequested = false;
-                    MenuLoadingScreenManager.ShowConnectionLoading("Connection failed. Retrying");
+                    MenuLoadingScreenManager.ShowConnectionLoading(ClientLocalizationRuntime.Translate("Connection failed. Retrying"));
                 }
                 else
                 {
                     bool failedConnect = _clientStartRequested && !_isStoppingConnections;
                     _clientStartRequested = false;
-                    MenuLoadingScreenManager.SetConnectionStatus(failedConnect
-                        ? "Connection failed. Battle server is not responding"
-                        : "Connection stopped");
+                    MenuLoadingScreenManager.SetConnectionStatus(ClientLocalizationRuntime.Translate(
+                        failedConnect
+                            ? "Connection failed. Battle server is not responding"
+                            : "Connection stopped"));
                     MenuLoadingScreenManager.HideConnectionLoading();
                 }
             }

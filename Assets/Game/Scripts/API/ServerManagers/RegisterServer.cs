@@ -9,6 +9,7 @@ using RAV.Scripts.MenuController;
 using RAV.Scripts.Networking.Sessions;
 using RAV.Scripts.Testing;
 using RAV.Scripts.UI.Helpers;
+using RAV.Scripts.UI.Localization;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -165,7 +166,7 @@ namespace RAV.Scripts.API.ServerManagers
 
                 if (result.isSuccess)
                 {
-                    Popup.ShowText("Success!", Color.green);
+                    Popup.ShowText(ClientLocalizationRuntime.Translate("Success!"), Color.green);
                     MenuManager.OpenMenu(MenuType.Auth);
                 }
                 else

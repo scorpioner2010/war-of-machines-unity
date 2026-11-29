@@ -6,6 +6,7 @@ using RAV.Scripts.API.ServerManagers;
 using RAV.Scripts.Diagnostics;
 using RAV.Scripts.MenuController;
 using RAV.Scripts.Networking.Lobby;
+using RAV.Scripts.UI.Localization;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -53,11 +54,15 @@ namespace RAV.Scripts.UI.Lobby
         private void Awake()
         {
             _in = this;
+            ClientLanguageService.LanguageChanged -= OnLanguageChanged;
+            ClientLanguageService.LanguageChanged += OnLanguageChanged;
             EnsureWired();
         }
 
         private void OnDestroy()
         {
+            ClientLanguageService.LanguageChanged -= OnLanguageChanged;
+
             if (_in == this)
             {
                 _in = null;
@@ -72,6 +77,14 @@ namespace RAV.Scripts.UI.Lobby
             }
 
             MenuManager.OnEnable -= HandleMenuOpened;
+        }
+
+        private void OnLanguageChanged(ClientLanguage language)
+        {
+            if (summaryText != null && _current.HasValue)
+            {
+                summaryText.text = BuildSummary(_current.Value);
+            }
         }
 
         public static void Enqueue(
@@ -271,15 +284,15 @@ namespace RAV.Scripts.UI.Lobby
         {
             if (result == "win")
             {
-                return "VICTORY";
+                return ClientLocalizationRuntime.Translate("VICTORY");
             }
 
             if (result == "draw")
             {
-                return "DRAW";
+                return ClientLocalizationRuntime.Translate("DRAW");
             }
 
-            return "DEFEAT";
+            return ClientLocalizationRuntime.Translate("DEFEAT");
         }
 
         private static string BuildSummary(ResultData data)
@@ -299,8 +312,8 @@ namespace RAV.Scripts.UI.Lobby
             else
             {
                 rewardLines =
-                    $"<size=12><color={PendingColor}><b>REWARDS / SYNCHRONIZING</b></color></size>\n" +
-                    $"<size=11><color={MutedColor}>Close to refresh your profile</color></size>\n" +
+                    $"<size=12><color={PendingColor}><b>{ClientLocalizationRuntime.Translate("REWARDS / SYNCHRONIZING")}</b></color></size>\n" +
+                    $"<size=11><color={MutedColor}>{ClientLocalizationRuntime.Translate("Close to refresh your profile")}</color></size>\n" +
                     BuildValueLine("XP", "PENDING", PendingColor) + "\n" +
                     BuildValueLine("BOLTS", "PENDING", PendingColor) + "\n" +
                     BuildValueLine("FREE XP", "PENDING", PendingColor) + "\n" +
@@ -308,13 +321,13 @@ namespace RAV.Scripts.UI.Lobby
             }
 
             return
-                $"<align=center><size=24><color={GoldColor}><b>MISSION DEBRIEF</b></color></size>\n" +
+                $"<align=center><size=24><color={GoldColor}><b>{ClientLocalizationRuntime.Translate("MISSION DEBRIEF")}</b></color></size>\n" +
                 $"<size=11><color={OliveColor}>------------------------------</color></size>\n" +
                 $"<size=27><color={resultColor}><b>{result}</b></color></size>\n" +
-                $"<size=11><color={MutedColor}>BATTLE RESULT</color></size>\n\n" +
-                $"<size=15><color={GoldColor}><b>REWARDS</b></color></size>\n" +
+                $"<size=11><color={MutedColor}>{ClientLocalizationRuntime.Translate("BATTLE RESULT")}</color></size>\n\n" +
+                $"<size=15><color={GoldColor}><b>{ClientLocalizationRuntime.Translate("REWARDS")}</b></color></size>\n" +
                 rewardLines + "\n\n" +
-                $"<size=15><color={GoldColor}><b>COMBAT PERFORMANCE</b></color></size>\n" +
+                $"<size=15><color={GoldColor}><b>{ClientLocalizationRuntime.Translate("COMBAT PERFORMANCE")}</b></color></size>\n" +
                 BuildValueLine("KILLS", data.Kills.ToString(), ValueColor) + "\n" +
                 BuildValueLine("DAMAGE", data.Damage.ToString(), ValueColor) +
                 "</align>";
@@ -322,7 +335,10 @@ namespace RAV.Scripts.UI.Lobby
 
         private static string BuildValueLine(string label, string value, string valueColor)
         {
-            return $"<size=14><color={LabelColor}>{label}</color> <color={OliveColor}>:</color> <color={valueColor}><b>{value}</b></color></size>";
+            string translatedValue = value == "PENDING"
+                ? ClientLocalizationRuntime.Translate(value)
+                : value;
+            return $"<size=14><color={LabelColor}>{ClientLocalizationRuntime.Translate(label)}</color> <color={OliveColor}>:</color> <color={valueColor}><b>{translatedValue}</b></color></size>";
         }
 
         private static string GetResultColor(string result)

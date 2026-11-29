@@ -1,5 +1,6 @@
 using FishNet;
 using FishNet.Managing.Timing;
+using RAV.Scripts.UI.Localization;
 using TMPro;
 using UnityEngine;
 
@@ -52,7 +53,7 @@ namespace RAV.Scripts.UI.HUD
             _lastPing = ping;
             if (statsText != null)
             {
-                statsText.SetText("FPS {0}\nPING {1} ms", fps, ping);
+                statsText.text = ClientLocalizationRuntime.Translate($"FPS {fps}\nPING {ping} ms");
             }
         }
 
@@ -82,7 +83,7 @@ namespace RAV.Scripts.UI.HUD
             statsText.textWrappingMode = TextWrappingModes.NoWrap;
             statsText.overflowMode = TextOverflowModes.Overflow;
             statsText.color = Color.white;
-            statsText.text = "FPS --\nPING -- ms";
+            statsText.text = ClientLocalizationRuntime.Translate("FPS --\nPING -- ms");
         }
     }
 }

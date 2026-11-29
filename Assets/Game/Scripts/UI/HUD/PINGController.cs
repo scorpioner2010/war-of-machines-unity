@@ -1,6 +1,7 @@
 using FishNet;
 using FishNet.Managing.Timing;
 using RAV.Scripts.Diagnostics;
+using RAV.Scripts.UI.Localization;
 using TMPro;
 using UnityEngine;
 
@@ -27,29 +28,26 @@ namespace RAV.Scripts.UI.HUD
 
                 _nextUpdateTime = Time.unscaledTime + Mathf.Max(0.1f, updateInterval);
 
-                long ping;
-                TimeManager tm = InstanceFinder.TimeManager;
-
-                if (tm == null)
-                {
-                    ping = 0;
-                    ApplyPing(ping);
-                }
-                else
-                {
-                    ping = tm.RoundTripTime;
-                    long deduction = 0;
-
-                    if (true)
-                    {
-                        deduction = (long)(tm.TickDelta * 2000d);
-                    }
-
-                    ping = (long)Mathf.Max(1, ping - deduction);
-
-                    ApplyPing(ping);
-                }
+                ApplyPing(GetPing());
             }
+        }
+
+        private static long GetPing()
+        {
+            if (!InstanceFinder.IsClientStarted)
+            {
+                return -1;
+            }
+
+            TimeManager timeManager = InstanceFinder.TimeManager;
+            if (timeManager == null)
+            {
+                return -1;
+            }
+
+            long ping = timeManager.RoundTripTime;
+            long tickDeduction = (long)(timeManager.TickDelta * 2000d);
+            return (long)Mathf.Max(1, ping - tickDeduction);
         }
 
         private void ApplyPing(long ping)
@@ -65,7 +63,7 @@ namespace RAV.Scripts.UI.HUD
 
             if (pingText != null)
             {
-                pingText.SetText("Ping: {0}", ping);
+                pingText.text = ClientLocalizationRuntime.Translate($"Ping: {FormatPing(ping)}");
                 if (state == PingState.Warning)
                 {
                     pingText.color = Color.yellow;
@@ -90,8 +88,18 @@ namespace RAV.Scripts.UI.HUD
             }
         }
 
+        public static string FormatPing(long ping)
+        {
+            return ping < 0 ? "--" : ping.ToString();
+        }
+
         private static PingState ResolveState(long ping)
         {
+            if (ping < 0)
+            {
+                return PingState.Unknown;
+            }
+
             if (ping > 150)
             {
                 return PingState.Critical;

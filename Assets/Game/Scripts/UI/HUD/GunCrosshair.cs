@@ -8,6 +8,7 @@ using RAV.Scripts.Core.Services;
 using RAV.Scripts.Gameplay.Battle;
 using RAV.Scripts.Gameplay.Robots;
 using RAV.Scripts.UI.Helpers;
+using RAV.Scripts.UI.Localization;
 using RAV.Scripts.UI.Settings;
 using UnityEngine;
 using UnityEngine.UI;
@@ -364,13 +365,13 @@ namespace RAV.Scripts.UI.HUD
             _spectatorReloadTenths = reloadTenths;
             if (ammoLeft <= 0 && !isReloading)
             {
-                reloadText.text = "EMPTY";
+                reloadText.text = ClientLocalizationRuntime.Translate("EMPTY");
                 return;
             }
 
             if (!isReloading)
             {
-                reloadText.text = "READY";
+                reloadText.text = ClientLocalizationRuntime.Translate("READY");
                 return;
             }
 
@@ -706,7 +707,7 @@ namespace RAV.Scripts.UI.HUD
                         SoundCaller.PlayUi(AudioEventNames.UiAimReady);
                     }
 
-                    aimStatusText.text = settings.aimReadyText;
+                    aimStatusText.text = ClientLocalizationRuntime.Translate(settings.aimReadyText);
                     _hasAimStatus = true;
                     _lastAimStatusReady = true;
                     _lastAimStatusPercent = percent;
@@ -743,25 +744,8 @@ namespace RAV.Scripts.UI.HUD
                 return;
             }
 
-            int length = 0;
-            if (!string.IsNullOrEmpty(prefix))
-            {
-                int prefixLimit = Mathf.Min(prefix.Length, _aimStatusBuffer.Length - 5);
-                for (int i = 0; i < prefixLimit; i++)
-                {
-                    _aimStatusBuffer[length] = prefix[i];
-                    length++;
-                }
-            }
-
-            AppendPositiveInt(_aimStatusBuffer, ref length, Mathf.Clamp(percent, 0, 100));
-            if (length < _aimStatusBuffer.Length)
-            {
-                _aimStatusBuffer[length] = '%';
-                length++;
-            }
-
-            aimStatusText.SetCharArray(_aimStatusBuffer, 0, length);
+            aimStatusText.text = ClientLocalizationRuntime.Translate(
+                prefix + Mathf.Clamp(percent, 0, 100) + "%");
         }
 
         private static void AppendPositiveInt(char[] buffer, ref int length, int value)

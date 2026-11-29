@@ -39,6 +39,11 @@ namespace RAV.Scripts.MenuController
 
         public void Open()
         {
+            Open(null);
+        }
+
+        public void Open(Transform reservedTopSibling)
+        {
             if (!IsConfigured())
             {
                 return;
@@ -50,7 +55,7 @@ namespace RAV.Scripts.MenuController
             }
 
             SetActive(true);
-            BringToFront();
+            BringToFront(reservedTopSibling);
             _state = MenuState.Opening;
             canvasGroup.interactable = true;
             canvasGroup.blocksRaycasts = true;
@@ -118,6 +123,35 @@ namespace RAV.Scripts.MenuController
 
         public void BringToFront()
         {
+            BringToFront(null);
+        }
+
+        public void BringToFront(Transform reservedTopSibling)
+        {
+            if (menuRect == null)
+            {
+                return;
+            }
+
+            if (reservedTopSibling == null)
+            {
+                MenuManager.BringUiElementToFront(menuRect);
+                return;
+            }
+
+            if (reservedTopSibling != null && reservedTopSibling != menuRect &&
+                reservedTopSibling.parent == menuRect.parent)
+            {
+                int targetIndex = reservedTopSibling.GetSiblingIndex();
+                if (menuRect.GetSiblingIndex() < targetIndex)
+                {
+                    targetIndex--;
+                }
+
+                menuRect.SetSiblingIndex(Mathf.Max(0, targetIndex));
+                return;
+            }
+
             menuRect.SetAsLastSibling();
         }
     }
