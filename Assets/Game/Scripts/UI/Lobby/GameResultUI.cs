@@ -111,8 +111,23 @@ namespace RAV.Scripts.UI.Lobby
                 RewardsAvailable = rewardsAvailable
             });
 
+            GameplayRuntimeDiagnostics.RecordClient(
+                "game_result_enqueued_client",
+                "room_id", roomId,
+                "result", result,
+                "kills", kills,
+                "damage", damage,
+                "rewards_available", rewardsAvailable,
+                "pending_count", PendingResults.Count,
+                "menu", MenuManager.CurrentType);
+
             if (MenuManager.CurrentType != MenuType.MainMenu && MenuManager.CurrentType != MenuType.GameResult)
             {
+                GameplayRuntimeDiagnostics.RecordClient(
+                    "game_result_waiting_for_main_menu_client",
+                    "room_id", roomId,
+                    "menu", MenuManager.CurrentType,
+                    "pending_count", PendingResults.Count);
                 WaitForMainMenu();
                 return;
             }
@@ -179,6 +194,10 @@ namespace RAV.Scripts.UI.Lobby
             GameResultUI ui = GetOrCreate();
             if (ui != null)
             {
+                GameplayRuntimeDiagnostics.RecordClient(
+                    "game_result_main_menu_ready_client",
+                    "pending_count", PendingResults.Count,
+                    "menu", MenuManager.CurrentType);
                 ui.ScheduleShowNext(ResultDisplayDelayMilliseconds);
             }
         }
@@ -205,6 +224,13 @@ namespace RAV.Scripts.UI.Lobby
             ResultData data = PendingResults.Dequeue();
             _current = data;
 
+            GameplayRuntimeDiagnostics.RecordClient(
+                "game_result_display_started_client",
+                "room_id", data.RoomId,
+                "result", data.Result,
+                "pending_count_after_dequeue", PendingResults.Count,
+                "menu_before", MenuManager.CurrentType);
+
             if (summaryText != null)
             {
                 summaryText.text = BuildSummary(data);
@@ -223,13 +249,19 @@ namespace RAV.Scripts.UI.Lobby
 
             if (closed.HasValue)
             {
-                GameplayRuntimeDiagnostics.Record(
+                GameplayRuntimeDiagnostics.RecordClient(
                     "game_result_closed_client",
                     "flow_id", profileFlowId,
                     "room_id", closed.Value.RoomId,
                     "result", closed.Value.Result,
                     "rewards_available", closed.Value.RewardsAvailable);
             }
+
+            GameplayRuntimeDiagnostics.RecordClient(
+                "game_result_close_flow_client",
+                "had_result", closed.HasValue,
+                "pending_count", PendingResults.Count,
+                "menu_before", MenuManager.CurrentType);
 
             if (closed.HasValue && GameplaySpawner.In != null)
             {

@@ -13,6 +13,7 @@ using RAV.Scripts.Core.Services;
 using RAV.Scripts.Diagnostics;
 using RAV.Scripts.Gameplay.Robots;
 using RAV.Scripts.MenuController;
+using RAV.Scripts.Networking.Lobby;
 using RAV.Scripts.Networking.Sessions;
 using RAV.Scripts.Player.Data;
 using RAV.Scripts.Testing;
@@ -57,12 +58,14 @@ namespace RAV.Scripts.UI.MainMenu
             _in = this;
             MenuManager.OnEnable += HandleMenuEnabled;
             MenuManager.OnDisable += HandleMenuDisabled;
+            BattleSessionClientState.Changed += HandleBattleSessionChanged;
         }
 
         private void OnDestroy()
         {
             MenuManager.OnEnable -= HandleMenuEnabled;
             MenuManager.OnDisable -= HandleMenuDisabled;
+            BattleSessionClientState.Changed -= HandleBattleSessionChanged;
             _vehicleSelectionRequestVersion++;
             EndVehicleSelectionLoading();
             _vehicleSellRequestVersion++;
@@ -120,6 +123,14 @@ namespace RAV.Scripts.UI.MainMenu
             if (visibilityTarget.activeSelf != shouldBeActive)
             {
                 visibilityTarget.SetActive(shouldBeActive);
+            }
+        }
+
+        private void HandleBattleSessionChanged()
+        {
+            if (!_hiddenForGameplay)
+            {
+                GenerateIcons();
             }
         }
 
@@ -212,6 +223,7 @@ namespace RAV.Scripts.UI.MainMenu
                     vehicleData.Icon = GameResourceManager.GetIcon(vehicle.code);
                     vehicleData.VehicleId = vehicle.vehicleId;
                     vehicleData.IsSelected = selected != null && selected.vehicleId == vehicle.vehicleId;
+                    vehicleData.IsBattleLocked = BattleSessionClientState.IsLocked(vehicle.vehicleId);
                     vehicleData.Name = vehicle.name;
                     vehicleData.ViewRange = VehicleRuntimeStats.ResolveViewRange(vehicle.viewRange);
                     vehicleData.EnginePower = vehicle.enginePower;
@@ -281,6 +293,7 @@ namespace RAV.Scripts.UI.MainMenu
                     vehicleData.Icon = GameResourceManager.GetIcon(vehicle.code);
                     vehicleData.VehicleId = vehicle.vehicleId;
                     vehicleData.IsSelected = selected != null && selected.vehicleId == vehicle.vehicleId;
+                    vehicleData.IsBattleLocked = BattleSessionClientState.IsLocked(vehicle.vehicleId);
                     vehicleData.Name = vehicle.name;
                     vehicleData.ViewRange = VehicleRuntimeStats.ResolveViewRange(vehicle.viewRange);
                     vehicleData.EnginePower = vehicle.enginePower;
@@ -499,6 +512,12 @@ namespace RAV.Scripts.UI.MainMenu
                 return;
             }
 
+            if (BattleSessionClientState.IsLocked(id))
+            {
+                Popup.ShowText(ClientLocalizationRuntime.Translate("Robot is still in battle."), Color.yellow);
+                return;
+            }
+
             if (ClientMenuTestMode.TrySelectVehicle(id))
             {
                 ProfileServer.UpdateProfile();
@@ -524,7 +543,10 @@ namespace RAV.Scripts.UI.MainMenu
 
         private void OnVehicleSellRequested(VehicleSlotVehicleData vehicleData)
         {
-            if (vehicleData == null || vehicleData.IsSelected || vehicleData.VehicleId <= 0)
+            if (vehicleData == null
+                || vehicleData.IsSelected
+                || vehicleData.IsBattleLocked
+                || vehicleData.VehicleId <= 0)
             {
                 return;
             }

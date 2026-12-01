@@ -122,8 +122,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: -50.51, y: 0.000012398}
-  m_SizeDelta: {x: 94.256, y: 94.256}
+  m_AnchoredPosition: {x: -52.547, y: -1.0328}
+  m_SizeDelta: {x: 105.0948, y: 105.0947}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &1419293983247803499
 CanvasRenderer:
@@ -197,8 +197,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 52.723473, y: 25.757}
-  m_SizeDelta: {x: 88.6709, y: 51.515}
+  m_AnchoredPosition: {x: 51.675488, y: 25.757}
+  m_SizeDelta: {x: 99.6744, y: 51.515}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &5421446532004872119
 CanvasRenderer:
@@ -294,7 +294,7 @@ MonoBehaviour:
   m_VertexBufferAutoSizeReduction: 0
   m_useMaxVisibleDescender: 1
   m_pageToDisplay: 1
-  m_margin: {x: 0, y: 0, z: 0, w: 0}
+  m_margin: {x: 0.000030517578, y: 0, z: 0, w: 0}
   m_isUsingLegacyAnimationComponent: 0
   m_isVolumetricText: 0
   m_hasFontAssetChanged: 0
@@ -451,8 +451,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 81.023, y: -31.092}
-  m_SizeDelta: {x: 32.071, y: 32.071}
+  m_AnchoredPosition: {x: 74.604, y: -27.6}
+  m_SizeDelta: {x: 44.909, y: 44.909}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &4766898648948703094
 CanvasRenderer:
@@ -645,8 +645,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 1, y: 0}
   m_AnchorMax: {x: 1, y: 0}
-  m_AnchoredPosition: {x: -33.977, y: 31.408}
-  m_SizeDelta: {x: 32.0713, y: 32.0713}
+  m_AnchoredPosition: {x: -40.396, y: 34.9}
+  m_SizeDelta: {x: 44.9087, y: 44.9087}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &6330530842125999052
 CanvasRenderer:

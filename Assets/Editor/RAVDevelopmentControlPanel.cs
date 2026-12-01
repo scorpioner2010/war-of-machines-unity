@@ -1170,7 +1170,14 @@ namespace RAV.Editor
                     }
 
                     EditorPrefs.SetString(Pref + "LatestNetcupServerBuild", output);
-                    AddLog("Netcup Linux Dedicated Server build passed: " + output, LiveLogLevel.Success);
+                    PreparedNetcupServerRelease = string.Empty;
+                    DeployedNetcupServerRelease = string.Empty;
+                    EditorPrefs.DeleteKey(Pref + "NetcupServerArchive");
+                    AddLog(
+                        "Netcup Linux Dedicated Server build passed: "
+                        + output
+                        + ". Any older staged release was invalidated; Deploy is required before Start.",
+                        LiveLogLevel.Success);
                 }
             }
             catch (Exception exception)
@@ -1215,6 +1222,12 @@ namespace RAV.Editor
                 else AddLog("Netcup Dedicated Server build skipped — using the last prepared Linux build.", LiveLogLevel.Warning);
                 if (NetcupDeployChecked) { yield return DeployServerRoutine(); if (!string.IsNullOrEmpty(lastError)) yield break; }
                 else AddLog("Netcup Dedicated Server deploy skipped — Deploy is not selected.", LiveLogLevel.Warning);
+                if (NetcupBuildChecked && NetcupStartChecked && !NetcupDeployChecked)
+                {
+                    lastError = "Netcup Dedicated Server Start was skipped because the newly built Linux release was not deployed.";
+                    AddLog(lastError, LiveLogLevel.Error);
+                    yield break;
+                }
                 if (NetcupStartChecked) yield return StartServerRoutine(false);
                 else AddLog("Netcup Dedicated Server start skipped — Start is not selected.", LiveLogLevel.Warning);
             }
@@ -1939,19 +1952,32 @@ namespace RAV.Editor
                 if (!string.IsNullOrEmpty(lastError)) yield break;
             }
 
-            if (IsManagedProcessRunning(LocalServerRole))
-            {
-                serverStatus = ComponentStatus.Starting;
-                AddLog("Dedicated Server is already running; waiting for its heartbeat instead of launching a duplicate.", LiveLogLevel.Warning);
-                yield return WaitForServerReadyRoutine(LocalApiUrl, "127.0.0.1", LocalServerPort);
-                yield break;
-            }
-
             string executable = FindLatestBuild(ServerBuildRoot, "RAVServer.exe");
             if (string.IsNullOrEmpty(executable))
             {
                 lastError = "No local Windows Dedicated Server build was found. Build it first.";
                 yield break;
+            }
+
+            if (TryGetManagedProcess(LocalServerRole, out ManagedProcessInfo runningServer))
+            {
+                if (AreSamePath(runningServer.ExecutablePath, executable))
+                {
+                    serverStatus = ComponentStatus.Starting;
+                    AddLog("Dedicated Server is already running from the newest build; waiting for its heartbeat.", LiveLogLevel.Success);
+                    yield return WaitForServerReadyRoutine(LocalApiUrl, "127.0.0.1", LocalServerPort);
+                    yield break;
+                }
+
+                AddLog(
+                    "Replacing the panel-owned Dedicated Server build "
+                    + runningServer.ExecutablePath
+                    + " with the newest build "
+                    + executable
+                    + ".",
+                    LiveLogLevel.Warning);
+                yield return StopManagedProcessRoutine(LocalServerRole);
+                if (!string.IsNullOrEmpty(lastError)) yield break;
             }
 
             if (!IsUdpPortAvailable(LocalServerPort))
@@ -3012,6 +3038,26 @@ namespace RAV.Editor
             }
 
             return latest;
+        }
+
+        private static bool AreSamePath(string firstPath, string secondPath)
+        {
+            if (string.IsNullOrWhiteSpace(firstPath) || string.IsNullOrWhiteSpace(secondPath))
+            {
+                return false;
+            }
+
+            try
+            {
+                return string.Equals(
+                    Path.GetFullPath(firstPath),
+                    Path.GetFullPath(secondPath),
+                    StringComparison.OrdinalIgnoreCase);
+            }
+            catch
+            {
+                return string.Equals(firstPath, secondPath, StringComparison.OrdinalIgnoreCase);
+            }
         }
 
         private static bool IsUdpPortAvailable(int port)

@@ -689,6 +689,7 @@ namespace RAV.Scripts.API.ServerManagers
 
                     if (GameplaySpawner.In != null)
                     {
+                        GameplaySpawner.In.RequestBattleSessionServerRpc();
                         GameplaySpawner.In.RequestPendingGameResultsServerRpc();
                     }
                 }

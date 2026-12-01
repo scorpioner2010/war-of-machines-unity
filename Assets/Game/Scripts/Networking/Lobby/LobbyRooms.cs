@@ -52,7 +52,7 @@ namespace RAV.Scripts.Networking.Lobby
             
             return null;
         }
-        
+
         public static void UpdateRoomStatusInGame(string roomId)
         {
             ServerRoom serverRoom = GetRoomById(roomId);

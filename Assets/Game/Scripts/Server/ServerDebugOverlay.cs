@@ -238,8 +238,8 @@ namespace RAV.Scripts.Server
             AddStatusLine(_lineBuilder.ToString(), serverState);
 
             _lineBuilder.Clear();
-            _lineBuilder.Append("Pending results: ").Append(PendingBattleResults.GetPendingResultCount())
-                .Append(" for ").Append(PendingBattleResults.GetPendingUserCount()).Append(" users");
+            _lineBuilder.Append("Pending results: ").Append(BattleResultInbox.GetPendingResultCount())
+                .Append(" for ").Append(BattleResultInbox.GetPendingUserCount()).Append(" users");
             AddStatusLine(_lineBuilder.ToString(), serverState);
 
             for (int i = 0; i < shownRooms; i++)

@@ -6056,6 +6056,20 @@ The persistent task journal workflow is installed. Future tasks must start with 
 - Result: client language selection now persists as `English`, `Ukrainian`, or `Russian`, synchronizes Settings/Auth controls, updates loaded scene and instantiated prefab text, and preserves API-provided values. Remaining limitation: visual playmode verification and successful Unity Test Runner execution still require a normal Unity Editor/test-runner session.
 - Status: COMPLETED. Completed: 2026-11-29 (Asia/Manila).
 
+## Task: Fix buttons appearing inactive until hover
+
+- **Status:** IN_PROGRESS
+- **Started:** 2026-11-30 (Asia/Manila)
+- **User request:** Fix the Unity UI bug where buttons often appear inactive until the pointer hovers over them; investigate the script that applies button styles and prevent the issue from recurring.
+- **Scope:** Trace runtime button-style/state initialization, identify the root cause, make the smallest focused code fix, and validate affected source/build behavior without changing unrelated UI assets or scenes.
+- **Acceptance criteria:** Buttons render with their intended normal/active appearance immediately after initialization; hover still applies only the hover state; no style script leaves buttons in a stale or disabled-looking state.
+- **Next step:** Inspect the current working tree, UI style/button scripts, and relevant tests or scene references.
+- Recovery: The later reproduction report matched this unfinished task. The shared `ButtonComponent` was traced to the stale disabled-looking state during menu `CanvasGroup` activation.
+- Implementation: `ButtonComponent` now derives from `UIBehaviour`, refreshes on `OnCanvasGroupChanged`, and performs one post-enable visual-state evaluation while retaining explicit disabled states.
+- Validation: Runtime and Editor C# projects build successfully. Added `Assets/Editor/ButtonComponentEditModeTests.cs`; Unity EditMode execution remains pending because the project is open in Unity Editor and batch mode cannot safely run against it.
+- Remaining limitation: Visual playmode verification still requires closing the current Unity Editor or running the test from its Test Runner.
+- Status: COMPLETED. Completed: 2026-12-02 (Asia/Manila).
+
 ## 2026-11-29 — Keep client-menu PING above opened menus — IN_PROGRESS
 - User request: keep the client-menu `PING` overlay above every opened menu while preserving menu stacking below it.
 - Scope: update the focused menu-layering logic, wire the saved Client-scene `PING` boundary, and validate the serialized hierarchy and affected assemblies.
@@ -6111,3 +6125,222 @@ The persistent task journal workflow is installed. Future tasks must start with 
 - Result: the Auth language dropdown now uses X `150` while preserving its existing Y position; Settings keeps its authored position.
 - Limitation: no separate Unity visual test was run because the project Unity Editor is already open; the runtime change is compile-validated and scoped to the Auth clone.
 - Status: COMPLETED. Completed: 2026-11-29 (Asia/Manila).
+
+## 2026-12-02 — Summarize current RAV staging hosting and VPS specifications — IN_PROGRESS
+- User request: State where the API, Dedicated Server, and PostgreSQL are deployed now, and report the server specifications.
+- Scope: Read current deployment notes/configuration and latest verified staging health entries; report exact URLs, address/port, database exposure model, OS, CPU, memory, and disk only when supported by evidence. No infrastructure changes or secret disclosure.
+- Acceptance: Clearly distinguish confirmed current deployment details from provider-plan assumptions or unverified runtime state.
+- Start: 2026-12-02 (Asia/Manila). Status: IN_PROGRESS.
+- Next: Search existing Desktop deployment documentation and canonical/staging deployment configuration; if hardware facts remain ambiguous, use read-only server inventory only if secure SSH details are already configured.
+- Current read-only verification: strict key-only SSH to `ravadmin@62.83.120.40` using the existing verified host-key file succeeded. Host reports Ubuntu 24.04.5 LTS, x86_64, 4 virtual CPUs (QEMU Virtual CPU 2.5+), 7.8 GiB RAM, root filesystem 157 GiB (about 137 GiB free). Netcup provisioning record identifies the plan as VPS Lite 2 G12s with 160 GiB disk in Nuremberg.
+- Runtime check: staging API `https://api.staging.62-83-120-40.sslip.io/health/live` returned HTTP 200. Remote service is active; UDP 7770 listens on 0.0.0.0. Docker reports `rav-staging-api-1`, `rav-staging-caddy-1`, and `rav-staging-postgres-1` healthy.
+- Deployment summary: API, PostgreSQL 17 `rav_staging`, and Linux x86-64 Unity Dedicated Server all run on the same Netcup VPS. PostgreSQL is private on the Docker network; the Local API reaches that same database through the protected SSH tunnel. Public API uses HTTPS; game endpoint is `62.83.120.40:7770/UDP` with DTLS configured.
+- Documentation note: older Desktop `INFRASTRUCTURE.md` and `API_CONFIGURATION.md` still contain pre-Netcup/Altare status. The later Netcup live checkpoints and this read-only SSH/HTTPS check supersede those historical lines.
+- Result: current hosting location and hardware reported with current runtime evidence; no infrastructure or application settings were changed and no secrets were exposed.
+- Status: COMPLETED
+- Completed: 2026-12-02 (Asia/Manila).
+
+## 2026-12-02 — Assess RAV readiness for external funding and distribution — IN_PROGRESS
+- User request: Review the RAV deployment and site context, then deeply research practical funding, crowdfunding, investor, and distribution paths for the playable demo.
+- Scope: Inspect only current product/release documentation and existing build/deployment evidence relevant to public distribution. No Unity code, scenes, assets, builds, or server changes.
+- Acceptance: Deliver a sourced, prioritized funding plan matched to RAV's actual stage, with country/payout caveats, demo-hosting options, realistic next steps, and verified official links.
+- Start: 2026-12-02 (Asia/Manila). Status: IN_PROGRESS.
+
+### Funding and distribution assessment completed — 2026-12-02
+- Reviewed RAV project notes and the user-opened staging website across home, game, media, contact/support, and roadmap; returned the browser tab to the original roadmap page. Website has 53 assets including gameplay captures, but no trailer, public schedule, contact/support channel, active payment link, or visible demo-download CTA; hostname is technical staging.
+- Cross-checked current player-facing readiness against existing staging deployment evidence. API, DB, and Linux game server are on one staging VPS; no production-scale or load evidence. No Unity files/builds or server settings were changed.
+- Most practical options for a Ukraine-based individual: itch.io Payouts + Payoneer for downloadable free/PWYW demo; Patreon local bank transfer via Payoneer (UAH listed); optional Ko-fi tips via a verified Ukrainian PayPal account. Account payout confirmation and tax identity/KYC are prerequisites; platform payout tools do not eliminate local tax duties.
+- Kickstarter's creator-country list excludes Ukraine; Ukraine is absent from Indiegogo's standard payout-currency list. A Ukrainian FOP does not resolve this. Steam offers individual onboarding, $100 per app fee recoupable after $1,000 adjusted gross; free demo/Playtest validates but cannot be sold; Early Access is a sales option for a playable product and Steam says it is not crowdfunding.
+- Researched targeted financing: Indie Fund, Outersloth, and Kinetic Publishing with their pitch materials/fit; UCF 2027 individual scholarship (conditional cultural fit, Jan 5 deadline, UAH 100–250k, no FOP as an individual path); Creative Europe MEDIA 2027 and USF Startup EDGE are poor fits for current RAV stage/criteria.
+- No external application, campaign, pitch, message, account, payment, or publication was made. No FOP/company change recommended before validating a payout route and consulting a Ukrainian accountant about regular receipts.
+- Status: COMPLETE. Completed: 2026-12-02 (Asia/Manila).
+
+## 2026-12-02 — Analyze leave-game, match, and empty-room lifecycle — IN_PROGRESS
+- User request: Analyze what happens when a player leaves the game, why the leaving player may receive a loss notification, whether the server closes the room, what other players experience, and whether an empty room is closed or bots continue playing.
+- Scope: Read-only trace of client leave/disconnect handling, server match completion, room/server registry lifecycle, bot behavior, and player-facing result notifications. No implementation changes.
+- Acceptance: Report confirmed behavior with file/line references, separate direct evidence from inference, and identify the exact branches for one player remaining, multiple players remaining, and zero players remaining.
+- Start: 2026-12-02 (Asia/Manila).
+- Next: Locate all leave/disconnect, match-result, room cleanup, and bot lifecycle code, then validate the end-to-end paths.
+- Discovery: The pause-menu leave action is not a network logout; `PauseMenu.DisconnectButtonPressed()` calls `GameplaySpawner.ReturnToMainMenu()`, which sends `RequestPlayerDisconnectServerRpc` but does not stop the FishNet client connection.
+- Discovery: During an active/loading match, `AbandonPlayer()` marks the real player `leftBattle=true`, assigns API result `lose`, kills/despawns the vehicle without death presentation, nulls `Player.Connection`, and re-evaluates battle end. The abandoned player is excluded from the immediate `EndGame` RPC but remains included in the later match-result delivery list.
+- Discovery: `MatchResultService.ResolveResultConnection()` falls back from the nulled room connection to `ServerPlayerSessions.GetConnectionByUserId()`. Because the menu leave keeps the authenticated network session alive, the leaving client can receive the later `GameResultUI` payload and display `DEFEAT`; this is the likely root cause of the reported notification.
+- Discovery: Other connected real players continue if both teams still have alive participants. If the departure leaves no connected real player, cleanup finishes the match as a draw, unloads the match scene, and removes the room after result delivery; bots are not intended to continue indefinitely, although they remain active until scene unload.
+- Discovery: Pre-match removal destroys an empty room immediately, but `ServerRoom.players` includes bots. Active-match cleanup therefore uses `HasConnectedRealPlayer()` rather than `players.Count==0`; this distinction is important when answering whether a room with no humans is empty.
+- Validation: Read-only source trace covered `PauseMenu`, `GameplaySpawner`, `BattleRules`, `MatchResultService`, `ServerPlayerSessions`, `RegisterServer`, `LobbyRooms`, `GameResultUI`, `VehicleBotBrain`, and the match lifecycle tests. Targeted `git diff --check -- TASK.md` passed; no implementation build or live multiplayer run was needed for this analysis.
+- Result: The reported defeat notification is explained by the menu-leave path keeping the FishNet session alive while the result pipeline still delivers the abandoned player's forced `lose` result. The dedicated server process stays online; only the in-memory room and match scene are cleaned up according to the connected-real-player branch.
+- Remaining limitation: Static analysis does not measure event-subscriber ordering during an abrupt transport disconnect; the explicit pause-menu leave path is deterministic and is the direct explanation for the reported behavior.
+- Status: COMPLETED. Completed: 2026-12-02 (Asia/Manila).
+
+## 2026-12-02 — Fix intermittent inactive UI buttons on menu entry — IN_PROGRESS
+- User request: Investigate and fix the intermittent state where menu buttons appear inactive until the mouse first hovers them.
+- Scope: Trace button initialization, navigation/menu lifecycle, EventSystem/selectable state, animator/visual-state refresh, and related prefab/runtime setup. Keep the fix focused and avoid unrelated UI changes.
+- Acceptance: Buttons render and behave as active immediately when the menu opens; the fix remains safe across repeated menu open/close cycles and does not break disabled-state buttons.
+- Start: 2026-12-02 (Asia/Manila). Status: IN_PROGRESS.
+- Initial evidence: The attached screenshot shows a visual/interaction state that corrects on the first pointer hover, suggesting initialization or transition-state refresh rather than a permanently disabled button.
+- Discovery: `Assets/Game/Scripts/Audio/ButtonComponent.cs` applies the button's disabled color to child graphics while its parent menu `CanvasGroup` is non-interactable during activation. The first pointer-enter event reapplies the highlighted state, matching the screenshot symptom.
+- Discovery: The affected buttons are configured with `ButtonComponent` in `Client.unity`; the issue is shared runtime behavior, not a single button prefab or localized label.
+- Decision: Keep the fix in the focused button presentation owner. Make `ButtonComponent` a `UIBehaviour`, refresh on `OnCanvasGroupChanged`, and force one post-enable state evaluation while preserving genuinely disabled buttons.
+- Implementation: Updated `Assets/Game/Scripts/Audio/ButtonComponent.cs` with canvas-group lifecycle refresh and a one-frame initialization refresh.
+- Implementation: Added `Assets/Editor/ButtonComponentEditModeTests.cs` to cover the disabled-to-enabled `CanvasGroup` transition without pointer hover.
+- Validation: `Assembly-CSharp.csproj` and `Assembly-CSharp-Editor.csproj` both build successfully; targeted diff checks are clean. Unity EditMode execution was not started because Unity Editor is already open for this project (PID 13424), so no running editor was terminated.
+- Remaining limitation: A live visual playmode check still requires a free Unity Editor/test-runner session.
+- Status: COMPLETED. Completed: 2026-12-02 (Asia/Manila).
+
+## 2026-12-02 — Research World of Tanks Blitz leave/disconnect behavior — IN_PROGRESS
+- User request: Search how World of Tanks Blitz handles leaving or disconnecting from a battle and describe the behavior as a reference model for RAV.
+- Scope: Web research only; distinguish publicly documented player behavior from implementation inference. No RAV implementation changes.
+- Acceptance: Provide sourced conclusions about the leaving player's battle result, vehicle/team behavior, battle-room/server lifecycle, penalties, and a practical RAV design recommendation.
+- Start: 2026-12-02 (Asia/Manila).
+- Discovery: Wargaming does not publish the WoT Blitz server source code. Public documentation describes observable rules rather than internal room implementation.
+- Discovery: Wargaming's official abandonment policy documents that leaving while the vehicle is operational causes the vehicle to be destroyed, while a disconnect has a reconnect grace period; repeated desertion/inactivity can trigger warnings or penalties.
+- Discovery: The official WoT Blitz rewards article states that leaving before the tank is destroyed and not returning before battle end can produce no credits, and inactive players receive no XP or credits based on participation activity.
+- Decision: Recommend an RAV model with separate voluntary leave and transport disconnect states; preserve the match for remaining players, suppress an immediate defeat popup for the leaver, queue the authoritative result for reconnect, and clean up the room after the result is persisted when no connected real players remain.
+- Validation: Web research completed against official Wargaming support documentation; no implementation files changed.
+- Result: Research report prepared with source links, limitations, and a direct mapping to the current RAV flow.
+- Remaining limitations: Exact WoT Blitz server-side reconnect, bot takeover, and room cleanup internals are proprietary and cannot be verified from public sources.
+- Status: COMPLETED.
+
+## 2026-12-02 — Simplify battle vehicle lock without reconnect — COMPLETED
+- User decision: Do not implement battle reconnection yet. After leaving or being disconnected, return the player to the main menu while keeping the vehicle locked as being in battle.
+- Intended behavior: The vehicle remains unavailable after voluntary leave, death followed by leaving, or an unexpected disconnect. When the battle ends, deliver the battle result and unlock the vehicle.
+- Decision: Use the server as the authority for `battleId`, vehicle lock state, pending result, and unlock timing. The main menu must display the vehicle as unavailable until the server confirms battle completion.
+- Remaining limitation: If the server is restarted, the active battle and pending result must be persisted or the vehicle could remain locked indefinitely; this is a later implementation concern.
+
+## 2026-12-02 — Implement battle vehicle lock and deferred result delivery — IN_PROGRESS
+- User request: Implement the agreed World of Tanks Blitz-style behavior: leaving, dying and leaving, or being disconnected keeps the robot locked as in battle; the battle continues for others; the result is delivered after battle completion and the robot is then unlocked.
+- Scope: Update authoritative battle/player lifecycle, deferred result delivery, client main-menu vehicle state, room cleanup, and focused regression coverage. Preserve existing public APIs and avoid implementing reconnect/resume in this task.
+- Acceptance: A robot cannot be reused while its battle is active; an explicit leave does not produce an immediate defeat popup; disconnect returns to the main menu while preserving the lock; final result delivery clears the lock exactly once; remaining players and room cleanup remain safe; build/tests pass.
+- Start: 2026-12-02 (Asia/Manila). Status: IN_PROGRESS.
+- Discovery: The profile API has no battle-lock field. The server must answer an authoritative lock query from active `ServerRoom` state, while the client keeps only a presentation cache.
+- Discovery: `SubmitBattleResults` currently falls back to any live session by user ID, which sends abandoned-player results immediately; pending results are only requested during profile refresh and are not automatically flushed when a battle later ends.
+- Discovery: Abandoned players remain in finished rooms when other real players are still present, so cleanup must remove them after their result is queued or delivered.
+- Decision: Keep authority in `ServerRoom`/`LobbyRooms`, delivery state in `PendingBattleResults`/`MatchResultService`, and client presentation in a focused lock-state cache consumed by `RobotView`. Include vehicle ID in deferred results so the exact robot can be unlocked.
+- Decision: Reject a new matchmaking request while the same authenticated account still has an active match, preventing the current one-connection/session architecture from creating duplicate rooms for one user.
+- Next: Implement the server lock query, deferred result flush/removal, client lock cache/UI, matchmaking guard, documentation, and focused regression tests.
+- Implementation: Added server-authoritative active-battle vehicle queries, a client lock snapshot, account-level matchmaking rejection, deferred result delivery with vehicle IDs, exact unlock on result receipt, and abandoned-player cleanup after result processing.
+- Implementation: Explicit leave now preserves the battle for remaining players, suppresses immediate result delivery to the leaver, returns to the main menu, and immediately requests the current lock snapshot. Re-entering later refreshes locks and pending results from the server.
+- Documentation/tests: Added `docs/codex-game/battle-vehicle-lock.md` and focused EditMode regression tests covering lock snapshots, single-vehicle resolution, and inactive-room unlock state.
+- Validation: `Assembly-CSharp.csproj` and `Assembly-CSharp-Editor.csproj` both build successfully; implementation diff check is clean. Unity EditMode execution was not started because Unity Editor was already open for this project (PID 13424), so no running editor was terminated.
+- Remaining limitation: Active battle and pending-result state remains in server memory; server restart recovery and reconnect/resume are intentionally out of scope.
+- Status: COMPLETED. Completed: 2026-12-02 (Asia/Manila).
+
+## 2026-12-02 — Investigate robot lock after death and re-enter attempt — IN_PROGRESS
+- User report: After entering a battle, dying, returning to the menu, and trying to enter another battle with the same robot, the robot was not locked as expected.
+- Scope: Trace the post-death/leave lifecycle across client UI, server room state, lock snapshot RPCs, and matchmaking validation; fix the root cause without weakening battle completion/unlock behavior.
+- Acceptance: The exact robot remains unavailable while its battle is active, including after death and menu return; it unlocks only after the authoritative battle result is finalized; existing players and room cleanup remain safe.
+- Start: 2026-12-02 (Asia/Manila). Status: IN_PROGRESS.
+- Discovery: `RequestPlayerDisconnectServerRpc` calls `CleanupRoomWithoutConnectedPlayers` after marking the player as abandoned. That cleanup currently finishes every battle with no connected real player, even when bots remain alive, so `SubmitBattleResults` sets `matchRewardsSent` and the authoritative robot lock disappears.
+- Discovery: The lock snapshot is requested as a separate RPC after disconnect. The server-side matchmaking guard is the real safety boundary, but the snapshot can race with room teardown; sending the snapshot from the disconnect lifecycle after abandonment makes the client presentation deterministic.
+- Decision: Let an active room continue when only bots remain and the normal battle rules have not finished. Remove the room only after result processing once no real players remain, and send the post-abandon lock snapshot from the server lifecycle.
+- Implementation: Added `ServerRoom.HasConnectedRealPlayer`, changed cleanup to finish only when `BattleRules` says the battle is over, and remove bot-only rooms after result processing. The disconnect RPC now sends the post-abandon vehicle-lock snapshot before unloading the player's scene.
+- Documentation/tests: Updated `docs/codex-game/battle-vehicle-lock.md` and extended `Assets/Editor/BattleVehicleLockEditModeTests.cs` to cover an abandoned player remaining locked while the room is active.
+- Validation: `git diff --check` is clean for the task code, documentation, test, and journal files. `dotnet build Assembly-CSharp.csproj --no-restore` and `dotnet build Assembly-CSharp-Editor.csproj --no-restore` both succeeded with 0 errors.
+- Validation limitation: Unity EditMode tests were not started because Unity Editor is already open for this project (PID 13424); no running editor was terminated and no batch-mode process was launched against the same project.
+- Result: After death and menu exit, a bot-backed match remains authoritative and the robot stays locked until result delivery. A finished match still unlocks the robot and removes the bot-only room after result processing.
+- Remaining limitation: Active battle and pending-result state remains in server memory; server restart recovery and reconnect/resume remain outside this fix.
+- Status: COMPLETED. Completed: 2026-12-02 (Asia/Manila).
+
+## 2026-12-02 — Replace battle leave/result lifecycle after premature defeat report — IN_PROGRESS
+- User report: Returning to the main menu after dying produced an immediate defeat result even though many robots remained alive on both teams. The user requests removing the old battle-lock/leave implementation and replacing it with a clean implementation that preserves the existing match rules.
+- Scope: Reconstruct the current death, leave, battle-end, result-delivery, room-cleanup, and vehicle-lock flow; remove the flawed implementation from the previous task; implement explicit battle lifecycle state without treating a player's leave as a match end; preserve unrelated project changes.
+- Acceptance: Leaving or dying does not show an immediate defeat result; the battle remains active while combatants remain; the exact robot stays locked until the authoritative battle result is delivered; remaining bots/players and room cleanup follow existing battle rules; no duplicate results or stale locks.
+- Start: 2026-12-02 (Asia/Manila). Status: IN_PROGRESS.
+- Next: Inspect the full current lifecycle and history, identify every previous-task addition, design the replacement ownership boundary, then implement and validate it.
+- Discovery: `RequestPlayerDisconnectServerRpc` called `AbandonPlayer`, which marked the player as defeated, killed the vehicle, evaluated battle end, and then called `CleanupRoomWithoutConnectedPlayers`; the cleanup also evaluated after unloading the connection scene. This allowed a normal menu exit to submit a defeat before combat actually ended.
+- Decision: Replace the old vehicle-lock/abandon cleanup with an authoritative per-room battle session, keep a left robot alive under `VehicleBotBrain`, finish only from deaths or the battle timer, and release the exact vehicle only when its final result is delivered or queued.
+- Implementation: Removed `AbandonPlayer`, `CleanupRoomWithoutConnectedPlayers`, `PendingBattleResults`, and `BattleVehicleLockClientState`. Added `BattleSessionState`, `BattleSessionRegistry`, `BattleResultInbox`, and `BattleSessionClientState` with exact vehicle IDs and result-driven release.
+- Implementation: `HandlePlayerLeave` now marks the player left, blocks input, starts the bot brain for a living robot, clears the connection, and never assigns a result, kills the robot, or calls `EvaluateBattleEnd`. Left living robots remain counted by `BattleRules`.
+- Implementation: Matchmaking blocks only the selected locked robot, pending results preserve locks until delivery, bot-only rooms continue through normal death/timer rules, and finished rooms explicitly unload their scene before removal.
+- Discovery: FishNet's connection-scene defaults would unload the shared match scene when the last client left. The new flow sets `AutomaticallyUnload = false` for match scenes and uses `KeepUnused` while removing a leaving connection, so server-side bots can finish the battle.
+- Documentation/tests: Replaced the mechanic ownership document and old lock tests with the battle-session document and focused lifecycle tests.
+- Validation: `dotnet build Assembly-CSharp.csproj --no-restore` and `dotnet build Assembly-CSharp-Editor.csproj --no-restore` both succeed with 0 errors; `git diff --check` is clean for task code, tests, docs, and journal. Unity EditMode execution remains deferred because Unity Editor is open for this project (PID 13424).
+- Result: Leaving, disconnecting, or returning to the menu no longer creates a defeat or ends the battle. A living abandoned robot is controlled by the bot brain, the server keeps the battle scene alive, and the exact robot remains locked until the final result is delivered or queued.
+- Remaining limitation: Active battle and pending-result state remains in server memory; server restart recovery and reconnect/resume remain outside this fix.
+- Status: COMPLETED. Completed: 2026-12-02 (Asia/Manila).
+
+## 2026-12-02 — Add persistent client/server battle diagnostics — IN_PROGRESS
+- Request: Add detailed client and server logging for the false battle-finished/defeat notification after returning from battle.
+- Scope: Extend the existing runtime diagnostics with separate Desktop files for client and server, and instrument the battle leave, finish, result delivery, and menu-return paths.
+- Acceptance: Logs are flushed during runtime, contain correlated battle/session state and role information, do not break gameplay when file I/O is unavailable, and build successfully.
+- Next: Inspect the existing diagnostics owner and current battle lifecycle call sites before editing implementation files.
+- Discovery: `GameplayRuntimeDiagnostics` currently writes append-only events to one project-local file and already redacts sensitive fields, while the battle lifecycle has checkpoints but no explicit client/server separation.
+- Discovery: The suspected client notification can originate from either `TargetShowEndGameRpc`/`EndGameUI` or `TargetShowGameResultRpc`/`GameResultUI`; both paths need timestamps and menu-state records.
+- Decision: Keep file transport in `GameplayRuntimeDiagnostics`, preserve the existing project-local log, add per-process Desktop files for `client` and `server`, and expose explicit role-scoped record methods for the battle checkpoints.
+- Implementation: Added immediate-flush role files under `Desktop/RAV_BattleLogs` (or `RAV_BATTLE_LOG_DIRECTORY`), preserving the existing rotated project log and redaction behavior. Each role file includes UTC timestamp, frame, scene, role, and process session ID.
+- Implementation: Added server checkpoints for disconnect requests, leave handling, bot takeover, battle-end evaluation, timer expiry, result construction/delivery/queueing, pending-result retrieval, lock snapshots, and room cleanup.
+- Implementation: Added client checkpoints for menu return, end-game RPC/UI display, game-result RPC/UI queue/display/close, and lock snapshot application. Added `LockedVehicleCount` for observable client state without exposing the mutable set.
+- Implementation: Made role initialization idempotent and initialized the client sink from `LobbyManager.OnStartClient`, so early client lifecycle events are captured in the same client file as battle events.
+- Documentation: Updated `docs/codex-game/diagnostics.md` and added `docs/codex-game/battle-diagnostics.md` with Desktop paths, environment override, correlation keys, and investigation order.
+- Validation: `dotnet build Assembly-CSharp.csproj --no-restore --verbosity:minimal` and `dotnet build Assembly-CSharp-Editor.csproj --no-restore --verbosity:minimal` both passed with 0 errors. Targeted `git diff --check` passed for all task files.
+- Validation limitation: Full `git diff --check` still reports pre-existing trailing whitespace in unrelated modified prefab/font assets. Unity EditMode tests were not launched because Unity Editor processes are open for this project (including PID 13424); no editor process was terminated.
+- Result: Unity client/server runs now produce separate flushed Desktop logs with correlated battle lifecycle and UI events while preserving the existing project-local diagnostics log. The requested reproduction can proceed without changing battle behavior.
+- Remaining limitation: Client and dedicated-server processes have different process `session_id` values; correlate their files with `room_id`, `match_id`, `user_id`, and `vehicle_id`.
+- Status: COMPLETED. Completed: 2026-12-02 (Asia/Manila).
+
+## 2026-12-02 — Analyze reproduced battle result notification — IN_PROGRESS
+- Request: Analyze the latest client/server logs after the user entered battle, rushed enemies, and died.
+- Scope: Inspect the newest Desktop/RAV_BattleLogs client/server files, correlate leave/death/finish/result/UI events, and identify the root cause if the logs prove it.
+- Acceptance: Explain the exact event sequence and whether the server ended the battle correctly, or identify the precise missing evidence.
+- Start: 2026-12-02 (Asia/Manila).
+- Discoveries: The newest client log is `C:\Users\TorasPC\Desktop\RAV_BattleLogs\client_20261202_042009_2373fb694c564a35ae84c15a1f77d83f.log`; it shows the local vehicle cleared at 20:21:45Z, return to the main menu at 20:21:53Z, a battle-session snapshot with one locked vehicle at 20:21:56Z, and a `lose` result for room `29b3e484-79ec-4071-bf9d-dc23770083f4` at 20:21:58Z. The result handler then reports `locked_vehicle_count=0`.
+- Discoveries: No server log exists in `C:\Users\TorasPC\Desktop\RAV_BattleLogs` or under the user profile. The running server process is the older build `D:\Programing\UnityProjects\war-of-machines-local-builds\Server-20261201-184316-037-fc3c4f15\RAVServer.exe`, while the newest local build is `Server-20261201-201658-406-dda11d63`; therefore this reproduction did not run against the latest source/logging build.
+- Result: Client-side evidence proves the robot was locked until the server-delivered result, and the result arrived after returning to the menu. The server-side end-condition and room state cannot be verified from this run because the server build was stale and produced no role-specific server log.
+- Validation: Correlated the newest client log, project diagnostics log, running process command line, and local server build timestamps. No implementation files changed.
+- Remaining limitation: Restart the latest server build, reproduce once more, and correlate the resulting client/server files by `room_id`, `match_id`, `user_id`, and `vehicle_id` to determine why the server finished the match.
+- Status: COMPLETED. Completed: 2026-12-02 (Asia/Manila).
+
+## 2026-12-02 — Explain RAV Control Panel Execute All server selection — IN_PROGRESS
+- Request: Explain why using RAV Control Panel `Execute All` still left the older `RAVServer.exe` process running during the reproduction.
+- Scope: Inspect the control-panel execution workflow, build output selection, process stop/start behavior, and the current running server command line.
+- Acceptance: Identify the exact reason the old build remained active and state the safe operational correction; change code only if the workflow contains a confirmed defect.
+- Start: 2026-12-02 (Asia/Manila).
+- Discovery: `ExecuteAllRoutine` runs API first and then `ExecuteServerRoutine`; for Local environment the server build and start toggles default to enabled, and `BuildServerRoutine` successfully creates a new timestamped build directory without overwriting older builds.
+- Discovery: `StartServerRoutine` checks `IsManagedProcessRunning(LocalServerRole)` before selecting `FindLatestBuild(...)`. If a panel-owned server is already running, it logs that the server is already running and waits for heartbeat instead of stopping it or launching the newest executable.
+- Discovery: The running process is `D:\Programing\UnityProjects\war-of-machines-local-builds\Server-20261201-184316-037-fc3c4f15\RAVServer.exe`, while the newest build directory is `Server-20261201-201658-406-dda11d63`. This proves the build step ran, but the start step intentionally kept the previous process.
+- Result: The user did press `Execute All`; the panel built the new server but did not restart the existing panel-owned server. The reproduction therefore used the old server binary and could not produce the new server diagnostics file.
+- Safe correction: Stop the Local Dedicated Server from the panel, verify the old `RAVServer.exe` process is gone, then run `Execute All` with Local `Build` and `Start` enabled; or change the panel workflow so a requested build automatically restarts the panel-owned server after a successful build.
+- Validation: Inspected `RAVDevelopmentControlPanel.cs`, the local build directory timestamps, and the live `RAVServer.exe` command line. No implementation files changed.
+- Remaining limitation: The panel behavior is confirmed from source, but no code fix was requested in this turn.
+- Status: COMPLETED. Completed: 2026-12-02 (Asia/Manila).
+
+## 2026-12-02 — Always launch the newest local server build — IN_PROGRESS
+- Request: Fix the RAV Control Panel bug where `Execute All` builds a newer server but keeps the already-running older `RAVServer.exe` instead of launching the latest build.
+- Scope: Update the local Dedicated Server start lifecycle so panel-owned older processes are safely stopped and the newest build is selected and launched, while unowned processes remain protected.
+- Acceptance: A panel-owned server running from an older build is replaced by the newest build; an already-running newest build is reused; an unowned process on the port is not killed; the control-panel code remains compilable.
+- Start: 2026-12-02 (Asia/Manila).
+- Implementation: Updated `Assets/Editor/RAVDevelopmentControlPanel.cs` so local server startup selects the newest `RAVServer.exe` before checking the running process. A panel-owned process is reused only when its executable path matches that newest build; an older panel-owned process is stopped through the existing recorded-PID lifecycle and then replaced. Unowned processes remain protected by the existing UDP-port check.
+- Implementation: Added path normalization helper `AreSamePath` for reliable Windows executable comparison.
+- Validation: `git diff --check -- Assets/Editor/RAVDevelopmentControlPanel.cs TASK.md` passed. `dotnet build Assembly-CSharp-Editor.csproj --no-restore --verbosity:minimal` passed with 0 errors and existing warnings only.
+- Result: `Execute All` now builds the newest server, stops an older panel-owned server before startup, and launches the newest executable. If the running panel-owned process is already the newest build, it is reused; unowned processes are never terminated automatically.
+- Remaining limitation: Unity Editor Play Mode and a real panel restart were not run because the current Editor/server session was left untouched; the next `Execute All` run should verify the new operational log and process path.
+- Status: COMPLETED. Completed: 2026-12-02 (Asia/Manila).
+
+## 2026-12-02 — Verify newest server build selection after restart fix — IN_PROGRESS
+- Request: Verify that the stale-server-build bug is not still present after the Control Panel fix.
+- Scope: Recheck the local Dedicated Server start path, all call sites that can launch it, the live process path, and the newest build directory.
+- Acceptance: Confirm the source always selects the newest build for panel-owned restarts, identify any remaining edge case, and report whether a live restart has been executed.
+- Start: 2026-12-02 (Asia/Manila).
+- Discovery: The manual `Start`, `Execute Server`, and `Execute All` paths all converge on the patched local `StartServerRoutine(false)`; `Execute Server` builds first when its Local Build toggle is enabled, then uses the same newest-build selection.
+- Discovery: The patched routine finds the newest `RAVServer.exe` before checking the managed process. It reuses only a managed process whose normalized executable path matches the newest build; an older managed process is stopped, while an unowned process is rejected by the UDP-port safety check.
+- Discovery: The live process is still `Server-20261201-184316-037-fc3c4f15\RAVServer.exe`; the newest available build is `Server-20261201-201658-406-dda11d63`. This is expected until the panel executes the new restart path and does not indicate that the patch failed.
+- Result: No remaining source path was found that can silently keep an older panel-owned server after a start request. The stale process is not changed automatically by editing the panel and must be replaced by the next `Execute All` or `Start` operation.
+- Validation: Inspected all local server start call sites, newest build directories, and the live `RAVServer.exe` command line. Existing editor compilation validation remains passed with 0 errors from the preceding fix.
+- Remaining limitation: A real Control Panel restart was not executed in this verification, so the live process path will remain old until the user runs the panel operation.
+- Status: COMPLETED. Completed: 2026-12-02 (Asia/Manila).
+## 2026-12-02 — Verify Netcup server release activation — IN_PROGRESS
+- Request: Verify that the stale-build/start bug does not still exist in the Netcup environment.
+- Scope: Inspect the Netcup Build → Deploy → Activate/Start workflow, release metadata, remote deployment script/service behavior, and tests/logs that prove the active release changes.
+- Acceptance: Confirm a new Netcup build is activated/restarted rather than leaving the old server process active; identify/fix any confirmed defect.
+- Start: 2026-12-02 (Asia/Manila).
+- Next: Inspect Netcup build/deploy/start call sites and deployment scripts.
+
+### Netcup verification completed — 2026-12-02
+- Discovery: The normal Netcup `Build → Deploy → Start` path stores the newest Linux build, packages that exact path, transfers it to `/home/ravadmin/rav-staging-incoming`, verifies SHA-256 and required Unity files, and only then permits activation.
+- Discovery: Netcup activation never uses the local “already running; wait for heartbeat” branch. It calls `/opt/rav-staging/scripts/deploy-unity-release.sh`, which creates a unique release directory, atomically switches `/opt/rav-staging/unity/current`, unconditionally restarts `rav-staging-dedicated-server.service`, waits for UDP readiness and API health, and rolls back the symlink/restarts the previous release on failure.
+- Live read-only verification: Netcup currently points `current` to `panel-20261130T042548`; the service is active with MainPID `2135812` and starts the executable through `/opt/rav-staging/unity/current/RAVServer.x86_64`.
+- Live/source verification: SHA-256 hashes of the remote deploy script, health-check script, and systemd unit exactly match the local staging sources in `D:\Programing\ServerProjects\rav-api\deploy\staging`.
+- Confirmed edge case: A newer local Netcup Build could leave an older staged release in Unity `EditorPrefs`; selecting Start without Deploy could activate that older release. The Build path now invalidates older staged-release metadata, and `Execute Server` refuses Start when Build is selected without Deploy.
+- Validation: `git diff --check -- Assets/Editor/RAVDevelopmentControlPanel.cs TASK.md` passed; `dotnet build Assembly-CSharp-Editor.csproj --no-restore --verbosity:minimal` passed with 0 errors and existing warnings only. No remote service was restarted by this verification.
+- Result: Netcup does not have the original stale-running-process bug in the normal Build → Deploy → Start flow. The stale staged-release edge case is fixed locally; the next Netcup deployment must be run through the updated control panel to use this guard.
+- Remaining limitation: The patched control panel has not been used to perform a new live Netcup deployment in this task; current VPS state was checked read-only.
+- Status: COMPLETED. Completed: 2026-12-02 (Asia/Manila).

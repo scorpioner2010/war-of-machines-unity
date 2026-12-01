@@ -109,7 +109,6 @@ namespace RAV.Scripts.Networking.Lobby
         private static bool IsAliveInBattle(Player player)
         {
             return player != null
-                   && !player.leftBattle
                    && player.playerRoot != null
                    && player.playerRoot.health != null
                    && !player.playerRoot.health.IsDead;

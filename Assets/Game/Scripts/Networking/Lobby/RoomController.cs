@@ -3,8 +3,12 @@ using FishNet.Connection;
 using FishNet.Object;
 using RAV.Scripts.Audio;
 using RAV.Scripts.MenuController;
+using RAV.Scripts.Core.Services;
+using RAV.Scripts.Player.Data;
 using RAV.Scripts.Testing;
+using RAV.Scripts.UI.Helpers;
 using RAV.Scripts.UI.Lobby;
+using RAV.Scripts.UI.Localization;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -98,6 +102,14 @@ namespace RAV.Scripts.Networking.Lobby
                 MatchmakingStatusView.BeginSearch();
                 MatchmakingStatusView.UpdateInfo(0f, 1);
                 MenuManager.OpenMenu(MenuType.Matchmaking);
+                return;
+            }
+
+            IPlayerClientInfo clientInfo = ServiceLocator.Get<IPlayerClientInfo>();
+            int selectedVehicleId = clientInfo?.Profile != null ? clientInfo.Profile.activeVehicleId : 0;
+            if (BattleSessionClientState.IsLocked(selectedVehicleId))
+            {
+                Popup.ShowText(ClientLocalizationRuntime.Translate("Robot is still in battle."), Color.yellow);
                 return;
             }
 

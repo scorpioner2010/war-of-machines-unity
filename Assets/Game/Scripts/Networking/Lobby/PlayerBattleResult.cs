@@ -5,6 +5,7 @@ namespace RAV.Scripts.Networking.Lobby
     public struct PlayerBattleResult
     {
         public string RoomId;
+        public int VehicleId;
         public string Result;
         public int Kills;
         public int Damage;

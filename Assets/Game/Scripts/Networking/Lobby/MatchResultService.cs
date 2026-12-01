@@ -17,7 +17,7 @@ namespace RAV.Scripts.Networking.Lobby
             List<PlayerBattleResultDelivery> deliveries = new List<PlayerBattleResultDelivery>();
             if (serverRoom == null || serverRoom.matchEndSubmitted)
             {
-                GameplayRuntimeDiagnostics.Record(
+                GameplayRuntimeDiagnostics.RecordServer(
                     "match_end_pipeline_skipped",
                     "reason", serverRoom == null ? "room_missing" : "already_submitted",
                     "room_id", serverRoom != null ? serverRoom.roomId : string.Empty,
@@ -30,7 +30,7 @@ namespace RAV.Scripts.Networking.Lobby
 
             ParticipantInput[] participants = BuildParticipantInputs(serverRoom);
             MatchParticipantView[] rewardItems = Array.Empty<MatchParticipantView>();
-            GameplayRuntimeDiagnostics.Record(
+            GameplayRuntimeDiagnostics.RecordServer(
                 "match_end_pipeline_started",
                 "room_id", serverRoom.roomId,
                 "match_id", serverRoom.matchId,
@@ -44,14 +44,14 @@ namespace RAV.Scripts.Networking.Lobby
                 if (started)
                 {
                     serverRoom.matchId = matchId;
-                    GameplayRuntimeDiagnostics.Record(
+                    GameplayRuntimeDiagnostics.RecordServer(
                         "match_api_record_created",
                         "room_id", serverRoom.roomId,
                         "match_id", matchId);
                 }
                 else
                 {
-                    GameplayRuntimeDiagnostics.Record(
+                    GameplayRuntimeDiagnostics.RecordServer(
                         "match_api_record_create_failed",
                         "room_id", serverRoom.roomId,
                         "participant_count", participants.Length);
@@ -64,7 +64,7 @@ namespace RAV.Scripts.Networking.Lobby
             }
             else
             {
-                GameplayRuntimeDiagnostics.Record(
+                GameplayRuntimeDiagnostics.RecordServer(
                     "match_end_api_submission_skipped",
                     "room_id", serverRoom.roomId,
                     "match_id", serverRoom.matchId,
@@ -88,7 +88,7 @@ namespace RAV.Scripts.Networking.Lobby
             }
 
             stopwatch.Stop();
-            GameplayRuntimeDiagnostics.Record(
+            GameplayRuntimeDiagnostics.RecordServer(
                 "match_end_pipeline_completed",
                 "room_id", serverRoom.roomId,
                 "match_id", serverRoom.matchId,
@@ -105,28 +105,28 @@ namespace RAV.Scripts.Networking.Lobby
 
             if (isSuccess && response != null && HasAuthoritativeRewards(response.participants, participants))
             {
-                GameplayRuntimeDiagnostics.Record(
+                GameplayRuntimeDiagnostics.RecordServer(
                     "match_rewards_received_from_end_api",
                     "match_id", matchId,
                     "participant_count", response.participants.Length);
                 return response.participants;
             }
 
-            GameplayRuntimeDiagnostics.Record(
+            GameplayRuntimeDiagnostics.RecordServer(
                 "match_rewards_fallback_started",
                 "match_id", matchId,
                 "reason", !isSuccess ? "end_api_failed" : response == null ? "empty_end_response" : "rewards_not_authoritative");
             (bool loaded, _, MatchParticipantView[] items) = await MatchesManager.GetParticipants(matchId, token);
             if (loaded && HasAuthoritativeRewards(items, participants))
             {
-                GameplayRuntimeDiagnostics.Record(
+                GameplayRuntimeDiagnostics.RecordServer(
                     "match_rewards_fallback_completed",
                     "match_id", matchId,
                     "participant_count", items.Length);
                 return items;
             }
 
-            GameplayRuntimeDiagnostics.Record(
+            GameplayRuntimeDiagnostics.RecordServer(
                 "match_rewards_unavailable",
                 "match_id", matchId,
                 "fallback_loaded", loaded,
@@ -162,6 +162,7 @@ namespace RAV.Scripts.Networking.Lobby
             return new PlayerBattleResult
             {
                 RoomId = roomId,
+                VehicleId = player.activeVehicleId,
                 Result = player.battleResult,
                 Kills = player.kills,
                 Damage = player.damage,
@@ -194,6 +195,11 @@ namespace RAV.Scripts.Networking.Lobby
 
         private static NetworkConnection ResolveResultConnection(Player player)
         {
+            if (player == null)
+            {
+                return null;
+            }
+
             if (player.Connection != null)
             {
                 return player.Connection;

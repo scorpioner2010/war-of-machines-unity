@@ -33,6 +33,7 @@ namespace RAV.Scripts.Networking.Lobby
         public bool matchEndSubmitted;
         public bool matchRewardsSent;
         public int matchId;
+        public BattleSessionState BattleSession { get; } = new BattleSessionState();
 
         private MatchVisibilityService _visibility;
         private readonly HashSet<int> _matchmakingPresentationReadyClientIds = new HashSet<int>();
@@ -58,6 +59,8 @@ namespace RAV.Scripts.Networking.Lobby
 
         private void OnDestroy()
         {
+            BattleSession.Clear();
+
             if (_visibility != null)
             {
                 _visibility.Stop();
@@ -330,6 +333,11 @@ namespace RAV.Scripts.Networking.Lobby
         public List<Player> GetPlayers()
         {
             return players;
+        }
+
+        public void BeginBattleSession()
+        {
+            BattleSession.Begin(players);
         }
         
         public List<Player> GetRealPlayers()

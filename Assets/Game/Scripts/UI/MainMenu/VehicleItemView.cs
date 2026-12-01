@@ -66,7 +66,7 @@ namespace RAV.Scripts.UI.MainMenu
 
             if (sellButton != null)
             {
-                bool canSell = !data.IsSelected;
+                bool canSell = !data.IsSelected && !data.IsBattleLocked;
                 sellButton.gameObject.SetActive(canSell);
                 sellButton.interactable = canSell;
             }
@@ -74,7 +74,10 @@ namespace RAV.Scripts.UI.MainMenu
 
         private void OnSellClicked()
         {
-            if (_vehicleData == null || _vehicleData.IsSelected || _onSellRequested == null)
+            if (_vehicleData == null
+                || _vehicleData.IsSelected
+                || _vehicleData.IsBattleLocked
+                || _onSellRequested == null)
             {
                 return;
             }

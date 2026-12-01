@@ -27,11 +27,11 @@ Current owner scripts:
   - Receives `VehicleHealth.OnServerDeath` to evaluate battle end. `VehicleHealth` then despawns the dead vehicle `NetworkObject` immediately; only observer clients keep the detached Chassis debris as local map-scoped physics objects, while the server keeps no dead root or debris simulation alive.
   - `DamageService` passes the authoritative attacker root into `VehicleHealth`, which forwards the killer network object id in the observer death event for the local death camera. Battle-end delivery remains connection/`leftBattle` driven and does not require the dead root to remain spawned.
   - When the last real player disconnects from a spawned/loading match, finishes the match as a draw, unloads that match scene on the server without affecting other room instances, and removes the room after result delivery. This prevents abandoned bot vehicles and their AI from accumulating across reconnects.
-  - At battle end, receives the per-user result built by `MatchResultService` and delivers it directly or queues it in `PendingBattleResults` until that same `userId` reconnects.
+  - At battle end, receives the per-user result built by `MatchResultService` and delivers it directly or queues it in `BattleResultInbox` until that same `userId` requests pending results.
 - `Assets/Game/Scripts/Networking/Lobby/MatchResultService.cs`
   - Builds final API participant input from each real room player's stable `userId`, vehicle, team, server-authoritative kills, damage, and result.
   - Accepts a reward payload only when every submitted `userId` has a matching `rewardsCalculated` participant item. It first uses the end response, then retries the participant-history endpoint even when the end request did not return success (for example, after a response/network race). Otherwise it delivers a result flagged as reward-pending instead of filling missing rewards with confirmed zeroes.
-- `Assets/Game/Scripts/Networking/Lobby/PlayerBattleResult.cs`, `PendingBattleResults.cs`
+- `Assets/Game/Scripts/Networking/Lobby/PlayerBattleResult.cs`, `BattleResultInbox.cs`, `BattleSessionState.cs`
   - Carry the post-battle payload and its `RewardsAvailable` state across the FishNet TargetRpc and reconnect queue.
 - `Assets/Game/Scripts/Networking/Lobby/MatchVisibilityService.cs`
   - Builds team visibility from room participants, view range, line of sight, and spotted memory.

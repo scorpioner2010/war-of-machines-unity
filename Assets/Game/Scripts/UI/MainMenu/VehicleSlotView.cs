@@ -67,7 +67,7 @@ namespace RAV.Scripts.UI.MainMenu
             {
                 slotButton.onClick.RemoveListener(OnSlotClicked);
                 slotButton.onClick.AddListener(OnSlotClicked);
-                slotButton.interactable = !data.IsSelected;
+                slotButton.interactable = !data.IsSelected && !data.IsBattleLocked;
             }
 
             return true;
@@ -104,7 +104,7 @@ namespace RAV.Scripts.UI.MainMenu
             {
                 slotButton.onClick.RemoveListener(OnSlotClicked);
                 slotButton.onClick.AddListener(OnSlotClicked);
-                slotButton.interactable = !data.IsSelected;
+                slotButton.interactable = !data.IsSelected && !data.IsBattleLocked;
             }
         }
 
@@ -125,6 +125,7 @@ namespace RAV.Scripts.UI.MainMenu
         public string Name;
         public Sprite Icon;
         public bool IsSelected;
+        public bool IsBattleLocked;
         public bool HasSalePrice;
         public int PurchaseCost;
         public int SalePrice;

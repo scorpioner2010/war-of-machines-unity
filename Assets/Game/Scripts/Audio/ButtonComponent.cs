@@ -5,7 +5,7 @@ using UnityEngine.UI;
 
 namespace RAV.Scripts.Audio
 {
-    public class ButtonComponent : MonoBehaviour, IPointerDownHandler, IPointerEnterHandler, IPointerExitHandler, IPointerUpHandler, IDeselectHandler, ISelectHandler
+    public class ButtonComponent : UIBehaviour, IPointerDownHandler, IPointerEnterHandler, IPointerExitHandler, IPointerUpHandler, IDeselectHandler, ISelectHandler
     {
         private enum ChildGraphicState
         {
@@ -26,14 +26,17 @@ namespace RAV.Scripts.Audio
         private bool isPointerInside;
         private bool isSelected;
         private bool wasInteractable;
+        private bool refreshOnNextUpdate;
 
-        private void Awake()
+        protected override void Awake()
         {
+            base.Awake();
             Initialize();
         }
 
-        private void OnEnable()
+        protected override void OnEnable()
         {
+            base.OnEnable();
             Initialize();
 
             if (button == null)
@@ -45,12 +48,14 @@ namespace RAV.Scripts.Audio
             isPointerInside = false;
             isSelected = EventSystem.current != null && EventSystem.current.currentSelectedGameObject == button.gameObject;
             wasInteractable = button.IsInteractable();
+            refreshOnNextUpdate = true;
             button.onClick.AddListener(PlayClickSound);
             ApplyChildGraphicColors(true, GetChildGraphicState());
         }
 
-        private void OnDisable()
+        protected override void OnDisable()
         {
+            base.OnDisable();
             if (button != null)
             {
                 button.onClick.RemoveListener(PlayClickSound);
@@ -60,6 +65,7 @@ namespace RAV.Scripts.Audio
             isPointerInside = false;
             isSelected = false;
             wasInteractable = false;
+            refreshOnNextUpdate = false;
         }
 
         private void Update()
@@ -70,18 +76,20 @@ namespace RAV.Scripts.Audio
             }
 
             bool isInteractable = button.IsInteractable();
-            if (wasInteractable == isInteractable)
+            if (!refreshOnNextUpdate && wasInteractable == isInteractable)
             {
                 return;
             }
 
-            if (!isInteractable)
-            {
-                CacheChildGraphicColors();
-            }
+            RefreshVisualState(false);
+            refreshOnNextUpdate = false;
+        }
 
-            wasInteractable = isInteractable;
-            ApplyChildGraphicColors(false, GetChildGraphicState());
+        protected override void OnCanvasGroupChanged()
+        {
+            base.OnCanvasGroupChanged();
+            refreshOnNextUpdate = true;
+            RefreshVisualState(false);
         }
 
         private void Initialize()
@@ -94,6 +102,23 @@ namespace RAV.Scripts.Audio
             CacheChildGraphicColors();
             wasInteractable = button.IsInteractable();
             initialized = true;
+        }
+
+        private void RefreshVisualState(bool instant)
+        {
+            if (button == null || !initialized)
+            {
+                return;
+            }
+
+            bool isInteractable = button.IsInteractable();
+            if (!isInteractable && wasInteractable)
+            {
+                CacheChildGraphicColors();
+            }
+
+            wasInteractable = isInteractable;
+            ApplyChildGraphicColors(instant, GetChildGraphicState());
         }
 
         private void CacheChildGraphicColors()

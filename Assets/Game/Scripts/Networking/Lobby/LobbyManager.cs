@@ -13,7 +13,9 @@ using RAV.Scripts.MenuController;
 using RAV.Scripts.Networking.Sessions;
 using RAV.Scripts.Server;
 using RAV.Scripts.Testing;
+using RAV.Scripts.UI.Helpers;
 using RAV.Scripts.UI.Lobby;
+using RAV.Scripts.UI.Localization;
 using UnityEngine;
 
 namespace RAV.Scripts.Networking.Lobby
@@ -29,7 +31,8 @@ namespace RAV.Scripts.Networking.Lobby
         public override void OnStartClient()
         {
             base.OnStartClient();
-            GameplayRuntimeDiagnostics.Record("lobby_client_started", "object", name);
+            GameplayRuntimeDiagnostics.BeginClientSession();
+            GameplayRuntimeDiagnostics.RecordClient("lobby_client_started", "object", name);
 
 #if UNITY_EDITOR
             if (ClientVehicleTestMode.IsEnabled)
@@ -60,6 +63,17 @@ namespace RAV.Scripts.Networking.Lobby
                     "reason", "profile_not_loaded",
                     "client_id", sender.ClientId,
                     "user_id", session.UserId);
+                return;
+            }
+
+            if (BattleSessionRegistry.IsVehicleLockedForUser(session.UserId, session.Profile.activeVehicleId))
+            {
+                GameplayRuntimeDiagnostics.Record(
+                    "match_request_rejected",
+                    "reason", "user_has_active_battle",
+                    "client_id", sender.ClientId,
+                    "user_id", session.UserId);
+                TargetMatchRequestRejectedRpc(sender, "Robot is still in battle.");
                 return;
             }
 
@@ -365,6 +379,7 @@ namespace RAV.Scripts.Networking.Lobby
 
             room.isInGame = true;
             room.AssignTeams();
+            room.BeginBattleSession();
             StartApiMatch(room).Forget();
             NotifyMatchStarting(connections);
             ContinueStartingGameAsync(room, requiresMatchmakingCompletion).Forget();
@@ -385,7 +400,22 @@ namespace RAV.Scripts.Networking.Lobby
             List<NetworkConnection> connections = GetRealPlayerConnections(room);
             if (connections.Count == 0)
             {
+                List<int> usersToRefresh = new List<int>();
+                foreach (Player player in room.GetRealPlayers())
+                {
+                    if (player != null && player.userId > 0)
+                    {
+                        usersToRefresh.Add(player.userId);
+                    }
+                }
+
+                room.BattleSession.Clear();
                 LobbyRooms.RemoveRoom(room);
+                for (int i = 0; i < usersToRefresh.Count; i++)
+                {
+                    GameplaySpawner.In?.RefreshBattleSessionSnapshot(usersToRefresh[i]);
+                }
+
                 return;
             }
 
@@ -474,7 +504,7 @@ namespace RAV.Scripts.Networking.Lobby
                 Options =
                 {
                     AllowStacking = true,
-                    AutomaticallyUnload = true,
+                    AutomaticallyUnload = false,
                 },
                 Params =
                 {
@@ -505,6 +535,14 @@ namespace RAV.Scripts.Networking.Lobby
         {
             MatchmakingStatusView.CancelSearch();
             MenuManager.OpenMenu(MenuType.MainMenu);
+        }
+
+        [TargetRpc]
+        private void TargetMatchRequestRejectedRpc(NetworkConnection target, string message)
+        {
+            MatchmakingStatusView.CancelSearch();
+            MenuManager.OpenMenu(MenuType.MainMenu);
+            Popup.ShowText(ClientLocalizationRuntime.Translate(message), Color.yellow);
         }
 
         [TargetRpc]

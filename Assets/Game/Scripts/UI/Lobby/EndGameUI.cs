@@ -1,4 +1,5 @@
 using RAV.Scripts.Audio;
+using RAV.Scripts.Diagnostics;
 using RAV.Scripts.MenuController;
 using RAV.Scripts.Networking.Lobby;
 using RAV.Scripts.UI.Localization;
@@ -91,6 +92,15 @@ namespace RAV.Scripts.UI.Lobby
 
             _pendingResult = result;
             _pendingSnapshot = snapshot;
+            GameplayRuntimeDiagnostics.RecordClient(
+                "end_game_ui_show_requested_client",
+                "result", result,
+                "map", mapName,
+                "duration_seconds", durationSeconds,
+                "team_a_score", teamAScore,
+                "team_b_score", teamBScore,
+                "menu", MenuManager.CurrentType,
+                "presenter_available", _in != null);
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
 
@@ -104,6 +114,14 @@ namespace RAV.Scripts.UI.Lobby
 
         private void SetResult(EndGameResult result, EndGameSnapshot snapshot)
         {
+            GameplayRuntimeDiagnostics.RecordClient(
+                "end_game_ui_result_applied_client",
+                "result", result,
+                "map", snapshot.MapName,
+                "duration_seconds", snapshot.DurationSeconds,
+                "team_a_score", snapshot.TeamAScore,
+                "team_b_score", snapshot.TeamBScore,
+                "menu", MenuManager.CurrentType);
             if (result == EndGameResult.Win)
             {
                 SoundCaller.PlayUi(AudioEventNames.UiVictory);
@@ -198,6 +216,10 @@ namespace RAV.Scripts.UI.Lobby
 
         private void ReturnToMainMenu()
         {
+            GameplayRuntimeDiagnostics.RecordClient(
+                "end_game_ui_return_to_main_menu_client",
+                "menu", MenuManager.CurrentType,
+                "pending_result", _pendingResult.HasValue);
             MenuManager.CloseMenu(MenuType.EndGame);
 
             if (GameplaySpawner.In != null)
