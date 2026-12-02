@@ -25,7 +25,7 @@ Transform:
   m_GameObject: {fileID: 380826992542747539}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0.7071068, z: 0, w: 0.7071068}
-  m_LocalPosition: {x: 0, y: -0.009, z: -0.153}
+  m_LocalPosition: {x: 0, y: -0.024000017, z: -0.153}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -57,7 +57,7 @@ Transform:
   m_GameObject: {fileID: 471726453033288692}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0.7071068, z: 0, w: 0.7071068}
-  m_LocalPosition: {x: 0, y: 0.009, z: 0.465}
+  m_LocalPosition: {x: 0, y: 0.009, z: 0.487}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -1412,7 +1412,7 @@ Transform:
   m_GameObject: {fileID: 5093593197012364302}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0.7071068, z: 0, w: 0.7071068}
-  m_LocalPosition: {x: 0, y: 0.009, z: 0.465}
+  m_LocalPosition: {x: 0, y: 0.009, z: 0.487}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -1648,7 +1648,7 @@ Transform:
   m_GameObject: {fileID: 6045401808402987474}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0.7071068, z: 0, w: 0.7071068}
-  m_LocalPosition: {x: 0, y: -0.007999959, z: 0.17200005}
+  m_LocalPosition: {x: 0, y: -0.023, z: 0.17200005}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -2296,7 +2296,7 @@ Transform:
   m_GameObject: {fileID: 8094106462803517367}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0.7071068, z: 0, w: 0.7071068}
-  m_LocalPosition: {x: 0, y: -0.00899998, z: -0.15300004}
+  m_LocalPosition: {x: 0, y: -0.024, z: -0.15300004}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -2328,7 +2328,7 @@ Transform:
   m_GameObject: {fileID: 8319437050705713009}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0.7071068, z: 0, w: 0.7071068}
-  m_LocalPosition: {x: 0, y: -0.008, z: 0.172}
+  m_LocalPosition: {x: 0, y: -0.02300002, z: 0.172}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -2364,6 +2364,7 @@ GameObject:
   - component: {fileID: 839321119422476913}
   - component: {fileID: 2117680395433255736}
   - component: {fileID: -9001000000000000001}
+  - component: {fileID: -9001000000000000002}
   m_Layer: 0
   m_Name: TZ-18
   m_TagString: Untagged
@@ -2431,7 +2432,7 @@ MonoBehaviour:
   _spectatorInterpolation: 2
   _enableTeleport: 0
   _teleportThreshold: 1
-  <PrefabId>k__BackingField: 1
+  <PrefabId>k__BackingField: 6
   <SpawnableCollectionId>k__BackingField: 0
   <AssetPathHash>k__BackingField: 10392622860696290895
   <SceneId>k__BackingField: 0
@@ -3094,22 +3095,6 @@ MonoBehaviour:
     positionOffset: {x: 0, y: 0.01, z: 0}
   - transform: {fileID: 454109663283102515}
     positionOffset: {x: 0, y: 0.01, z: 0}
-  - transform: {fileID: 4540694746441800716}
-    positionOffset: {x: 0, y: 0, z: 0}
-  - transform: {fileID: 3455046138744145314}
-    positionOffset: {x: 0, y: 0, z: 0}
-  - transform: {fileID: 4437979038082991552}
-    positionOffset: {x: 0, y: 0, z: 0}
-  - transform: {fileID: 1685865649095698458}
-    positionOffset: {x: 0, y: 0, z: 0}
-  - transform: {fileID: 0}
-    positionOffset: {x: 0, y: 0, z: 0}
-  - transform: {fileID: 0}
-    positionOffset: {x: 0, y: 0, z: 0}
-  - transform: {fileID: 0}
-    positionOffset: {x: 0, y: 0, z: 0}
-  - transform: {fileID: 0}
-    positionOffset: {x: 0, y: 0, z: 0}
   rayHeight: 1
   rayDistance: 2
   groundLayer:
@@ -3179,6 +3164,33 @@ MonoBehaviour:
   volumeFadeSpeed: 3.5
   pitchSmoothing: 4.5
   _vehicleRoot: {fileID: 901996468296691208}
+--- !u!114 &-9001000000000000002
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8378397268045645118}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4d00f1305f1b4d68bc0180b98d65cf1d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RAV.Scripts.Gameplay.Robots.t2.TZ18WheelSuspensionController
+  vehicleRoot: {fileID: 901996468296691208}
+  wheelTargets:
+  - {fileID: 368580435567994018}
+  - {fileID: 6821012429809865724}
+  - {fileID: 3455046138744145314}
+  - {fileID: 4437979038082991552}
+  wheelRadius: 0.12
+  maxUpwardTravel: 0.08
+  rayHeight: 0.5
+  rayDistance: 1.5
+  groundLayer:
+    serializedVersion: 2
+    m_Bits: 264
+  lerpSpeed: 10
+  raycastInterval: 0.05
 --- !u!1 &8776181852864060015
 GameObject:
   m_ObjectHideFlags: 0
