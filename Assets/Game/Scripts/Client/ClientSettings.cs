@@ -208,7 +208,7 @@ namespace RAV.Scripts.Client
         public int runtimeZoomIndex = 0;
         [Tooltip("Use the barrel as the camera point in sniper mode when available.")]
         public bool cameraSniperFromMuzzle = true;
-        [Tooltip("Forward offset of the sniper camera from its anchor point.")]
+        [Tooltip("Live forward offset of the sniper camera from its anchor point along the current gun aim direction. The anchor transform is not moved.")]
         public float cameraSniperForwardOffset = 0.15f;
         [Tooltip("Vertical offset of the sniper camera from its anchor point.")]
         public float cameraSniperVerticalOffset = 0f;

@@ -6344,3 +6344,48 @@ The persistent task journal workflow is installed. Future tasks must start with 
 - Result: Netcup does not have the original stale-running-process bug in the normal Build → Deploy → Start flow. The stale staged-release edge case is fixed locally; the next Netcup deployment must be run through the updated control panel to use this guard.
 - Remaining limitation: The patched control panel has not been used to perform a new live Netcup deployment in this task; current VPS state was checked read-only.
 - Status: COMPLETED. Completed: 2026-12-02 (Asia/Manila).
+
+## 2026-12-02 — Replace high-ping blocking overlay with adaptive ping HUD — COMPLETED
+- User request: Remove the high-ping screen block/explanation and show ping as an adaptive HUD value instead.
+- Scope: Find the current ping measurement, high-ping blocking UI, and ping label presentation; preserve the existing network measurement while changing only the user-facing behavior.
+- Acceptance: No high-ping blocking overlay is shown; ping text is white through 100 ms, yellow from above 100 through 150 ms, red above 150 ms; font size is at least 15 and scales to 40 at 200+ ms.
+- Start: 2026-12-02 (Asia/Manila). Status: IN_PROGRESS.
+- Next: Inspect current ping/HUD ownership, scene/prefab references, and relevant mechanic documentation before implementation.
+- Discovery: `PingController` reads FishNet `TimeManager.RoundTripTime`, applies the existing tick deduction, and currently activates `Client.unity` object `Blocker` through `criticalPing` when ping exceeds 150 ms.
+- Discovery: The active `Textping` TMP label is already wired in `Client.unity`; its working-tree scene changes are pre-existing and must be preserved. TMP auto-sizing is currently enabled with a 15-point maximum, so runtime presentation must disable auto-sizing before applying the requested 15–40 point range.
+- Decision: Keep measurement and HUD presentation in `PingController`, remove the blocker activation path, use white for ping <=100, yellow for ping 101–150, red for ping >150, and linearly scale the label from 15 at 0/unknown to 40 at 200+ ms.
+- Implementation: Removed `criticalPing` activation and its stale `Client.unity` serialized reference. `PingController` now disables TMP auto-sizing at runtime, applies the requested color thresholds, and scales the label font size linearly from 15 to 40.
+- Documentation/tests: Updated `docs/codex-game/client-ping.md` and added color-boundary and font-size regression coverage in `Assets/Editor/ClientPingEditModeTests.cs`.
+- Validation: `git diff --check` passed for all task files; `dotnet build Assembly-CSharp.csproj --no-restore --verbosity:minimal` passed with 0 errors and existing warnings; `dotnet build Assembly-CSharp-Editor.csproj --no-restore --verbosity:minimal` passed with 0 errors and existing warnings.
+- Validation limitation: Unity EditMode tests were not launched because Unity Editor is already open for this project; no Editor process was terminated and no batch-mode process was started against the same project.
+- Result: High ping no longer activates a screen-blocking overlay. The live ping label stays white through 100 ms, yellow at 101–150 ms, red above 150 ms, and scales from 15 to 40 points with a 200+ ms cap.
+- Remaining limitation: The inactive legacy blocker text and old localization entries remain as unused assets; no runtime reference or activation path remains.
+- Status: COMPLETED. Completed: 2026-12-02 (Asia/Manila).
+
+## 2026-12-02 — Trace sniper-mode camera origin — IN_PROGRESS
+- User request: Determine where the camera looks from when entering sniper mode.
+- Scope: Read-only trace of sniper-mode input, camera switching/aiming, and the active camera transform or follow target.
+- Acceptance: Identify the exact camera object/transform and explain whether the view originates from the robot, a weapon point, or another target, with file references.
+- Start: 2026-12-02 (Asia/Manila). Status: IN_PROGRESS.
+- Discovery: `CameraController.GetSniperCameraAnchor()` prioritizes `vehicleRoot.shooterNet.muzzleTransform` when `GameplayRuntimeSettings.cameraSniperFromMuzzle` is enabled; it falls back to the weapon `gun` transform, then `CameraRig`.
+- Discovery: `Client.unity` has `cameraSniperFromMuzzle: 1`, `cameraSniperForwardOffset: 0.15`, and `cameraSniperVerticalOffset: 0`. The Shift toggle selects the lowest forward profile with `showReticle: 1`, currently `zoomIndex: 4` with `cameraDistance: 0.01` and FOV 45.
+- Discovery: The resulting camera position is `muzzleTransform.position + forward * 0.16m` in the active profile, then `CameraCollisionController` may move it forward to avoid geometry. On entry, yaw/pitch are aligned to the existing world-space gun aim point.
+- Validation: Read-only source trace completed; no implementation files or scene/prefab assets were changed. Existing working-tree changes were preserved.
+- Result: In the current Client configuration, sniper view originates approximately 16 cm in front of the muzzle along the gun aim direction, not from the robot center or `CameraRig`.
+- Remaining limitation: Exact world position varies per robot's serialized muzzle transform and can be adjusted by camera collision.
+- Status: COMPLETED. Completed: 2026-12-02 (Asia/Manila).
+
+## 2026-12-02 — Add runtime sniper forward camera offset — IN_PROGRESS
+- User request: Add a Client runtime setting that offsets the sniper camera forward along the gun direction without moving `muzzleTransform`.
+- Scope: Extend the focused runtime settings owner, apply the value only to sniper camera placement, expose it in the Client scene settings, document the behavior, and add focused regression coverage if the existing test structure supports it.
+- Acceptance: Changing the setting from `0` to `0.2` moves the sniper camera `0.2` Unity units forward along the gun/camera aim direction while leaving the muzzle transform unchanged; default behavior remains unchanged at `0`.
+- Start: 2026-12-02 (Asia/Manila). Status: IN_PROGRESS.
+- Next: Locate runtime settings declarations/providers, sniper position math, relevant tests, and mechanic documentation.
+- Discovery: `GameplayRuntimeSettings.cameraSniperForwardOffset` already exists, is serialized under `ClientSettings.gameplayRuntime`, is copied/validated, and `CameraController.TryGetSniperCameraPosition()` reads it through `GameplayRuntimeSettingsProvider.Get()` on each calculation.
+- Decision: Do not add a duplicate setting. Preserve the existing field and make its live gun-direction behavior explicit through focused regression coverage and documentation.
+- Implementation: Added `SniperForwardOffsetUpdatesCameraPositionFromRuntimeSettings` coverage; it changes the value from `0.2` to `0.4` without moving the anchor transform. Clarified the field tooltip, Client Settings description, and camera mechanic documentation.
+- Validation: `git diff --check` passed for the task files. `dotnet build Assembly-CSharp.csproj --no-restore --verbosity:minimal` and `dotnet build Assembly-CSharp-Editor.csproj --no-restore --verbosity:minimal` both passed with 0 errors and existing warnings only.
+- Validation limitation: Unity PlayMode execution was not started because the project Editor is open (`PID 21052`); no Editor process was terminated and no batch-mode test was run against the same project.
+- Result: The requested runtime setting is available as `GameplayRuntimeSettings.cameraSniperForwardOffset`; changing it from `0` to `0.2` moves the sniper camera forward along the current gun aim direction while leaving `muzzleTransform` unchanged. The existing Client scene value remains `0.15`.
+- Remaining limitation: The new regression test is compiled but not executed in Unity in this task due to the open Editor.
+- Status: COMPLETED. Completed: 2026-12-02 (Asia/Manila).

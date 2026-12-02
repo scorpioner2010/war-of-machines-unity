@@ -9,8 +9,13 @@ namespace RAV.Scripts.UI.HUD
 {
     public class PingController : MonoBehaviour
     {
+        private const long WarningPingThresholdMilliseconds = 100;
+        private const long CriticalPingThresholdMilliseconds = 150;
+        private const long MaximumFontSizePingMilliseconds = 200;
+        private const float MinimumPingFontSize = 15f;
+        private const float MaximumPingFontSize = 40f;
+
         public TMP_Text pingText;
-        public GameObject criticalPing;
         [SerializeField] private float updateInterval = 0.25f;
 
         private float _nextUpdateTime;
@@ -64,33 +69,39 @@ namespace RAV.Scripts.UI.HUD
             if (pingText != null)
             {
                 pingText.text = ClientLocalizationRuntime.Translate($"Ping: {FormatPing(ping)}");
-                if (state == PingState.Warning)
-                {
-                    pingText.color = Color.yellow;
-                }
-                else if (state == PingState.Critical)
-                {
-                    pingText.color = Color.red;
-                }
-                else
-                {
-                    pingText.color = Color.white;
-                }
-            }
-
-            if (criticalPing != null)
-            {
-                bool showCritical = state == PingState.Critical;
-                if (criticalPing.activeSelf != showCritical)
-                {
-                    criticalPing.SetActive(showCritical);
-                }
+                pingText.enableAutoSizing = false;
+                pingText.fontSize = GetPingFontSize(ping);
+                pingText.color = GetPingColor(ping);
             }
         }
 
         public static string FormatPing(long ping)
         {
             return ping < 0 ? "--" : ping.ToString();
+        }
+
+        public static float GetPingFontSize(long ping)
+        {
+            if (ping < 0)
+            {
+                return MinimumPingFontSize;
+            }
+
+            float normalizedPing = Mathf.Clamp01(ping / (float)MaximumFontSizePingMilliseconds);
+            return Mathf.Lerp(MinimumPingFontSize, MaximumPingFontSize, normalizedPing);
+        }
+
+        public static Color GetPingColor(long ping)
+        {
+            switch (ResolveState(ping))
+            {
+                case PingState.Warning:
+                    return Color.yellow;
+                case PingState.Critical:
+                    return Color.red;
+                default:
+                    return Color.white;
+            }
         }
 
         private static PingState ResolveState(long ping)
@@ -100,12 +111,12 @@ namespace RAV.Scripts.UI.HUD
                 return PingState.Unknown;
             }
 
-            if (ping > 150)
+            if (ping > CriticalPingThresholdMilliseconds)
             {
                 return PingState.Critical;
             }
 
-            if (ping > 80)
+            if (ping > WarningPingThresholdMilliseconds)
             {
                 return PingState.Warning;
             }

@@ -124,6 +124,67 @@ namespace RAV.Tests.PlayMode
         }
 
         [Test]
+        public void SniperForwardOffsetUpdatesCameraPositionFromRuntimeSettings()
+        {
+            GameObject settingsObject = new GameObject("ClientSettingsSniperOffsetTest");
+            GameObject cameraObject = new GameObject("CameraSniperOffsetTest");
+            GameObject rigObject = new GameObject("CameraSniperOffsetRig");
+            FieldInfo clientSettingsIn = null;
+            object previousClientSettings = null;
+
+            try
+            {
+                Type clientSettingsType = GetType("RAV.Scripts.Client.ClientSettings, Assembly-CSharp");
+                Type runtimeSettingsType = GetType("RAV.Scripts.Client.GameplayRuntimeSettings, Assembly-CSharp");
+                Type profileType = GetType("RAV.Scripts.Client.CameraZoomProfile, Assembly-CSharp");
+                Type cameraControllerType = GetType("RAV.Scripts.Gameplay.Robots.CameraController, Assembly-CSharp");
+
+                clientSettingsIn = clientSettingsType.GetField("In", BindingFlags.Public | BindingFlags.Static);
+                Assert.IsNotNull(clientSettingsIn);
+                previousClientSettings = clientSettingsIn.GetValue(null);
+
+                Component clientSettings = settingsObject.AddComponent(clientSettingsType);
+                clientSettingsIn.SetValue(null, clientSettings);
+                object runtimeSettings = CreateRuntimeSettings(runtimeSettingsType, profileType);
+                SetField(clientSettings, "gameplayRuntime", runtimeSettings);
+
+                Component cameraController = cameraObject.AddComponent(cameraControllerType);
+                rigObject.transform.position = new Vector3(1f, 2f, 3f);
+                SetField(cameraController, "rig", rigObject.transform);
+
+                MethodInfo getSniperCameraPosition = cameraControllerType.GetMethod(
+                    "TryGetSniperCameraPosition",
+                    BindingFlags.NonPublic | BindingFlags.Instance);
+                Assert.IsNotNull(getSniperCameraPosition);
+
+                SetField(runtimeSettings, "cameraSniperForwardOffset", 0.2f);
+                object[] firstArguments = { Quaternion.identity, null };
+                bool firstResult = (bool)getSniperCameraPosition.Invoke(cameraController, firstArguments);
+
+                Assert.IsTrue(firstResult);
+                Assert.That((Vector3)firstArguments[1], Is.EqualTo(new Vector3(1f, 2f, 13.2f)));
+
+                SetField(runtimeSettings, "cameraSniperForwardOffset", 0.4f);
+                object[] secondArguments = { Quaternion.identity, null };
+                bool secondResult = (bool)getSniperCameraPosition.Invoke(cameraController, secondArguments);
+
+                Assert.IsTrue(secondResult);
+                Assert.That((Vector3)secondArguments[1], Is.EqualTo(new Vector3(1f, 2f, 13.4f)));
+                Assert.That(rigObject.transform.position, Is.EqualTo(new Vector3(1f, 2f, 3f)));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(rigObject);
+                UnityEngine.Object.DestroyImmediate(cameraObject);
+                UnityEngine.Object.DestroyImmediate(settingsObject);
+                if (clientSettingsIn != null)
+                {
+                    clientSettingsIn.SetValue(null, previousClientSettings);
+                }
+            }
+        }
+
+        [Test]
         public void SpectatorVisibilityOverrideRevealsHiddenTargetAndRestoresMapVisibility()
         {
             GameObject vehicleObject = new GameObject("SpectatorVisibilityVehicle");
