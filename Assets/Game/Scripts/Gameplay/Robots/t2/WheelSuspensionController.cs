@@ -3,7 +3,7 @@ using UnityEngine;
 namespace RAV.Scripts.Gameplay.Robots.t2
 {
     [DisallowMultipleComponent]
-    public sealed class TZ18WheelSuspensionController : MonoBehaviour
+    public sealed class WheelSuspensionController : MonoBehaviour
     {
         private sealed class WheelState
         {
