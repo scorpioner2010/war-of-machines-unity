@@ -96,8 +96,13 @@ Current owner scripts:
   - When API `traverseAcceleration` is positive, non-NV hulls accelerate the signed yaw speed toward input × `traverseSpeed` each tick and decelerate it toward zero without turn input. The movement controller applies a `2×` traverse-acceleration multiplier; turret rotation continues to use only `turretTraverseSpeed`.
   - `RobotFaction.NovaSyndicate` (NV) ignores `traverseAcceleration` and retains the legacy immediate hull-turn behavior. A missing or zero value does the same for every faction.
 - `Assets/Game/Scripts/Gameplay/Robots/VehicleGroundAlignmentController.cs`
-  - Samples downward raycasts, averages their surface normals and hit distances, and is the only controller that writes rotation to each configured ground-aligned target.
+  - Legacy alignment owner for vehicles that still use its configured targets. It samples downward raycasts, averages their surface normals and hit distances, and writes rotation to each configured ground-aligned target.
   - Optionally passes the resolved normal, rotation, and average hit distance to `VehicleBodySwayController`, then composes its target-local offset after resolving ground rotation so terrain alignment and body sway cannot overwrite each other.
+- `Assets/Game/Scripts/Gameplay/Robots/TrackedChassisGroundAlignmentController.cs`
+  - Shared tracked-robot replacement for the legacy single-circle alignment. Tracked prefabs disable the legacy controller and use this focused owner instead.
+  - Casts from five explicit child GameObjects and fits their contacts to a world ground plane for the visual Root rotation. Vertical correction is opt-in only; the tracked prefabs keep it disabled because Root is not a shared pivot for the hull and turret branches.
+  - Keeps support points editable as prefab transforms, smooths rotation independently, and never writes the networked chassis, movement `CharacterController`, or turret `Body`.
+  - File diagnostics are enabled by default for alignment investigation. Each runtime instance writes JSONL samples to the Windows Desktop as `RAV_TrackedAlignment_*.jsonl`; `alignment_jerk` records include support hits, ground normal/distance changes, desired/applied rotations, and the detected discontinuity reason.
 - `Assets/Game/Scripts/Gameplay/Robots/VehicleBodySwayController.cs`
   - IA tracked-robot presentation component placed on the main prefab root and referenced by `VehicleRoot.bodySwayController`.
   - Runs only for the local gameplay owner (`VehicleRoot.IsOwner` and not `IsMenu`). Remote players and bots return the identity rotation offset, so their local clients do not simulate body sway.

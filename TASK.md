@@ -6394,7 +6394,7 @@ The persistent task journal workflow is installed. Future tasks must start with 
 - User request: extend the existing robot spawning logic so each match randomly assigns the two teams to opposite map sides, then spawns each robot at a random valid point on its team side.
 - Scope: analyze the current match/team-side/spawn implementation, preserve existing authority and spawn validation, implement side assignment once per match and per-robot random point selection within the assigned side, and add focused regression coverage/documentation where the project structure supports it.
 - Acceptance: team-side assignment is randomized at match start; all robots from one team use the same assigned side; each robot receives a random valid point from that side; repeated matches can swap sides; existing spawn safety and lifecycle behavior remain intact.
-- Start: 2026-12-03 (Asia/Manila). Status: IN_PROGRESS.
+- Start: 2026-12-03 (Asia/Manila). Status: COMPLETED.
 - Next: locate relevant scripts, inspect ownership boundaries and tests, then implement and validate the smallest focused change.
 - Discovery: production startup calls `ServerRoom.AssignTeams()` once in `LobbyManager.StartGame`, then `MatchVehicleSpawner` spawns all players/bots through `SpawnPoint.GetFreePoint(scene, player.team)`. `SpawnPoint` already selects a random free point, but resolves physical groups from hierarchy names containing `TeamA`/`TeamB`, so logical teams are permanently tied to map sides.
 - Discovery: additive matches share a static spawn-point registry but filter by scene; side assignment must therefore be stored per `ServerRoom`, not globally. The editor-only `VehicleTestSceneController` bypasses `BeginBattleSession`, so spawn selection needs a safe lazy initialization fallback while production initializes at match start.
@@ -6430,3 +6430,132 @@ The persistent task journal workflow is installed. Future tasks must start with 
 - Validation: Production/editor builds and targeted diff/static checks passed; Unity runtime/EditMode execution remains pending in a free Editor session.
 - Remaining limitations: Default suspension values are initial tuning values and require the user's requested in-Editor adjustment/testing.
 - Status: COMPLETED. Completed: 2026-12-03 (Asia/Manila).
+
+## 2026-12-03 - Redesign tracked chassis ground alignment - COMPLETED
+- User request: Replace the old tracked-robot ground alignment behavior so a robot remains supported by multiple ground contact points on a small hill instead of lifting the rear when the front climbs.
+- Scope: Analyze the existing ground alignment, body sway, body vertical spring, caterpillar suspension, and TZ-18 wheel setup; design and implement a focused multi-point chassis alignment owner for TZ-18 without breaking existing movement or wheel suspension.
+- Acceptance: The chassis samples multiple longitudinal/lateral support points, aligns position/orientation to the terrain without front-only lifting, remains smooth and bounded, and stays isolated/configurable for TZ-18 testing. Existing user-authored changes must be preserved.
+- Start: 2026-12-03 (Asia/Manila). Status: IN_PROGRESS.
+- Next: Read the gameplay/task workflows, inspect all existing alignment owners and TZ-18 serialization, then choose the replacement ownership boundary before editing code.
+- Discovery: `VehicleGroundAlignmentController` samples eight rays around a single `Root` circle (`surfaceCheckRadius: 0.5`) and writes only `Root.rotation`; it has no chassis-height solve and therefore cannot keep front/rear support points grounded on a slope.
+- Discovery: `VehicleBodySwayController` is an additional local presentation rotation offset driven by input and changes in averaged terrain samples; it does not write position and is composed by the old ground-alignment controller.
+- Discovery: TZ-18's visual `Root` is a child of networked `ChassisT2`; changing `Root.localPosition`/rotation is the correct visual-only alignment boundary. The authoritative movement controller writes the outer vehicle `CharacterController`, while `PositionSync` owns only the turret `Body` follow.
+- Decision: Add a dedicated `TZ18ChassisGroundAlignmentController` configured on TZ-18's root. It will cast five explicit local support points, fit a ground plane from their hit positions, solve both chassis orientation and target height, smooth both outputs, and optionally preserve the existing body-sway offset. Disable only TZ-18's old `VehicleGroundAlignmentController`; leave other robot prefabs unchanged.
+- Decision: Use five support points spanning front-left/front-right, rear-left/rear-right, and a center point. Accept a configurable minimum valid-point count for uneven/missing terrain, while the default prefab samples all five points on the ground layer.
+- Scope update: The user clarified that this alignment must replace the old behavior for every tracked robot, with each prefab exposing five editable child GameObject/Transform support points. The implementation is therefore generalized and will be wired to all four registered Iron Alliance tracked prefabs.
+- Implementation: Added `TrackedChassisGroundAlignmentController`, which raycasts from serialized Transform support points, fits a least-squares world XZ ground plane, solves Root rotation and vertical correction together, applies independent frame-rate-safe smoothing, bounds vertical correction, and composes the existing optional body sway.
+- Implementation: Added five editable `GroundSupport*` child GameObjects to `TZ-18`, `YUG Titan`, `TZ-42`, and `TZ-23 101F`; each new controller references its prefab's Root and body sway, while each legacy `VehicleGroundAlignmentController` is disabled on these tracked prefabs only.
+- Documentation/tests: Added `Assets/Editor/TrackedChassisGroundAlignmentEditModeTests.cs` for plane fitting and all four tracked prefab configurations. Updated `docs/codex-game/robot-control.md` with the shared tracked-controller ownership boundary.
+- Validation: `dotnet build Assembly-CSharp.csproj --no-restore --nologo --verbosity:minimal` passed with 0 errors; `dotnet build Assembly-CSharp-Editor.csproj --no-restore --nologo --verbosity:minimal` passed with 0 errors. Static YAML checks found one new controller and five support points in each tracked prefab; targeted `git diff --check` passed after removing empty-field trailing spaces.
+- Validation limitation: Unity EditMode tests were not executed because three Unity Editor processes are already open for this project; no Editor process was terminated and no batch-mode run was started against the active project.
+- Result: All registered Iron Alliance tracked robots now use shared five-point ground alignment with editable support GameObjects. The new controller keeps the visual chassis supported in both height and orientation on slopes while preserving the authoritative networked movement hierarchy. Status: COMPLETED. Completed: 2026-12-03 (Asia/Manila).
+
+## 2026-12-03 - Restore tracked chassis alignment pose - IN_PROGRESS
+- User request: The new tracked ground-alignment logic puts the robot body underground and distorts the pose; diagnose the regression and restore the old script's correct body rotation behavior while retaining a safe multi-point solution.
+- Scope: Compare the new controller against `VehicleGroundAlignmentController`, inspect the supplied screenshots and tracked prefab hierarchy/serialized support points, then make the smallest alignment-only correction without changing movement, wheel suspension, or other robot systems.
+- Acceptance: The tracked chassis no longer sinks below the terrain or flips/distorts; its rotation follows the same world-space convention as the old script, and the five-point support logic remains configurable for testing.
+- Start: 2026-12-03 (Asia/Manila). Status: IN_PROGRESS.
+- Next: Inspect screenshots, current controller math, old/new prefab transforms, then patch and validate the alignment regression.
+- Discovery: The screenshots match the new controller's `alignmentTarget.position` write: `Root` is only the visual hull/track branch under `ChassisT2`, while turret `Body` is a sibling driven by `PositionSync`. Moving Root vertically separates the visual branches and makes the body appear underground/floating.
+- Discovery: The old controller only wrote `targetTransform.rotation` using the target parent's forward direction projected onto the resolved ground normal. Its world-space rotation ownership must remain unchanged; vertical correction cannot be applied to Root without a shared visual pivot.
+- Implementation: Added `applyVerticalCorrection`, defaulted to `false` and explicitly disabled on all four tracked prefabs. The controller now leaves Root position authored and only applies the smoothed terrain rotation, preserving the old transform ownership; the old position solver remains guarded for a future shared-pivot implementation.
+- Implementation: Added a regression assertion that every tracked prefab has vertical correction disabled; updated the mechanic documentation to record that Root is not a shared hull/turret pivot.
+- Validation: `git diff --check`, `dotnet build Assembly-CSharp.csproj --no-restore --nologo --verbosity:minimal`, and `dotnet build Assembly-CSharp-Editor.csproj --no-restore --nologo --verbosity:minimal` passed with 0 errors. Static checks confirmed `applyVerticalCorrection: 0` on all four tracked prefabs.
+- Validation limitation: The Unity runtime scene was not launched from the open Editor session, so visual Play Mode confirmation remains for the user.
+- Result: The regression causing the tracked visual branches to separate is removed; Root no longer moves vertically, and terrain alignment uses the old rotation ownership. Status: COMPLETED. Completed: 2026-12-03 (Asia/Manila).
+
+## 2026-12-03 - Persist existing-logic modification rule - COMPLETED
+- User request: Save the rule that changes to existing behavior must be made in the existing owner script instead of adding a parallel replacement script that can conflict.
+- Scope: Record the rule in the global Codex memory, add it to the workflow index, and preserve this request in the project journal without changing gameplay files.
+- Acceptance: A reusable workflow states the existing-owner-first rule and its exception for a justified new owner; the memory index links to it; this journal entry is closed with validation.
+- Start: 2026-12-03 (Asia/Manila). Status: IN_PROGRESS.
+- Implementation: Added `G:/AI/Codex_Memory/WORKFLOWS/EXISTING_LOGIC_MODIFICATION.md` with the existing-owner-first rule, conflict-audit requirements, and the documented exception for a genuinely separate owner.
+- Implementation: Added the workflow link to `G:/AI/Codex_Memory/AGENTS.md` and recorded the user preference in `G:/AI/Codex_Memory/HISTORY.md`.
+- Validation: Confirmed all three memory files exist and contain the saved rule; `git diff --check` passed for the repository journal.
+- Result: The existing owner script is now the default modification point for future behavior changes; parallel replacement logic requires explicit justification and conflict handling. Status: COMPLETED. Completed: 2026-12-03 (Asia/Manila).
+
+## 2026-12-03 - Locate legacy tracked-wheel logic - COMPLETED
+- User request: Find the older logic resembling the current tracked-wheel behavior and determine which script contains it and whether it is currently used.
+- Scope: Search scripts, prefabs, scenes, serialized component references, and project documentation; report the owning script and active/inactive usage without changing gameplay code.
+- Acceptance: Identify likely legacy scripts, distinguish source code from live references, and record evidence and limitations in the journal.
+- Start: 2026-12-03 (Asia/Manila). Status: COMPLETED.
+- Discovery: `Assets/Game/Scripts/Gameplay/Robots/t2/CaterpillarSuspensionController.cs` is the older generalized tracked-suspension logic. It raycasts downward for each serialized target, raises the target only when the hit is above its baseline, and smooths the target transform with `Vector3.Lerp`.
+- Discovery: The component is serialized with `m_Enabled: 1` on `TZ-18`, `YUG Titan`, `TZ-42`, and `TZ-23 101F`; each prefab has a non-empty target list, ground layer, ray height/distance, and lerp settings.
+- Discovery: `Assets/Game/Scripts/Gameplay/Robots/t2/TZ18WheelSuspensionController.cs` is the newer TZ-18-specific four-wheel controller. It is also serialized enabled on `TZ-18`, with `WheelA1_02`/`WheelA1_03` transforms from both sides assigned to `wheelTargets`.
+- Discovery: `VehicleRoot` assigns its `VehicleRoot` reference to the shared `CaterpillarSuspensionController`, and the shared controller updates in its own `Update`. `TZ18WheelSuspensionController` receives its `vehicleRoot` directly from the prefab. `TZ-18.prefab` is registered in `RobotRegistry.asset` and in the networking prefab configuration, so these components are on a live spawn prefab rather than an unused asset.
+- Decision: Do not edit or disable anything in this investigation. The old shared controller is active and should be considered a potential overlapping transform writer before any future wheel/suspension change.
+- Validation: `rg` symbol/GUID searches, prefab serialized-component inspection, script inspection, prefab GUID tracing, and `git status --short` completed. No gameplay files were changed.
+- Result: The old logic is `CaterpillarSuspensionController`; it is currently used on all four tracked IA robots. The TZ-18-specific wheel logic is additionally active on TZ-18, so TZ-18 currently has both suspension components enabled. Status: COMPLETED. Completed: 2026-12-03 (Asia/Manila).
+
+## 2026-12-03 - Verify legacy wheel-target behavior - COMPLETED
+- User clarification: The legacy suspension logic appears not to have worked on the visible wheels.
+- Scope: Trace the legacy target transforms in TZ-18, compare them with the actual wheel transforms and hierarchy, and identify why the old component could be enabled yet have no visible wheel effect. Do not change gameplay code unless explicitly requested.
+- Acceptance: Confirm or reject the observation with serialized and source-level evidence, record whether the old controller should be treated as a valid wheel owner, and close the journal entry.
+- Start: 2026-12-03 (Asia/Manila). Status: COMPLETED.
+- Discovery: TZ-18's legacy `CaterpillarSuspensionController` contains 66 target transforms, all serialized as stripped transforms sourced from `IA_Shared_Chassis.fbx`; the four actual central wheel transforms are direct prefab objects with different fileIDs.
+- Discovery: The legacy target list has no overlap with the four current `TZ18WheelSuspensionController.wheelTargets`: `WheelA1_02`/`WheelA1_03` on both sides. Therefore the old controller can be enabled and raycast successfully without moving the visible wheels.
+- Discovery: The legacy code only writes `target.transform.localPosition` for its own target list; it never searches wheel names or uses `TrackedVehicleAnimator`'s wheel arrays. It is not a valid owner for the current visible wheel suspension.
+- Validation: Compared the serialized target blocks and fileIDs in `TZ-18.prefab`, inspected both controller implementations, and confirmed zero target overlap. No gameplay files were changed.
+- Result: The user's observation is correct. `CaterpillarSuspensionController` is active but controls an old FBX-derived target set, not the current visible central wheels; `TZ18WheelSuspensionController` is the component currently responsible for those four wheel transforms. Status: COMPLETED. Completed: 2026-12-03 (Asia/Manila).
+
+## 2026-12-03 - Locate historical wheel movement logic - COMPLETED
+- User correction: `CaterpillarSuspensionController` animates caterpillar bones; it is not the old wheel movement logic. Find the system that moved the former visible wheels.
+- Scope: Search current code, prefab serialization, git history, and prior task records for old wheel-transform movement or wheel suspension, without changing gameplay files.
+- Acceptance: Identify the historical wheel owner if present, show whether it still exists or is only in history, and distinguish wheel rotation from wheel vertical suspension.
+- Start: 2026-12-03 (Asia/Manila). Status: COMPLETED.
+- Discovery: The historical visible-wheel rotation system was `WheelSpinAnimator` plus `CaterpillarTrack` at commit `0c77225f`. `CaterpillarTrack` calculated left/right track speeds and assigned them to each wheel's `currentSpeed`; `WheelSpinAnimator` rotated the wheel transform.
+- Discovery: Commit `10569a8e` removed `CaterpillarTrack`, `WheelSpinAnimator`, and `TankCaterpillarBoneAdjuster`, and introduced `TrackedVehicleAnimator`. The current `TrackedVehicleAnimator` is the replacement wheel-rotation owner and directly rotates its serialized left/right wheel transforms.
+- Discovery: `TankCaterpillarBoneAdjuster` was the old ground-raycast/local-position logic, but it was a caterpillar-bone component. History search found no older component that changed the current visible wheel transforms' local Y position; the first matching wheel vertical-suspension implementation is the TZ-18-specific controller from the current work.
+- Validation: Inspected historical source with `git show`, traced the `10569a8e` refactor diff, searched current wheel-position writes, and confirmed the current `TrackedVehicleAnimator` wheel rotation path. No gameplay files were changed.
+- Result: The old wheel movement script was `WheelSpinAnimator.cs`, driven by `CaterpillarTrack.cs`, and it only rotated wheels. The old ground-following position logic belonged to caterpillar bones, not wheels. Status: COMPLETED. Completed: 2026-12-03 (Asia/Manila).
+
+## 2026-12-03 - Verify current usage of historical wheel scripts - COMPLETED
+- User request: Confirm whether the historical wheel script is currently used anywhere.
+- Scope: Check current files, prefab/scene serialization, and code references for `WheelSpinAnimator`, `CaterpillarTrack`, and the replacement `TrackedVehicleAnimator`.
+- Acceptance: Report current usage separately for the historical scripts and their replacement, with no gameplay changes.
+- Start: 2026-12-03 (Asia/Manila). Status: COMPLETED.
+- Discovery: `WheelSpinAnimator.cs`, `CaterpillarTrack.cs`, and `TankCaterpillarBoneAdjuster.cs` do not exist in the current `Assets` tree and have no current code or prefab references.
+- Discovery: The current replacement is `TrackedVehicleAnimator.cs`, referenced by all four Iron Alliance tracked prefabs and wired through `VehicleRoot.trackedVehicleAnimator`; its tests and editor integrity tooling also reference it.
+- Validation: Searched current scripts, prefabs, scenes, docs, and meta files for all historical and replacement type names. No gameplay files were changed.
+- Result: The historical wheel scripts are not used anywhere in the current project. Only `TrackedVehicleAnimator` is currently active for tracked-wheel rotation. Status: COMPLETED. Completed: 2026-12-03 (Asia/Manila).
+
+## 2026-12-03 - Verify VehicleGroundAlignmentController usage - COMPLETED
+- User request: Explain what `VehicleGroundAlignmentController` does and whether it is currently used.
+- Scope: Inspect the controller implementation and trace all current script, prefab, scene, and root-reference usage, with special attention to TZ-18 and tracked robots.
+- Acceptance: Describe its transform ownership and list active/inactive prefab usage without modifying gameplay code.
+- Start: 2026-12-03 (Asia/Manila). Status: COMPLETED.
+- Discovery: `VehicleGroundAlignmentController` samples eight downward rays around each serialized target, averages hit normals and distances, builds a ground-relative rotation, optionally composes `VehicleBodySwayController`, and smoothly writes only `target.transform.rotation`; it does not move wheels or apply chassis vertical position.
+- Discovery: `VehicleRoot` owns the serialized reference and passes itself through `ApplyRootAware`; `DeathLogic` disables the controller on vehicle death.
+- Discovery: The component is enabled on all four Nova Syndicate prefabs and disabled (`m_Enabled: 0`) on all four Iron Alliance tracked prefabs, including TZ-18. The IA tracked prefabs use the newer tracked ground-alignment setup instead.
+- Validation: Inspected the controller source and searched all robot prefab references/enabled states. No gameplay files were changed.
+- Result: The script is still used for Nova Syndicate robots, but it is not running on TZ-18 or the other Iron Alliance tracked robots. It is a body-rotation controller, not the old wheel movement system. Status: COMPLETED. Completed: 2026-12-03 (Asia/Manila).
+
+## 2026-12-03 - Add tracked alignment diagnostic logging - COMPLETED
+- User request: Add file logging on the Desktop for the tracked chassis alignment jerk, remove unrelated logging, let the user test, then inspect the logs to diagnose and fix the cause.
+- Scope: Extend the existing `TrackedChassisGroundAlignmentController` owner only; log alignment inputs, solved rotation, smoothing deltas, support-point state, and detected discontinuities to a Desktop file without changing movement ownership or adding a parallel controller.
+- Acceptance: The diagnostic is configurable and safe when disabled, writes only alignment-related records, captures enough context around a jerk for later diagnosis, and passes focused build/static validation.
+- Start: 2026-12-03 (Asia/Manila). Status: COMPLETED.
+- Implementation: Extended the existing `TrackedChassisGroundAlignmentController` with configurable Desktop JSONL diagnostics; no parallel alignment owner or transform writer was added.
+- Implementation: Logs per-instance session metadata, support-point raycast hits, hit count/plane-fit status, ground normal/distance, desired/current/applied pose, smoothing deltas, and `alignment_jerk` reasons. Logging defaults on, can be disabled in the controller Inspector, and writes only alignment diagnostics.
+- Documentation: Recorded the diagnostic filename pattern and payload purpose in `docs/codex-game/robot-control.md`.
+- Validation: `git diff --check`, `dotnet build Assembly-CSharp.csproj --no-restore --nologo --verbosity:minimal`, and `dotnet build Assembly-CSharp-Editor.csproj --no-restore --nologo --verbosity:minimal` passed with 0 errors. Existing dependency/obsolete API warnings remain; no new compiler warning remains for the controller.
+- Validation limitation: Unity Play Mode was not launched, so no Desktop log has been generated in this session. The next step is the user's runtime test, followed by sharing the matching `RAV_TrackedAlignment_*.jsonl` file(s) for analysis.
+- Result: Alignment debugging is ready for the user's test; the original alignment math and ownership remain unchanged. Status: COMPLETED. Completed: 2026-12-03 (Asia/Manila).
+## 2026-12-03 - Analyze tracked alignment diagnostic logs - COMPLETED
+- User request: Inspect newly generated Desktop `RAV_TrackedAlignment_*.jsonl` logs and diagnose the chassis jerk.
+- Scope: Locate logs, parse session/sample/jerk events, compare support hit stability, normals, distances, desired/applied rotations, and identify likely root cause without editing gameplay code until evidence is clear.
+- Acceptance: Report whether logs capture the jerk, identify candidate cause(s), and record next corrective step or missing log limitation.
+- Start: 2026-12-03 (Asia/Manila). Status: COMPLETED.
+- Result: Found one Desktop log with 1,939 JSONL records from `TZ-18(Clone)` over about 34.4 seconds. It contains 60 `alignment_jerk` records; the largest repeated spikes occur when support hits fall from 5 to 3. Downward-only rays start below or level with nearby ground, so points miss when the chassis crosses uneven geometry. The remaining three hits can be nearly collinear in XZ, but the plane fit accepts them and produces a false 55-69 degree normal jump. `applyVerticalCorrection` is false and applied position remains unchanged, so this jerk is caused by unstable ground-plane rotation rather than vertical correction.
+- Validation: Parsed `C:\Users\TorasPC\Desktop\RAV_TrackedAlignment_TZ-18(Clone)_20261203_050253_404_756474.jsonl`; no invalid-pose records occurred. Repeated major events were observed at frames 1111, 1267, 1523, 1685, and 1850, with applied rotation steps of about 8-11 degrees.
+- Limitation: No gameplay code was changed in this analysis task. The corrective implementation should raise ray origins (or use a bidirectional/volume cast) and reject or stabilize ill-conditioned three-point plane fits before applying `LookRotation`.
+## 2026-12-03 - Repair missing VehicleGroundAlignmentController integrity binding - COMPLETED
+- User request: Fix the Unity `VehiclePrefabIntegrity` error reporting that `ia_l1_starter` is missing the required `VehicleGroundAlignmentController` component.
+- Scope: Inspect the integrity validator, robot registry/prefab requirements, and current tracked-robot alignment ownership; repair the configuration without reintroducing a conflicting alignment writer.
+- Acceptance: Remove the false integrity error while preserving the tracked robots' current alignment owner and validate the affected editor code/prefab configuration.
+- Start: 2026-12-03 (Asia/Manila). Status: COMPLETED.
+- Discovery: `VehiclePrefabIntegrityEditor` synchronizes `VehicleRoot.groundAlignmentController` for every registered robot and reports an error when the legacy `VehicleGroundAlignmentController` is absent. The tracked IA prefabs use `TrackedChassisGroundAlignmentController` as the active owner; the other IA prefabs retain the legacy component disabled for this contract.
+- Implementation: Restored the legacy `VehicleGroundAlignmentController` binding to `TZ-18.prefab` with `m_Enabled: 0`, while keeping `TrackedChassisGroundAlignmentController` as the only active tracked-chassis alignment writer.
+- Validation: `dotnet build Assembly-CSharp-Editor.csproj --no-restore --nologo --verbosity:minimal` passed with 0 errors; existing dependency and obsolete API warnings remain. Static TZ-18 prefab checks confirmed the legacy component exists, is disabled, is bound through `VehicleRoot.groundAlignmentController`, and the tracked alignment component remains present and active. `git diff --check` passed after removing the new YAML trailing-space.
+- Limitation: Unity batch integrity execution was not run because three Unity Editor processes are currently open; the prefab and editor assembly were validated without launching another editor instance.
+- Result: The reported missing-component integrity error is repaired without reactivating the legacy alignment logic or adding a second active transform writer. Completed: 2026-12-03 (Asia/Manila).
