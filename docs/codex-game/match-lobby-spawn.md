@@ -70,6 +70,8 @@ Current owner scripts:
   - After a confirmed enemy kill, updates the attacker's `VehicleNetworkInitializer.Kills` SyncVar so all clients receive the current frag count for the gameplay player list.
 - `Assets/Game/Scripts/World/Spawns/SpawnPoint.cs`
   - Spawn point selection by scene/team.
+- `Assets/Game/Scripts/World/Spawns/MatchSpawnSideAssignment.cs`
+  - Owns the per-match random mapping between logical teams and the map's authored `TeamA`/`TeamB` spawn-point groups.
 - `Assets/Game/Scripts/World/Spawns/AutomaticPositionSpawnpoints.cs`
   - Spawnpoint setup support.
 - `Assets/Game/Scripts/Testing/VehicleTestSceneController.cs`
@@ -84,7 +86,7 @@ Spawn flow:
 1. Room is created for real players. The server publishes the remaining search time and real-player count immediately after each add/remove and on each timer tick. It starts immediately when `maxPlayersForFindRoom` real players arrive or after the configured search window, currently 30 seconds (`ServerSettings.findRoomSeconds`); if bots are enabled, the server then adds `maxPlayersForFindRoom - realPlayerCount` bots. Clients complete the visible matchmaking progress over one unscaled second and acknowledge presentation readiness before the additive scene-load request is sent. If a stale/early scene-load notification reaches the client first, `MenuLoadingScreenManager` defers `MenuLoadingScreen` until the same presentation-ready event, so `FindGame` remains visible for the full final fill.
 2. `GameplaySpawner` loads the selected map scene additively for the room.
 3. The room receives a scene slot and scene offset so multiple matches can exist at once.
-4. `MatchVehicleSpawner` chooses a free `SpawnPoint` for each player/bot team and uses `MatchSpawnOrientationResolver` to face the vehicle toward the scene's `RespawnTrigger` center.
+4. At match start, `ServerRoom` creates one random logical-team-to-map-side assignment. `MatchVehicleSpawner` then chooses a random free `SpawnPoint` from that assigned side for each player/bot and uses `MatchSpawnOrientationResolver` to face the vehicle toward the scene's `RespawnTrigger` center.
 5. Vehicle prefab is resolved by vehicle code through `GameResourceManager`.
 6. FishNet resolves that prefab on clients through `Assets/Game/Content/Configuration/Networking/PrefabObjects.asset`.
 7. Runtime stats are loaded through `VehicleStatsProvider` and applied before/after FishNet spawn.
@@ -99,6 +101,7 @@ The synchronized battle timer uses `MatchSceneGlobalSettings.matchDurationSecond
 
 Team population:
 - `ServerRoom.AssignTeams` balances real players first, then assigns generated bots to the remaining TeamA/TeamB slots so the final teams differ by at most one participant. For a target of 20 with six real players, each team receives three real players and seven bots.
+- Logical team identity remains unchanged for visibility, damage, results, and HUD behavior. Only the physical spawn-point group is randomized per match; all members of one logical team use the same assigned side.
 
 Post-battle result flow:
 1. `GameplaySpawner` finishes the room and `MatchResultService` posts the real-player inputs to `/matches/{matchId}/end`.

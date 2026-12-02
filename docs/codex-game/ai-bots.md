@@ -68,6 +68,7 @@ Current owner scripts:
 - `Assets/Game/Scripts/Testing/VehicleTestSceneController.cs`
   - Test-only UI can add a random enemy bot or random ally bot into the spawned test player's current scene.
   - It creates bot `Player` entries in the test `ServerRoom` and spawns them through `MatchVehicleSpawner.SpawnBotAsync`; it does not implement movement, combat, or waypoint behavior itself.
+  - Production and test bot spawns use the room's per-match side assignment, so allied bots share their logical team's randomized map side while enemy bots use the opposite side.
   - During a Client Play Mode run, `F1` reopens the expanded test panel after the player vehicle has captured gameplay input.
 - `Assets/Game/Scripts/Server/ServerSettings.cs`
   - Contains `BotWanderSettings` and `BotCombatSettings`.

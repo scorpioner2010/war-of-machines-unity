@@ -60,7 +60,9 @@ namespace RAV.Scripts.Networking.Lobby
                 return null;
             }
 
-            SpawnPoint spawnPoint = SpawnPoint.GetFreePoint(additiveServerScene, player.team);
+            MatchSpawnSideAssignment sideAssignment = serverRoom.SpawnSideAssignment;
+            sideAssignment.EnsureAssigned();
+            SpawnPoint spawnPoint = SpawnPoint.GetFreePoint(additiveServerScene, player.team, sideAssignment);
             if (spawnPoint == null)
             {
                 GameplayRuntimeDiagnostics.Record(
@@ -185,7 +187,9 @@ namespace RAV.Scripts.Networking.Lobby
                 return null;
             }
 
-            SpawnPoint spawnPoint = SpawnPoint.GetFreePoint(additiveServerScene, player.team);
+            MatchSpawnSideAssignment sideAssignment = serverRoom.SpawnSideAssignment;
+            sideAssignment.EnsureAssigned();
+            SpawnPoint spawnPoint = SpawnPoint.GetFreePoint(additiveServerScene, player.team, sideAssignment);
             if (spawnPoint == null)
             {
                 GameplayRuntimeDiagnostics.Record(

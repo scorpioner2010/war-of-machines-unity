@@ -60,6 +60,21 @@ namespace RAV.Scripts.World.Spawns
 
         public static SpawnPoint GetFreePoint(Scene scene, MatchTeam team)
         {
+            return GetFreePoint(scene, team, null);
+        }
+
+        public static SpawnPoint GetFreePoint(
+            Scene scene,
+            MatchTeam team,
+            MatchSpawnSideAssignment sideAssignment)
+        {
+            bool useAssignedSide = sideAssignment != null && MatchTeamUtility.IsAssigned(team);
+            if (useAssignedSide)
+            {
+                sideAssignment.EnsureAssigned();
+                team = sideAssignment.ResolveSpawnPointGroup(team);
+            }
+
             List<SpawnPoint> preferredPoints = new List<SpawnPoint>();
             List<SpawnPoint> fallbackPoints = new List<SpawnPoint>();
 
@@ -84,7 +99,9 @@ namespace RAV.Scripts.World.Spawns
                 }
             }
 
-            List<SpawnPoint> freePoints = preferredPoints.Count > 0 ? preferredPoints : fallbackPoints;
+            List<SpawnPoint> freePoints = preferredPoints.Count > 0 || useAssignedSide
+                ? preferredPoints
+                : fallbackPoints;
             if (freePoints.Count == 0)
             {
                 return null;

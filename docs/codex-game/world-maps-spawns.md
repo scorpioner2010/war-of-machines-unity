@@ -12,6 +12,8 @@ Current owner scripts:
   - Selects a free spawn point in a specific scene and optional team.
   - Temporarily reserves selected spawn points with a networked `IsNotFree` flag.
   - Team ownership is inferred from hierarchy names containing `TeamA` or `TeamB`.
+- `Assets/Game/Scripts/World/Spawns/MatchSpawnSideAssignment.cs`
+  - Per-match owner for randomizing which logical team uses each authored spawn-point group.
 - `Assets/Game/Scripts/World/Spawns/AutomaticPositionSpawnpoints.cs`
   - Spawn point setup/automation support.
 - `Assets/Game/Scripts/Networking/Lobby/MatchSceneOffsetService.cs`
@@ -24,13 +26,15 @@ Map content:
 
 Spawn point flow:
 1. Spawn points register into a static active list on enable.
-2. `MatchVehicleSpawner` requests `SpawnPoint.GetFreePoint(additiveServerScene, player.team)`.
-3. Spawn point checks same scene, free flag, and team preference.
-4. Chosen point is reserved temporarily to avoid immediate reuse.
-5. Vehicle is instantiated at the chosen position/rotation.
+2. `ServerRoom` initializes one `MatchSpawnSideAssignment` for the match; the assignment maps TeamA and TeamB to opposite authored spawn-point groups.
+3. `MatchVehicleSpawner` requests `SpawnPoint.GetFreePoint(additiveServerScene, player.team, sideAssignment)`.
+4. Spawn point checks same scene, free flag, and the assigned physical group. Assigned matches do not fall back to the opposite group when their side has no free point.
+5. The selected point is reserved temporarily to avoid immediate reuse.
+6. Vehicle is instantiated at the chosen position/rotation.
 
 Rules when editing maps/spawns:
 - Keep spawn selection scene-scoped; do not choose points from another additive match scene.
 - Preserve team preference and fallback behavior unless intentionally changing match rules.
+- Keep the logical-team-to-physical-side assignment scoped to the owning `ServerRoom`; never use one global mapping across concurrent additive matches.
 - If spawn behavior changes, update `match-lobby-spawn.md`.
 - If map object registration changes, update this file and any affected visibility docs.

@@ -4,6 +4,7 @@ using Cysharp.Threading.Tasks;
 using FishNet.Connection;
 using RAV.Scripts.Gameplay.Robots;
 using RAV.Scripts.Server;
+using RAV.Scripts.World.Spawns;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -36,6 +37,7 @@ namespace RAV.Scripts.Networking.Lobby
         public BattleSessionState BattleSession { get; } = new BattleSessionState();
 
         private MatchVisibilityService _visibility;
+        private readonly MatchSpawnSideAssignment _spawnSideAssignment = new MatchSpawnSideAssignment();
         private readonly HashSet<int> _matchmakingPresentationReadyClientIds = new HashSet<int>();
         private float _matchmakingTimeRemaining;
         private bool _matchmakingTimerStarted;
@@ -170,6 +172,8 @@ namespace RAV.Scripts.Networking.Lobby
                 PublishMatchmakingState();
             }
         }
+
+        public MatchSpawnSideAssignment SpawnSideAssignment => _spawnSideAssignment;
 
         public void RemovePlayer(Player player)
         {
@@ -337,6 +341,7 @@ namespace RAV.Scripts.Networking.Lobby
 
         public void BeginBattleSession()
         {
+            _spawnSideAssignment.EnsureAssigned();
             BattleSession.Begin(players);
         }
         
