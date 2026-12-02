@@ -1274,7 +1274,7 @@ CharacterController:
   m_StepOffset: 0.05
   m_SkinWidth: 0.08
   m_MinMoveDistance: 0.001
-  m_Center: {x: 0, y: -0.46, z: 0}
+  m_Center: {x: 0, y: -0.38, z: 0.14}
 --- !u!1 &5084527245710847619
 GameObject:
   m_ObjectHideFlags: 0
