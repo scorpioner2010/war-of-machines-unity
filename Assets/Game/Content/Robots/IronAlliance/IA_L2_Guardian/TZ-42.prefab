@@ -193,6 +193,7 @@ Transform:
   - {fileID: -920420000000000003}
   - {fileID: -920420000000000004}
   - {fileID: -920420000000000005}
+  - {fileID: 4653861732526735712}
   m_Father: {fileID: 5571506588313941001}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1005657373152948048
@@ -1113,7 +1114,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 6f23b3a19a7447589b0e3b9f0d3a1c2e, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::RAV.Scripts.Gameplay.Robots.t2.TrackedTrackMarks
   vehicleRoot: {fileID: 5226239542433404041}
   trackedVehicleAnimator: {fileID: 5303873548659674133}
@@ -1604,6 +1605,37 @@ MeshCollider:
   m_Convex: 1
   m_CookingOptions: 30
   m_Mesh: {fileID: 2496088459111054965, guid: 20b4b825fc2e45a681c8bd231ccaaf0f, type: 3}
+--- !u!1 &2145874591199944248
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 4653861732526735712}
+  m_Layer: 0
+  m_Name: CabinePoint
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &4653861732526735712
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2145874591199944248}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 0, y: 0.364, z: 0.028}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 5369114017952432729}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &2320258775599854684
 GameObject:
   m_ObjectHideFlags: 0
@@ -2894,7 +2926,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 805d44f536815cc4da19ce0c5f7b2d84, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  target: {fileID: 6402563507188317282}
+  target: {fileID: 4653861732526735712}
   vehicleRoot: {fileID: 0}
   bodyVerticalSpringController: {fileID: -5310217532054712353}
 --- !u!114 &5853697496546940008
@@ -3136,7 +3168,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::RAV.Scripts.Gameplay.Robots.VehicleBodyVerticalSpringController
   vehicleRoot: {fileID: 5226239542433404041}
-  chassis: {fileID: 6895717797577355721}
+  chassis: {fileID: 5369114017952432729}
   verticalSpeedDeadZone: 0.05
   verticalSpeedChangeDeadZone: 0.1
   maximumChassisVerticalSpeed: 8

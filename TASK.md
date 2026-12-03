@@ -6879,3 +6879,35 @@ The persistent task journal workflow is installed. Future tasks must start with 
 - Validation: `git diff --check` passed; `Assembly-CSharp.csproj` and `Assembly-CSharp-Editor.csproj` both built with 0 errors. Unity Test Runner opened successfully, but its UI Toolkit controls were not exposed to the automation accessibility tree, so no new focused Unity test result is claimed for this change.
 - Result: Inspector configuration now contains separate walk/turn contact times, footprint size remains available, directional offsets are gone, and X/Z foot sliding no longer affects the contact timer.
 - Status: COMPLETED. Completed: 2026-12-03 (Asia/Manila).
+
+## 2026-12-03 - Follow TZ-18 turret position with CabinePoint - IN_PROGRESS
+- User request: Fix TZ-18 so its non-tilting `Body` turret follows the world position of the tilting body's `CabinePoint` while preserving the existing suspension/damper springiness and initial setup.
+- Scope: Trace TZ-18 hierarchy, body tilt, turret positioning, and suspension ownership; implement the smallest focused position-following behavior for TZ-18 only; document the ownership boundary and add focused regression coverage where the existing test structure supports it.
+- Acceptance: At initialization the robot behaves as before; when the chassis tilts, `Body` remains upright but moves to the corresponding `CabinePoint` position; suspension continues to produce its existing bounce; no other robots are changed; builds and focused static/runtime checks pass.
+- Start: 2026-12-03 (Asia/Manila). Status: IN_PROGRESS.
+- Discovery: `Body` already owns `PositionSync` and `VehicleBodyVerticalSpringController`; `PositionSync` is the sole `Body` position writer and adds the spring's local Y offset without changing turret rotation.
+- Discovery: TZ-18's current `PositionSync.target` is `BodyPointSync` under `ChassisT2`, while the authored `CabinePoint` is under the tilting visual `Root`. Therefore the current target cannot move sideways/upward with body roll/pitch.
+- Decision: Reuse the existing `PositionSync` owner and switch only TZ-18's target to `Root/CabinePoint`. Preserve the authored initial `Body` position through `PositionSync`'s cached target-space offset, keep turret rotation driven by the non-tilting movement chassis, and point the vertical spring chassis at the new target parent (`Root`) so the prefab integrity repair remains consistent.
+- Implementation: Changed TZ-18 `PositionSync.target` to `CabinePoint` and its vertical spring `chassis` to `Root`; no runtime controller or other robot prefab was changed.
+- Implementation: Added `Assets/Editor/TZ18CabinePointPositionEditModeTests.cs` to assert the target and spring-owner contract, and documented the TZ-18 position-only follow boundary in `docs/codex-game/robot-control.md`.
+- Validation: Static assertions confirmed TZ-18 `PositionSync.target` points to `Root/CabinePoint`, the spring samples `Root`, the point is parented correctly, and no other robot prefab is changed. `git diff --check` reports only the pre-existing blank `m_Name: ` lines in the already-modified TZ-18 prefab.
+- Validation: `dotnet build Assembly-CSharp.csproj --no-restore --nologo --verbosity:minimal /p:UseSharedCompilation=false` passed with 0 errors; `dotnet build Assembly-CSharp-Editor.csproj --no-restore --nologo --verbosity:minimal /p:UseSharedCompilation=false` passed with 0 errors. Existing System.Net.Http conflict and obsolete TMP warnings remain.
+- Validation limitation: The focused Unity EditMode test was not run because Unity Editor is already open for this project; no editor process was terminated. Manual Play Mode testing of TZ-18 remains for the user.
+- Result: TZ-18's upright `Body` now follows the tilted `Root/CabinePoint` by position only, while the existing vertical spring continues to provide local bouncing and turret yaw remains independent.
+- Status: COMPLETED. Completed: 2026-12-03 (Asia/Manila).
+
+## 2026-12-03 - Follow tracked turret positions with CabinePoint - IN_PROGRESS
+- User request: Configure the remaining tracked Iron Alliance robots to use their newly added `CabinePoint` objects so each upright `Body` turret follows the tilted chassis position like TZ-18.
+- Scope: Inspect the three remaining registered IA tracked prefabs (`YUG Titan`, `TZ-42`, and `TZ-23 101F`), verify their `CabinePoint` hierarchy and existing `PositionSync`/vertical spring owners, update only prefab references, extend focused contract coverage and mechanic documentation, then build and validate.
+- Acceptance: Each remaining tracked robot keeps its initial turret pose, its `Body` follows `Root/CabinePoint` by position only, turret yaw remains upright, the existing vertical spring remains active, no walker or unrelated robot changes are made, and builds/static checks pass.
+- Start: 2026-12-03 (Asia/Manila). Status: IN_PROGRESS.
+- Discovery: `YUG Titan`, `TZ-42`, and `TZ-23 101F` already contain `Root/CabinePoint` objects in the current working tree, but their `Body` `PositionSync.target` fields still point to the old chassis points and their spring `chassis` fields still point to the old chassis transforms.
+- Decision: Apply the same existing-owner wiring as TZ-18: set each `PositionSync.target` to its prefab's `CabinePoint` transform and set `VehicleBodyVerticalSpringController.chassis` to that point's `Root` parent. No new transform writer or controller is needed.
+- Implementation: Updated the three remaining tracked IA prefabs to target their existing `CabinePoint` transforms and sample the corresponding `Root` spring chassis.
+- Implementation: Replaced the TZ-18-only contract test with `Assets/Editor/TrackedCabinePointPositionEditModeTests.cs`, covering all four tracked IA prefabs, and updated `docs/codex-game/robot-control.md` for the shared contract.
+- Validation: Static assertions passed for all four tracked IA prefabs: each `PositionSync.target` is its `CabinePoint`, each spring `chassis` is that point's `Root` parent, and the focused test lists all four prefabs. No NovaSyndicate file is part of this task's change.
+- Validation note: `git diff --check` still reports pre-existing blank `m_Name: ` lines and line-ending warnings in the already-modified prefab/project files; no new code whitespace error was reported.
+- Validation: `dotnet build Assembly-CSharp.csproj --no-restore --nologo --verbosity:minimal /p:UseSharedCompilation=false` and `dotnet build Assembly-CSharp-Editor.csproj --no-restore --nologo --verbosity:minimal /p:UseSharedCompilation=false` both passed with 0 errors. Existing System.Net.Http conflict and obsolete TMP warnings remain.
+- Validation limitation: The focused Unity EditMode test was not run because Unity Editor is already open for this project; no editor process was terminated. Manual Play Mode verification of the three newly configured robots remains for the user.
+- Result: All four IA tracked robots now use their `Root/CabinePoint` for position-only turret following, retain upright turret yaw, and keep the existing vertical spring behavior.
+- Status: COMPLETED. Completed: 2026-12-03 (Asia/Manila).

@@ -612,7 +612,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 805d44f536815cc4da19ce0c5f7b2d84, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  target: {fileID: 5542631702882726890}
+  target: {fileID: 2518694411512052088}
   vehicleRoot: {fileID: 0}
   bodyVerticalSpringController: {fileID: -5310217532054712352}
 --- !u!114 &13695487001349382
@@ -854,7 +854,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::RAV.Scripts.Gameplay.Robots.VehicleBodyVerticalSpringController
   vehicleRoot: {fileID: 2321927772602250882}
-  chassis: {fileID: 5629243360322721699}
+  chassis: {fileID: 8876444109468163452}
   verticalSpeedDeadZone: 0.05
   verticalSpeedChangeDeadZone: 0.1
   maximumChassisVerticalSpeed: 8
@@ -1832,6 +1832,7 @@ Transform:
   - {fileID: -920230000000000003}
   - {fileID: -920230000000000004}
   - {fileID: -920230000000000005}
+  - {fileID: 2518694411512052088}
   m_Father: {fileID: 3570523489219205914}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &4189491723860640007
@@ -2502,6 +2503,37 @@ Transform:
   - {fileID: 7278785548642075734}
   - {fileID: 469095033611690464}
   - {fileID: 6714666167812501615}
+  m_Father: {fileID: 8876444109468163452}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &6083672519668601797
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2518694411512052088}
+  m_Layer: 0
+  m_Name: CabinePoint
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &2518694411512052088
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6083672519668601797}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 0, y: 0.485, z: -0.108}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
   m_Father: {fileID: 8876444109468163452}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &6192562443244191933

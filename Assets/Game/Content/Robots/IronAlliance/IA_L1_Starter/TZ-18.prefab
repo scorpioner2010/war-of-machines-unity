@@ -262,7 +262,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: d74e09d71de398042bb2b73b90ae2463, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: 
   vehicleRoot: {fileID: 901996468296691208}
   rig: {fileID: 2849276272749456523}
@@ -1895,7 +1895,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 805d44f536815cc4da19ce0c5f7b2d84, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  target: {fileID: 3008462390556013979}
+  target: {fileID: 3448432952823885165}
   vehicleRoot: {fileID: 0}
   bodyVerticalSpringController: {fileID: -5310217532054712351}
 --- !u!114 &244221795294506439
@@ -2137,7 +2137,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::RAV.Scripts.Gameplay.Robots.VehicleBodyVerticalSpringController
   vehicleRoot: {fileID: 901996468296691208}
-  chassis: {fileID: 5621847314881436535}
+  chassis: {fileID: 1368941547233102073}
   verticalSpeedDeadZone: 0.05
   verticalSpeedChangeDeadZone: 0.1
   maximumChassisVerticalSpeed: 8
@@ -2188,6 +2188,7 @@ Transform:
   - {fileID: -920180000000000003}
   - {fileID: -920180000000000004}
   - {fileID: -920180000000000005}
+  - {fileID: 3448432952823885165}
   m_Father: {fileID: 123495540755014564}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &6988254949673337911
@@ -2224,6 +2225,37 @@ Transform:
   - {fileID: 6821012429809865724}
   - {fileID: 137674330097645004}
   m_Father: {fileID: 5603636706892463053}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &7706635743382745384
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 3448432952823885165}
+  m_Layer: 0
+  m_Name: CabinePoint
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &3448432952823885165
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7706635743382745384}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0.507, z: 0.103}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1368941547233102073}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &7811395299867120329
 GameObject:
@@ -3158,7 +3190,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 6f23b3a19a7447589b0e3b9f0d3a1c2e, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::RAV.Scripts.Gameplay.Robots.t2.TrackedTrackMarks
   vehicleRoot: {fileID: 901996468296691208}
   trackedVehicleAnimator: {fileID: 5309451763656259913}
