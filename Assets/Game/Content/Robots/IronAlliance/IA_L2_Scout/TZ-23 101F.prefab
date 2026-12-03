@@ -796,6 +796,7 @@ GameObject:
   - component: {fileID: -900100000000001004}
   - component: {fileID: -900100000000001008}
   - component: {fileID: 7220482325205215331}
+  - component: {fileID: -700230000000001101}
   - component: {fileID: 2562539360778058012}
   - component: {fileID: 839321119422476913}
   - component: {fileID: 505520212982930825}
@@ -866,7 +867,7 @@ MonoBehaviour:
   _spectatorInterpolation: 2
   _enableTeleport: 0
   _teleportThreshold: 1
-  <PrefabId>k__BackingField: 4
+  <PrefabId>k__BackingField: 7
   <SpawnableCollectionId>k__BackingField: 0
   <AssetPathHash>k__BackingField: 14597586347349378763
   <SceneId>k__BackingField: 0
@@ -1475,6 +1476,35 @@ MonoBehaviour:
     rotationSpeed: -900
   - transform: {fileID: 5236500893500014906}
     rotationSpeed: -900
+--- !u!114 &-700230000000001101
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2531642004132441329}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6f23b3a19a7447589b0e3b9f0d3a1c2e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RAV.Scripts.Gameplay.Robots.t2.TrackedTrackMarks
+  vehicleRoot: {fileID: 4822079852371630191}
+  trackedVehicleAnimator: {fileID: 7220482325205215331}
+  markLifetime: 30
+  minVertexDistance: 0.16
+  trackWidth: 0.16
+  maxSamples: 512
+  raycastHeight: 1
+  raycastDistance: 2
+  surfaceOffset: 0.015
+  teleportDistance: 3
+  groundLayer:
+    serializedVersion: 2
+    m_Bits: 264
+  stripeHeight: 0.12
+  stripeGap: 0.07
+  markTexture: {fileID: 2800000, guid: c4d72e4f9f2645c4a17cc3f3a6d0f9b2, type: 3}
+  markMaterial: {fileID: 2100000, guid: b76a4c913e2f4a6b8d0c5f7e1a3b9c24, type: 2}
 --- !u!114 &2562539360778058012
 MonoBehaviour:
   m_ObjectHideFlags: 0

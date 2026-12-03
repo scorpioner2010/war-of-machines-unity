@@ -6571,3 +6571,230 @@ The persistent task journal workflow is installed. Future tasks must start with 
 - Validation: `dotnet build Assembly-CSharp.csproj --no-restore --nologo --verbosity:minimal /p:UseSharedCompilation=false` and `dotnet build Assembly-CSharp-Editor.csproj --no-restore --nologo --verbosity:minimal /p:UseSharedCompilation=false` both passed with 0 errors. `git diff --check` passed; only expected LF/CRLF conversion warnings were reported. Static checks confirmed one controller and one `wheelTargets` field in each of the four prefabs and no stale TZ-18-specific symbols.
 - Limitation: Unity EditMode tests were not executed because three Unity Editor processes are already open for the project; manual per-robot tuning and Play Mode testing remain with the user.
 - Result: All four registered Iron Alliance tracked robots now use the universal `WheelSuspensionController`, while `TrackedVehicleAnimator` remains responsible for wheel rotation and `CaterpillarSuspensionController` remains responsible for caterpillar-link bones. Status: COMPLETED. Completed: 2026-12-03 (Asia/Manila).
+
+## 2026-12-03 - Add fading caterpillar tracks - IN_PROGRESS
+- User request: Make tracked robots leave caterpillar tracks while moving, with the marks fading smoothly over 30 seconds.
+- Scope: Inspect the existing robot movement/visual systems and reusable ground-marking assets, then implement the effect with one focused owner and preserve existing movement and audio behavior.
+- Acceptance: Moving tracked robots create left/right ground marks, stationary robots do not continuously paint, each mark fades smoothly and is fully gone after 30 seconds, and the implementation compiles with focused validation.
+- Start: 2026-12-03 (Asia/Manila). Status: IN_PROGRESS.
+- Discovery: `RobotEngineAudio` owns only engine playback; `TrackedVehicleAnimator` owns client-side tracked movement presentation and already has two serialized track renderers plus the shared `VehicleInputController.AnimMove` input.
+- Discovery: The four registered Iron Alliance tracked prefabs are `TZ-18`, `YUG Titan`, `TZ-42`, and `TZ-23 101F`; each has an enabled `TrackedVehicleAnimator` with two track renderers.
+- Decision: Keep audio and movement ownership unchanged. Add one focused `TrackedTrackMarks` presentation owner with explicit `VehicleRoot`/`TrackedVehicleAnimator` references, ground raycasts, pooled world-space mark quads, and a 30-second smooth alpha fade.
+- Implementation: Added `Assets/Game/Scripts/Gameplay/Robots/t2/TrackedTrackMarks.cs` with client-only emission, ground raycast placement below both configured track renderers, bounded world-space quad pooling, `Mathf.SmoothStep` alpha fade, and teardown cleanup. `RobotEngineAudio.cs` remains unchanged because it is not the owner of ground presentation.
+- Implementation: Added and serialized the owner on `TZ-18.prefab`, `YUG Titan.prefab`, `TZ-42.prefab`, and `TZ-23 101F.prefab` with explicit root/animator references, `markLifetime: 30`, ground layer `264`, and shared default tuning.
+- Documentation/tests: Recorded the ownership boundary in `docs/codex-game/robot-control.md` and added `Assets/Editor/TrackedTrackMarksEditModeTests.cs` for fade endpoints and all four prefab bindings.
+- Validation: `git diff --check` passed; a focused PowerShell assertion confirmed one configured `TrackedTrackMarks` owner, `markLifetime: 30`, and ground layer `264` in all four tracked prefabs. `dotnet build Assembly-CSharp.csproj --no-restore --nologo --verbosity:minimal /p:UseSharedCompilation=false` and `dotnet build Assembly-CSharp-Editor.csproj --no-restore --nologo --verbosity:minimal /p:UseSharedCompilation=false` both passed with `0 Error(s)`.
+- Validation limitation: Unity EditMode tests were not launched because three Unity Editor processes are open for the project; no Editor process was terminated and no batch-mode test was run against the same project.
+- Review correction: The generated ground quad winding was corrected to face its sampled surface normal before final validation; no ownership or serialized configuration changed.
+- Final validation: After the winding correction, `git diff --check` and both `Assembly-CSharp.csproj`/`Assembly-CSharp-Editor.csproj` builds passed again with `0 Error(s)`.
+- Result: All four registered Iron Alliance tracked robots now emit paired ground marks while their tracked movement input is active. Marks are world-space, smoothly fade with `SmoothStep`, disappear at 30 seconds, and are bounded/cleaned up without changing `RobotEngineAudio` or movement ownership.
+- Status: COMPLETED. Completed: 2026-12-03 (Asia/Manila).
+
+## 2026-12-03 - Prototype TrailRenderer caterpillar tracks - IN_PROGRESS
+- User request: Replace the current track-mark prototype with `TrailRenderer` and configure it so the trails follow robot turns without breaking.
+- Scope: Modify the existing tracked-track presentation owner, keep the effect client-only and movement-driven, configure two trails per tracked robot, and preserve the 30-second fade behavior.
+- Acceptance: Each tracked robot leaves continuous left/right trails while moving, trails remain connected through forward/reverse/pivot turns, stationary robots stop emitting, and focused validation passes.
+- Start: 2026-12-03 (Asia/Manila). Status: IN_PROGRESS.
+- Next: Inspect the current `TrackedTrackMarks` implementation and prefab bindings, then replace the per-mark quad pool with stable world-space trail anchors that follow the two renderer centers.
+- Discovery: The existing quad-pool owner was the correct domain owner, so it was extended in place rather than adding a parallel controller. `TrailRenderer` has no `useWorldSpace` API in this Unity version; its trail points are driven from the anchor's world transform.
+- Decision: Use two runtime-created stable trail anchors, `LineAlignment.TransformZ`, ground-normal projection, `minVertexDistance: 0.08`, `trackWidth: 0.36`, and `TrailRenderer.time: 30`. Do not clear on turns or forward/reverse changes; clear only when a track anchor jumps more than `teleportDistance: 3` or during teardown.
+- Implementation: Replaced pooled ground quads with two client-only `TrailRenderer` instances in `Assets/Game/Scripts/Gameplay/Robots/t2/TrackedTrackMarks.cs`. The owner samples both track renderer bounds in `LateUpdate`, follows ground normals, stops emission while stationary, and preserves trail continuity through pivot turns and reverse movement.
+- Implementation: Updated all four registered IA tracked prefabs to the TrailRenderer configuration and removed obsolete quad-pool fields. Updated `Assets/Editor/TrackedTrackMarksEditModeTests.cs` to cover emission threshold and TrailRenderer configuration. Updated `docs/codex-game/robot-control.md` with the ownership and continuity rules.
+- Validation: Static prefab assertions and `git diff --check` passed. `dotnet build Assembly-CSharp.csproj --no-restore --nologo --verbosity:minimal /p:UseSharedCompilation=false` and `dotnet build Assembly-CSharp-Editor.csproj --no-restore --nologo --verbosity:minimal /p:UseSharedCompilation=false` passed with `0 Error(s)`; existing dependency/obsolete API warnings remain.
+- Validation limitation: Unity EditMode tests were not launched because three Unity Editor processes are open for the project; no Editor process was terminated and no batch-mode test was run against the same project.
+- Result: TrailRenderer prototype is ready for Play Mode visual verification, including forward/reverse/pivot turns and 30-second trail lifetime.
+- Status: COMPLETED. Completed: 2026-12-03 (Asia/Manila).
+
+## 2026-12-03 - Replace TrailRenderer with procedural mesh ribbon tracks - IN_PROGRESS
+- User request: Replace the visually poor `TrailRenderer` track marks with a cheaper, better-looking procedural mesh ribbon implementation.
+- Scope: Extend the existing `TrackedTrackMarks` presentation owner, remove the TrailRenderer path, build one bounded mesh for both track ribbons per robot, preserve client-only movement-driven behavior, and retain a 30-second smooth fade.
+- Acceptance: Both track ribbons follow forward/reverse/pivot turns cleanly, stationary robots stop adding geometry, old segments fade and are removed after 30 seconds, runtime allocations remain bounded, and focused validation passes.
+- Start: 2026-12-03 (Asia/Manila). Status: IN_PROGRESS.
+- Next: Inspect the current TrailRenderer owner and available ground-mark materials/textures, then implement the fixed-capacity ribbon mesh and update prefab/test/documentation configuration.
+- Discovery: No suitable ground-track mark texture/material was already wired for this feature. The replacement therefore uses a small custom transparent shader with soft ribbon edges and procedural tread modulation, while still allowing an assigned `markMaterial` override.
+- Decision: Keep `TrackedTrackMarks` as the focused owner and use one runtime world-space `Mesh`/`MeshRenderer` per robot for both ribbons. Store a fixed `512`-sample ring buffer, append only after `0.16` metres of track movement, fade vertex alpha with `Mathf.SmoothStep`, and remove samples after `30` seconds.
+- Implementation: Replaced both runtime `TrailRenderer` components with a bounded two-ribbon mesh in `Assets/Game/Scripts/Gameplay/Robots/t2/TrackedTrackMarks.cs`. Added `Assets/Game/Content/Rendering/Shaders/TrackedTrackMarks.shader` and its `.meta` for transparent vertex-alpha fading, soft edges, and lightweight tread modulation.
+- Implementation: Updated all four IA tracked prefabs with `minVertexDistance: 0.16`, `textureRepeatDistance: 0.8`, and `maxSamples: 512`; expanded `Assets/Editor/TrackedTrackMarksEditModeTests.cs` for sample spacing and smooth fade; updated `docs/codex-game/robot-control.md` to describe the mesh ownership.
+- Implementation: Added shared `Assets/Game/Content/Rendering/Materials/TrackedTrackMarks.mat` and assigned it to all four prefabs so the custom shader is included by Unity builds and uses one shared material instead of runtime-only shader lookup.
+- Validation: Final PowerShell assertions confirmed all four prefabs reference the shared material/shader GUID, retain the mesh settings and ground layer, and contain no obsolete quad-pool fields. `git diff --check` passed.
+- Validation: `dotnet build Assembly-CSharp.csproj --no-restore --nologo --verbosity:minimal /p:UseSharedCompilation=false` and `dotnet build Assembly-CSharp-Editor.csproj --no-restore --nologo --verbosity:minimal /p:UseSharedCompilation=false` both passed with `0 Error(s)`; existing dependency/obsolete API warnings remain.
+- Validation limitation: Unity EditMode tests and shader import were not launched because three Unity Editor processes are open for the project; no Editor process was terminated and no batch-mode test was run against the same project.
+- Result: The four registered IA tracked robots now use one bounded procedural mesh with two ground ribbons, custom soft-edge/tread shading, smooth 30-second vertex-alpha fade, and no TrailRenderer components.
+- Status: COMPLETED. Completed: 2026-12-03 (Asia/Manila).
+
+## 2026-12-03 - Fix right procedural track ribbon indexing - IN_PROGRESS
+- User report: The left track mark looks correct, while the right mark spans the tank width and appears broken like a TrailRenderer.
+- Scope: Inspect the procedural mesh ribbon indices, keep both track strips independent, and add a focused regression test without introducing another track-mark system.
+- Acceptance: Left and right ribbons connect only to their own previous samples during forward, reverse, and pivot movement; no cross-track triangles remain; focused C# validation passes.
+- Start: 2026-12-03 (Asia/Manila). Status: IN_PROGRESS.
+- Discovery: Each sample stores left vertices at offsets `0,1` and right vertices at `2,3`. The right ribbon already reached the previous sample with `currentOffset - VerticesPerSample`; the additional `+2` redirected it to the previous left ribbon, creating cross-track triangles across the tank width.
+- Implementation: Removed the obsolete right-track argument and extra offset from `Assets/Game/Scripts/Gameplay/Robots/t2/TrackedTrackMarks.cs`; both ribbons now share the same previous-sample offset helper. Added `RibbonIndicesKeepEachTrackOnItsOwnSampleVertices` to `Assets/Editor/TrackedTrackMarksEditModeTests.cs`.
+- Validation: Static assertions confirmed the obsolete `+2` is absent and the right ribbon uses the independent call shape. `dotnet build Assembly-CSharp.csproj --no-restore --nologo --verbosity:minimal /p:UseSharedCompilation=false` and `dotnet build Assembly-CSharp-Editor.csproj --no-restore --nologo --verbosity:minimal /p:UseSharedCompilation=false` both passed with `0 Error(s)`; `git diff --check` passed with existing line-ending warnings.
+- Validation limitation: Unity EditMode tests were not launched because three Unity Editor processes are open for the project; no Editor process was terminated and no batch-mode test was run against the same project.
+- Result: The right procedural track ribbon no longer connects to the previous left ribbon, so both strips remain separate and retain their configured width through turns and reversals.
+- Status: COMPLETED. Completed: 2026-12-03 (Asia/Manila).
+
+## 2026-12-03 - Stabilize curved procedural track marks - IN_PROGRESS
+- User report: At certain robot headings the procedural track marks become very thin or nearly disappear; changing direction makes them visible again. The marks also need to match the reference shape: two separate track-width bands following different turn radii with soft edges and no TrailRenderer-like gaps.
+- Scope: Fix orientation-dependent ribbon geometry in the existing `TrackedTrackMarks` owner, improve curved-track sampling/width stability, and preserve the bounded mesh/fade implementation.
+- Acceptance: Ribbon width remains stable at every heading, both tracks form separate continuous arcs through forward, reverse, and pivot turns, and the visual shape remains bounded to each track footprint.
+- Start: 2026-12-03 (Asia/Manila). Status: IN_PROGRESS.
+- Discovery: `TrackedTrackMarks` built each cross-section from the robot's `transform.right`. During turns, that direction differs from the tangent of each track's actual arc, so adjacent quad sections could twist and visually collapse at specific headings.
+- Decision: Derive each ribbon's lateral from `Cross(groundNormal, trackPathTangent)`, project it onto the ground plane, and align its sign with the previous section/reference direction so forward, reverse, and pivot turns keep stable vertex ordering.
+- Implementation: Stored per-track ground normals, rebuilt both ribbons from neighboring center samples, added a zero-tangent fallback, and kept the existing independent left/right index layout in `Assets/Game/Scripts/Gameplay/Robots/t2/TrackedTrackMarks.cs`. Added `RibbonLateralFollowsTrackPathWithoutChangingWidth` to `Assets/Editor/TrackedTrackMarksEditModeTests.cs`.
+- Validation: Static implementation assertions, `dotnet build Assembly-CSharp.csproj --no-restore --nologo --verbosity:minimal /p:UseSharedCompilation=false`, `dotnet build Assembly-CSharp-Editor.csproj --no-restore --nologo --verbosity:minimal /p:UseSharedCompilation=false`, and `git diff --check` all passed; builds report `0 Error(s)` with existing dependency/obsolete API warnings.
+- Validation limitation: Unity EditMode/Play Mode visual tests were not launched because three Unity Editor processes are open for the project; no Editor process was terminated and no batch-mode test was run against the same project.
+- Result: Procedural ribbons now use each track's actual curved path, retain constant width at rotated headings, stay separated, and form distinct inner/outer arcs instead of collapsing into thin or broken sections.
+- Status: COMPLETED. Completed: 2026-12-03 (Asia/Manila).
+
+## 2026-12-03 - Improve procedural track mark tread appearance - IN_PROGRESS
+- User request: Make the stable procedural track marks look like real tank-track imprints instead of mostly continuous dark ribbons.
+- Scope: Update the shared track-mark shader/material appearance only; preserve the corrected procedural mesh geometry, separate left/right arcs, 30-second fade, and bounded runtime cost.
+- Acceptance: Each mark reads as repeated transverse tread blocks with soft worn edges, slight center variation, and a dark continuous contact footprint without TrailRenderer-like gaps; shader remains lightweight and compiles.
+- Start: 2026-12-03 (Asia/Manila). Status: IN_PROGRESS.
+- Discovery: The previous shader only varied alpha along `uv.x`, so it produced a mostly continuous ribbon with no cross-track cleat structure. The shared material had only `_PatternScale` and `_GrooveStrength` controls.
+- Implementation: Replaced the single longitudinal modulation in `Assets/Game/Content/Rendering/Shaders/TrackedTrackMarks.shader` with repeated transverse pad blocks, three cross-track pad rows, a subtle V/chevron offset, soft block gaps, and deterministic per-cell wear variation. Tuned the shared `Assets/Game/Content/Rendering/Materials/TrackedTrackMarks.mat` to `4.2` tread frequency, `0.58` groove strength, `3` pad rows, `0.12` chevron offset, `0.22` gap, and `0.16` wear variation.
+- Validation: PowerShell assertions confirmed every new shader property is present in both shader and material, the procedural pad mask is present, both managed assemblies build with `0 Error(s)`, and `git diff --check` passes with existing line-ending warnings.
+- Validation limitation: Unity shader import and Play Mode visual verification were not launched because three Unity Editor processes are open for the project; no Editor process was terminated and no batch-mode test was run against the same project.
+- Result: The existing bounded procedural ribbons now render as soft, repeated tank-track imprints while retaining the corrected curved geometry and 30-second fade.
+- Status: COMPLETED. Completed: 2026-12-03 (Asia/Manila).
+
+## 2026-12-03 - Simplify track marks to transverse stripes - IN_PROGRESS
+- User request: Replace the detailed chevron/pad pattern with simple transverse stripes and make the center line slightly darker.
+- Scope: Simplify only the shared track-mark shader and material; keep the corrected procedural ribbon geometry, stable turns, separate tracks, 30-second fade, and bounded performance unchanged.
+- Acceptance: Each track shows clean repeated stripes across its width, with a subtle darker longitudinal center stripe and no extra tread noise or diagonal pattern; shader/material properties remain consistent.
+- Start: 2026-12-03 (Asia/Manila). Status: IN_PROGRESS.
+- Implementation: Replaced the chevron/row/noise shader mask with a simple repeated transverse stripe mask in `Assets/Game/Content/Rendering/Shaders/TrackedTrackMarks.shader`. Added `_CenterStripeWidth`, `_CenterStripeSoftness`, and `_CenterStripeDarkness` for the subtle darker center line.
+- Implementation: Simplified `Assets/Game/Content/Rendering/Materials/TrackedTrackMarks.mat` to `4.2` stripe frequency, `0.64` stripe width, `0.05` stripe softness, and `0.18` center darkness; removed obsolete chevron/row/wear properties.
+- Validation: PowerShell assertions confirmed all new shader properties are present in shader/material and all obsolete properties are absent. `dotnet build Assembly-CSharp.csproj --no-restore --nologo --verbosity:minimal /p:UseSharedCompilation=false` and `dotnet build Assembly-CSharp-Editor.csproj --no-restore --nologo --verbosity:minimal /p:UseSharedCompilation=false` passed with `0 Error(s)`; `git diff --check` passed with existing line-ending warnings.
+- Validation limitation: Unity shader import and Play Mode visual verification were not launched because three Unity Editor processes are open for the project; no Editor process was terminated and no batch-mode test was run against the same project.
+- Result: Track marks now use simple transverse stripes with a slightly darker center line while retaining the stable curved mesh, separate tracks, bounded allocations, and 30-second fade.
+- Status: COMPLETED. Completed: 2026-12-03 (Asia/Manila).
+
+## 2026-12-03 - Convert track marks to longitudinal dark-center bands - IN_PROGRESS
+- User clarification: The desired mark is made of longitudinal bands following the direction of travel, not repeated transverse bars; the center of the brown band should be visibly black.
+- Scope: Replace the transverse stripe shader mask with a continuous longitudinal center-band color treatment; keep the procedural mesh geometry, curved turns, separate tracks, fade, and runtime cost unchanged.
+- Acceptance: Track marks remain continuous along their path, have brown outer areas and a clearly darker/black longitudinal center, and contain no transverse stripe rhythm.
+- Start: 2026-12-03 (Asia/Manila). Status: IN_PROGRESS.
+- Implementation: Removed all transverse stripe properties and alpha modulation from `Assets/Game/Content/Rendering/Shaders/TrackedTrackMarks.shader`. The shader now keeps the mark continuous along `uv.x` and blends a black longitudinal center band across `uv.y`.
+- Implementation: Simplified `Assets/Game/Content/Rendering/Materials/TrackedTrackMarks.mat` to `_CenterStripeColor` black, `0.12` width, `0.04` softness, and `0.9` blend.
+- Validation: PowerShell assertions confirmed the new center-band properties exist and all transverse properties are absent. Both managed assemblies build with `0 Error(s)` and `git diff --check` passes with existing line-ending warnings.
+- Validation limitation: Unity shader import and Play Mode visual verification were not launched because three Unity Editor processes are open for the project; no Editor process was terminated and no batch-mode test was run against the same project.
+- Result: Track marks now render as continuous brown longitudinal bands with a visibly black center, while preserving the corrected curved mesh and 30-second fade.
+- Status: COMPLETED. Completed: 2026-12-03 (Asia/Manila).
+
+## 2026-12-03 - Restore horizontal transverse tread bands - IN_PROGRESS
+- User correction: The desired stripes must run across the track width horizontally, repeating along the track path; the previous longitudinal center-band interpretation was incorrect.
+- Scope: Change only the shared track-mark shader/material pattern, keep the continuous brown footprint, render the repeated transverse bands black, and preserve the stable curved mesh and fade behavior.
+- Acceptance: No longitudinal center stripe remains; repeated transverse black bands span each track ribbon with soft edges over a brown base; shader/material properties remain consistent.
+- Start: 2026-12-03 (Asia/Manila). Status: IN_PROGRESS.
+- Next: Replace the longitudinal center mask with a black transverse-band mask and validate shader/material consistency and builds.
+- Implementation: Replaced the longitudinal center mask with a repeated transverse-band mask driven by `uv.x`; each black band spans the full ribbon width while the continuous brown footprint remains between bands.
+- Material tuning: Set `_PatternScale` to `4.2`, `_StripeWidth` to `0.64`, `_StripeSoftness` to `0.05`, `_TreadStripeBlend` to `0.85`, and `_TreadStripeColor` to black.
+- Validation: Shader/material property assertions passed; `Assembly-CSharp.csproj` and `Assembly-CSharp-Editor.csproj` builds passed with 0 errors; `git diff --check` passed with only existing line-ending warnings.
+- Limitation: Unity shader import and Play Mode visual verification were not run because three Unity Editor processes for this project are open; no editor process was killed.
+- Result: Track marks now render as continuous brown ribbons with repeated black transverse bars across each track width, retaining stable procedural mesh behavior and the 30-second fade.
+- Status: COMPLETED. Completed: 2026-12-03 (Asia/Manila).
+
+## 2026-12-03 - Add per-robot track mark configuration - IN_PROGRESS
+- User request: Add the track-mark component to every tracked robot and expose per-robot settings for base/black colors, track width, stripe height, and spacing so robots with different tread widths can be tuned independently.
+- Scope: Extend the existing `TrackedTrackMarks` presentation owner and shared shader/material property flow; preserve the procedural mesh, stable turning geometry, separate ribbons, and 30-second fade. Avoid creating a parallel track-mark system.
+- Acceptance: All registered tracked robot prefabs retain the component; each can serialize its own colors and geometric/pattern settings; runtime shader properties are applied per robot without mutating the shared material asset; builds and focused static checks pass.
+- Start: 2026-12-03 (Asia/Manila). Status: IN_PROGRESS.
+- Next: Inspect the existing component, shader/material, and tracked robot prefab registrations, then implement per-instance configuration and validation.
+- Discovery: All four registered IA tracked prefabs already had the focused `TrackedTrackMarks` owner and the shared material; no parallel component or runtime discovery was needed.
+- Implementation: Added per-robot Inspector settings for base color A, tread stripe color B, ribbon width, stripe height, stripe gap, edge softness, and stripe blend. The owner converts physical stripe dimensions into the existing shader's UV pattern values and sends them through a per-renderer `MaterialPropertyBlock`, leaving the shared material unchanged.
+- Implementation: Serialized the new settings on `TZ-18`, `TZ-42`, `YUG Titan`, and `TZ-23 101F`; added pure conversion coverage and per-prefab configuration assertions to `Assets/Editor/TrackedTrackMarksEditModeTests.cs`; documented the ownership/configuration boundary in `docs/codex-game/robot-control.md`.
+- Validation: Static configuration assertions passed; `Assembly-CSharp.csproj` and `Assembly-CSharp-Editor.csproj` built successfully with `0 Error(s)`; `git diff --check` passed with only existing line-ending warnings.
+- Validation limitation: Unity EditMode and Play Mode visual verification were not launched because three Unity Editor processes are open for this project; no editor process was terminated.
+- Result: Every registered tracked robot now exposes independent track-mark colors, ribbon width, stripe height, stripe spacing, softness, and blend controls while retaining the current procedural mesh, stable turns, and 30-second fade.
+- Status: COMPLETED. Completed: 2026-12-03 (Asia/Manila).
+
+## 2026-12-03 - Fix per-robot tread stripe color - IN_PROGRESS
+- User report: The second configurable tread color does not visibly affect the track marks.
+- Scope: Trace the per-renderer color override from `TrackedTrackMarks` through the shared shader and prefab serialization; fix the root cause while preserving the current transverse stripe shape and per-robot configuration.
+- Acceptance: Color B visibly controls the stripe color for each robot, color A remains the base mark color, shared material behavior stays safe for multiple robots, and builds/static checks pass.
+- Start: 2026-12-03 (Asia/Manila). Status: IN_PROGRESS.
+- Next: Inspect the attached result and verify the shader color pipeline, then implement the smallest focused correction.
+- Discovery: `TrackedTrackMarks` applied the per-renderer shader block only during `Awake`. Changing `treadStripeColor` on a spawned robot in Play Mode updated the Inspector field but did not refresh `_TreadStripeColor` on the runtime renderer.
+- Implementation: Added `OnValidate` sanitization and a dirty flag; material overrides are now refreshed immediately in Play Mode and retried at the start of `LateUpdate` when Inspector values change. The shared material and procedural mesh remain unchanged.
+- Validation: Runtime-refresh assertions passed; `Assembly-CSharp.csproj` and `Assembly-CSharp-Editor.csproj` built successfully with `0 Error(s)`; `git diff --check` passed with only existing line-ending warnings.
+- Validation limitation: Unity Play Mode visual verification was not relaunched because the project already has three Unity Editor processes open; the attached screenshot was used for diagnosis.
+- Result: Changing color B, stripe dimensions, softness, or blend on a robot during Play Mode now updates that robot's track-mark shader override without restarting the scene.
+- Status: COMPLETED. Completed: 2026-12-03 (Asia/Manila).
+
+## 2026-12-03 - Add texture-driven track marks - IN_PROGRESS
+- User request: Use a texture to draw the track marks because the per-robot color overrides are unreliable visually.
+- Scope: Add a small tileable track-mark texture with a brown base and black transverse tread bands, wire it through the existing `TrackedTrackMarks` owner and shader, and preserve the procedural ribbon mesh, turning stability, and 30-second fade. Keep the color path as an optional fallback.
+- Acceptance: The texture is assigned to the tracked robot mark configuration, repeats along each ribbon, renders its own brown/black pattern without runtime color blending, and managed builds/static checks pass.
+- Start: 2026-12-03 (Asia/Manila). Status: IN_PROGRESS.
+- Next: Create the texture asset, add the optional texture override, update shader sampling/UV repeat, assign the asset to all tracked prefabs, and validate imports/configuration statically.
+- Implementation: Added `Assets/Game/Content/Rendering/Textures/TrackedTrackMarks.png`, a small repeatable brown/black tread texture with transparent soft ribbon edges, plus its Unity importer metadata.
+- Implementation: Added optional `markTexture` configuration to `TrackedTrackMarks`; when assigned, the owner sets `_MainTex`, texture tiling, and `_UseMarkTexture` through the existing per-renderer `MaterialPropertyBlock`. The shader uses texture RGB/alpha directly and bypasses runtime color blending; color settings remain the fallback path.
+- Implementation: Assigned the texture to the shared material and all four tracked robot prefabs; added prefab texture assertions and updated `docs/codex-game/robot-control.md`.
+- Validation: Texture/GUID/configuration assertions passed; `Assembly-CSharp.csproj` and `Assembly-CSharp-Editor.csproj` built successfully with `0 Error(s)`; `git diff --check` passed with only existing line-ending warnings.
+- Validation limitation: Unity shader import and Play Mode visual verification were not launched because three Unity Editor processes are open for this project; no editor process was terminated.
+- Result: Track marks now have a texture-driven brown/black appearance that does not depend on the unreliable per-robot color blend path, while preserving the procedural ribbon geometry and 30-second fade.
+- Status: COMPLETED. Completed: 2026-12-03 (Asia/Manila).
+
+## 2026-12-03 - Diagnose missing edited track texture - IN_PROGRESS
+- User report: After repainting the track-mark texture, it stopped appearing in the generated track marks.
+- Scope: Validate the edited PNG format/dimensions/alpha, Unity texture importer settings, material/prefab GUID references, and the texture-mode shader path. Change only the smallest root-cause configuration or code needed.
+- Acceptance: The edited texture remains visible in texture mode after Unity reimports it, all references remain valid, and builds/static checks pass.
+- Start: 2026-12-03 (Asia/Manila). Status: IN_PROGRESS.
+- Discovery: The edited PNG is a valid 64x32 RGBA texture with visible alpha pixels; its importer metadata and GUID are intact, and the material plus all four tracked prefabs still reference the same asset.
+- Discovery: Texture-mode mesh vertices were still multiplying the texture alpha by each robot's `markColor.a`, so repainting or changing that color could make an otherwise valid texture appear missing.
+- Implementation: Texture-mode samples now use the texture alpha for visibility while retaining the procedural 30-second fade; the procedural color fallback keeps its original opacity behavior.
+- Validation: Texture/GUID/reference assertions passed; `Assembly-CSharp.csproj` and `Assembly-CSharp-Editor.csproj` built successfully with 0 errors; targeted `git diff --check` passed.
+- Validation limitation: Unity Play Mode visual verification was not relaunched because three Unity Editor processes are open for this project; no editor process was terminated. The full diff check still reports an existing trailing-space warning at `TZ-18.prefab:3161`.
+- Result: Repainted track textures no longer depend on the robot's color alpha and remain visible after Unity reimports the PNG, provided the PNG itself has non-transparent pixels.
+- Status: COMPLETED. Completed: 2026-12-03 (Asia/Manila).
+
+## 2026-12-03 - Reproduce missing track texture in Unity - IN_PROGRESS
+- User report: The previous code fix did not restore the track marks; the texture is still not visible.
+- Scope: Reproduce the issue in the open Unity Editor/Play Mode, inspect the live renderer material, shader, mesh, texture reference, and console state, then fix the actual failing runtime path.
+- Acceptance: Track marks are visibly rendered in Unity with the edited texture, the live renderer has the expected material/texture state, and focused validation passes.
+- Start: 2026-12-03 (Asia/Manila). Status: IN_PROGRESS.
+- Next: Verify the live Unity state before changing more code.
+
+## 2026-12-03 - Fix TrackedTrackMarks compilation errors - IN_PROGRESS
+- User report: `TrackedTrackMarks.cs` fails to compile with CS0106 on private methods and CS1513 for a missing closing brace.
+- Scope: Remove the temporary runtime diagnostics that broke parsing, preserve the tracked animator fallback and prefab wiring fix, then build and verify in Unity using `W` movement.
+- Acceptance: `TrackedTrackMarks.cs` compiles with zero errors, no temporary diagnostics remain, and Play Mode verification uses `W` to confirm visible track marks.
+- Start: 2026-12-03 (Asia/Manila). Status: IN_PROGRESS.
+- Next: Remove the malformed diagnostic block, build, then test movement in Unity with `W`.
+- Discovery: The CS0106/CS1513 cascade came from temporary runtime logging inserted into `LateUpdate`; escaped quotes inside the interpolated diagnostic string confused the parser.
+- Implementation: Removed `_runtimeStateLogged` and both temporary diagnostic log blocks from `TrackedTrackMarks.cs`; retained the animator fallback and TZ-18 serialized reference fix.
+- Validation: `Assembly-CSharp.csproj` and `Assembly-CSharp-Editor.csproj` both build successfully with 0 errors; only pre-existing dependency/obsolete API warnings remain.
+- Validation: Unity Play Mode was launched, `TZ-18` was spawned, and movement was tested with `W`; two continuous textured track ribbons with transverse tread stripes were visibly rendered behind the robot.
+- Result: The compile cascade is fixed and the tracked-mark runtime path is visually confirmed in Unity after the animator reference fix.
+- Status: COMPLETED. Completed: 2026-12-03 (Asia/Manila).
+
+## 2026-12-03 - Trim tracked mark implementation - IN_PROGRESS
+- User request: Remove unnecessary code left from the iterative track-mark implementation and keep only the final working solution for one last test.
+- Scope: Audit the tracked-mark owner, shader, material, texture, prefabs, tests, and docs; remove dead fallback/configuration paths only when the final texture-driven procedural ribbon still works for all tracked robots.
+- Acceptance: No temporary diagnostics or unused implementation paths remain, required serialized texture/material references stay valid, both builds pass, and Unity Play Mode is rechecked with `W`.
+- Start: 2026-12-03 (Asia/Manila). Status: IN_PROGRESS.
+- Next: Audit current tracked-mark files and references before deleting anything.
+- Discovery: The texture path bypassed the old color/procedural shader controls; `textureRepeatDistance` also cancelled mathematically between mesh UVs and shader scale, so it was redundant.
+- Implementation: Removed old color A/B fields, procedural stripe shader properties, texture-mode switch, runtime material fallback, redundant texture repeat distance, and stale prefab/material serialization. Preserved texture period, ribbon width, lifetime fade, turn-safe mesh generation, shared material, and per-prefab texture references.
+- Validation: No stale color/procedural symbols remain in the tracked-mark owner, shader, material, tests, four IA tracked prefabs, or robot-control documentation; the material now contains only the texture and overall color/opacity settings; all four prefabs retain `markLifetime: 30`, texture period settings, texture, and shared material references.
+- Validation: Both managed C# projects build with 0 errors after cleanup; only pre-existing dependency/obsolete API warnings remain. Targeted diff check is clean after removing the TZ-18 trailing space.
+- Validation limitation: Unity Play Mode reloaded the simplified shader/material and spawned `TZ-18` successfully. The Computer Use API only provides a key press, not a held-key action; repeated automated `W` presses did not move the robot in this final run, so post-cleanup trail visibility is left for the user's manual held-`W` check. The scene remains open with the spawned robot ready for that test.
+- Result: The final implementation keeps only the texture-driven ribbon mesh, texture period controls, fade, turn-safe sampling, and required prefab/material wiring.
+- Status: IN_PROGRESS. Next: User manually holds `W` in the already-open Unity Game View for the final visual confirmation.
+
+## 2026-12-03 - Emit track marks during inertial movement - IN_PROGRESS
+- User report: Track marks stop immediately when movement input is released even though the tracked robot continues moving by inertia.
+- Scope: Make emission depend on actual vehicle displacement/speed rather than `inputManager.AnimMove`, while retaining no new samples once the robot is fully stopped.
+- Acceptance: During inertial movement, new track samples continue; when actual displacement falls below the threshold, sampling stops; builds/static checks pass and Unity behavior is checked with W.
+- Start: 2026-12-03 (Asia/Manila). Status: IN_PROGRESS.
+- Next: Inspect vehicle movement/velocity state and the tracked-mark sampling owner before patching.
+- Discovery: The owner gated all sampling on `vehicleRoot.inputManager.AnimMove`, while existing `ShouldAppendCurrentSample` already compares actual world-space track positions using `minVertexDistance`.
+- Implementation: Removed input-based emission and the obsolete `movementThreshold` field from the owner and four IA prefabs. Sampling now runs whenever the client track renderers can be sampled; new points are added only after actual track displacement reaches `minVertexDistance`. A single stationary bootstrap sample keeps the mesh hidden until two points exist.
+- Validation: No stale `movementThreshold`, `ShouldEmitTrails`, or `inputManager.AnimMove` references remain in the tracked-mark owner, tests, prefabs, or mechanic documentation; `git diff --check` passes.
+- Next: Build runtime/editor assemblies and attempt the Unity W/inertia check.
+- Validation: `dotnet build Assembly-CSharp.csproj --no-restore --nologo --verbosity:minimal /p:UseSharedCompilation=false` passed with 0 errors; `dotnet build Assembly-CSharp-Editor.csproj --no-restore --nologo --verbosity:minimal /p:UseSharedCompilation=false` passed with 0 errors; stale-reference scan and `git diff --check` passed.
+- Validation limitation: Unity was open in Play Mode and the W check was started, but Computer Use was stopped by the user's physical `Escape` key before a movement/inertia visual result could be confirmed. No claim of visual confirmation is made.
+- Result: Track marks now follow actual track-renderer displacement during inertia and stop adding samples when the robot stops; the old input threshold and prefab serialization were removed.
+- Status: COMPLETED. Remaining limitation: perform one manual Play Mode check by holding `W`, releasing it during inertia, and confirming marks continue until full stop.
