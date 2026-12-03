@@ -6590,6 +6590,30 @@ The persistent task journal workflow is installed. Future tasks must start with 
 - Result: All four registered Iron Alliance tracked robots now emit paired ground marks while their tracked movement input is active. Marks are world-space, smoothly fade with `SmoothStep`, disappear at 30 seconds, and are bounded/cleaned up without changing `RobotEngineAudio` or movement ownership.
 - Status: COMPLETED. Completed: 2026-12-03 (Asia/Manila).
 
+## 2026-12-03 - Add X/Z spawn offset for walker footprints - COMPLETED
+- User request: Add an Inspector-configurable `Vector2` offset on X/Z so each walker footprint can be shifted from the foot center.
+- Scope: Extend the existing `WalkerFootMarks` presentation owner and serialize the setting on all four registered Nova walker prefabs; preserve Y-only contact timing, one mark per foot contact, texture/mesh rendering, and removed directional offsets.
+- Acceptance: Inspector exposes one X/Z spawn offset; the offset follows the robot's local axes and affects the sampled footprint ground point; all walker prefabs contain the setting; managed builds, focused checks, and diff validation pass.
+- Start: 2026-12-03 (Asia/Manila). Status: IN_PROGRESS.
+- Next: Inspect current pose sampling/tests, then add the local X/Z offset and validate serialization and builds.
+- Discovery: The existing ground raycast already provides the contact point and normal. A second raycast is unnecessary; the configurable offset can be transformed through the moving `objectMover` axes and projected onto the sampled ground plane.
+- Implementation: Added serialized `markSpawnOffsetXZ` to `WalkerFootMarks`; Vector2 X maps to robot local X and Vector2 Y maps to robot local Z. The offset shifts only the stored spawn position, while Y-only contact detection still uses the original foot raycast. Serialized neutral defaults were added to all four registered Nova walker prefabs, with focused prefab coverage and mechanic documentation updated.
+- Validation: `Assembly-CSharp.csproj` and `Assembly-CSharp-Editor.csproj` both built with 0 errors; all four prefab serialization checks found one `markSpawnOffsetXZ` field with zero defaults; `git diff --check` passed. Existing Unity warnings remain unrelated.
+- Result: Each walker now exposes a local X/Z footprint spawn offset. Adjusting `markSpawnOffsetXZ.x` moves marks along robot local X; adjusting `markSpawnOffsetXZ.y` moves them along robot local Z, without changing foot contact timing or adding another raycast.
+- Status: COMPLETED. Completed: 2026-12-03 (Asia/Manila).
+
+## 2026-12-03 - Restore walker footprint emission after contact timing regression - COMPLETED
+- User report: After splitting contact timing by movement mode, walker footprints disappeared completely.
+- Scope: Diagnose and repair `WalkerFootMarks` emission without restoring removed directional offsets; preserve Y-only contact timing, one mark per airborne-to-ground contact, separate walk/turn times, and four prefab configs.
+- Acceptance: Moving and turning walkers emit marks again; stopped walkers do not emit; no offset fields return; managed builds and focused validation pass.
+- Start: 2026-12-03 (Asia/Manila). Status: IN_PROGRESS.
+- Next: Trace why movement mode/contact pending is never armed, then patch and validate.
+- Discovery: `WalkerFootMarks` is attached to the prefab root, but `VehicleMovementController` and its `CharacterController` are on the child `objectMover`; sampling the presenter object's transform always reported no movement or turn.
+- Implementation: `SampleMovementMode` now samples `vehicleRoot.objectMover.transform` when available, matching the transform already used by `WalkerAnimationController` for speed detection. The contact timers and Y-only grounding rules remain unchanged.
+- Validation: `Assembly-CSharp.csproj` and `Assembly-CSharp-Editor.csproj` both built with 0 errors; `git diff --check` passed. Unity Play Mode launched without compile/runtime errors, but the current scene contained no spawned robot, so holding `W` could not provide a visual footprint check.
+- Result: Movement and turn detection now reads the transform that actually moves in all four walker prefabs, restoring the contact state machine's ability to arm and stamp marks while preserving the requested Y-only contact timing and removed offsets.
+- Status: COMPLETED. Completed: 2026-12-03 (Asia/Manila).
+
 ## 2026-12-03 - Prototype TrailRenderer caterpillar tracks - IN_PROGRESS
 - User request: Replace the current track-mark prototype with `TrailRenderer` and configure it so the trails follow robot turns without breaking.
 - Scope: Modify the existing tracked-track presentation owner, keep the effect client-only and movement-driven, configure two trails per tracked robot, and preserve the 30-second fade behavior.
@@ -6798,3 +6822,60 @@ The persistent task journal workflow is installed. Future tasks must start with 
 - Validation limitation: Unity was open in Play Mode and the W check was started, but Computer Use was stopped by the user's physical `Escape` key before a movement/inertia visual result could be confirmed. No claim of visual confirmation is made.
 - Result: Track marks now follow actual track-renderer displacement during inertia and stop adding samples when the robot stops; the old input threshold and prefab serialization were removed.
 - Status: COMPLETED. Remaining limitation: perform one manual Play Mode check by holding `W`, releasing it during inertia, and confirming marks continue until full stop.
+
+## 2026-12-03 - Add footstep marks for walking robots - IN_PROGRESS
+- User request: Implement ground marks for walking robots using the same actual-movement and fading principle as tracked robots, and generate a cross-shaped texture for later user tuning.
+- Scope: Identify the focused walking-robot animation/presentation owner, add a separate lightweight procedural footprint-mark owner where the responsibility is not tracked-tread-specific, wire the required configuration to registered walking robots, and add a project texture placeholder with Unity metadata.
+- Acceptance: Walking robots leave repeated cross-shaped footprint marks while moving, marks continue during inertial movement and stop when the robot fully stops, each mark fades over 30 seconds, the texture is editable/configurable, ownership is documented, and builds/static validation pass.
+- Start: 2026-12-03 (Asia/Manila). Status: IN_PROGRESS.
+- Next: Inspect walking robot owners, registered prefabs, and the existing tracked-mark implementation before selecting the smallest compatible design.
+- Discovery: Four active Nova Syndicate walking prefabs (`N-16 Whitecap`, `Cormorant 8C`, `ARGUS-7B`, and `N-17`) already use `WalkerAnimationController` with serialized left/right foot transforms. The controller owns animation/audio and exposes no footprint-mark output, so a separate client presentation owner is appropriate.
+- Decision: Add one `WalkerFootMarks` owner beside the existing walker controller. It will sample the two actual foot transforms against the ground, place a bounded quad per grounded foot after real foot displacement, and keep emission independent from movement input so inertial root motion remains covered.
+- Next: Implement the focused owner and a transparent cross-mark material/texture asset.
+- Implementation: Added `Assets/Game/Scripts/Gameplay/Robots/t1/WalkerFootMarks.cs`, a bounded world-space quad mesh owner with per-foot ground raycasts, contact/displacement sampling, 30-second smooth fade, no input dependency, and per-prefab texture/size/lifetime controls.
+- Implementation: Added `WalkerFootMarks.shader`, `WalkerFootMarks.mat`, and a transparent 128x128 `WalkerFootMarkCross.png` placeholder; assigned all three refs/settings to the four Nova walker prefabs.
+- Implementation: Added `Assets/Editor/WalkerFootMarksEditModeTests.cs` and documented the ownership boundary in `docs/codex-game/robot-control.md`.
+- Next: Validate texture metadata, prefab wiring, managed builds, and Unity import/runtime behavior.
+- Validation: Generated `WalkerFootMarkCross.png` is a valid 128x128 RGBA texture with non-zero alpha; static prefab/reference assertions passed for all 4 Nova walking robots; `git diff --check` passed.
+- Validation: `dotnet build Assembly-CSharp.csproj --no-restore --nologo --verbosity:minimal /p:UseSharedCompilation=false` and `dotnet build Assembly-CSharp-Editor.csproj --no-restore --nologo --verbosity:minimal /p:UseSharedCompilation=false` both passed with 0 errors; only pre-existing dependency/obsolete API warnings remain.
+- Validation limitation: Unity Play Mode visual verification was not relaunched because Unity Editor processes for this project are already open; no editor process was terminated. The generated texture was visually inspected directly.
+- Result: Walking robots now have bounded, configurable, texture-driven footprint marks based on actual foot movement/contact, with inertial movement coverage and 30-second smooth fading. All four active Nova walking prefabs are configured with the shared placeholder texture/material.
+- Status: COMPLETED. Completed: 2026-12-03 (Asia/Manila).
+
+## 2026-12-03 - Make walker marks one footprint per step - IN_PROGRESS
+- User request: Replace walking-robot strip-like marks with one footprint per stable footstep; do not emit continuous bands like tracks or wheels. A mark should be placed where the foot firmly contacts the ground during movement. Implement and test using held `W`; if held-key automation is unavailable, add/use focused tests or another deterministic validation path.
+- Scope: Modify the existing `WalkerFootMarks` presentation owner and its texture/mesh sampling so each foot produces at most one mark per planted contact, remains independent from input for inertial movement, and fades using the existing lifetime. Preserve per-walker configuration and shared editable texture/material assets.
+- Acceptance: No repeated strip while a foot is planted; each new grounded foot contact creates one mark at the actual foot position/orientation; marks do not appear while the robot is fully stopped; runtime/editor builds pass; focused tests cover contact de-duplication and teardown-safe behavior; Unity `W` test is attempted or its limitation is documented.
+- Start: 2026-12-03 (Asia/Manila). Status: IN_PROGRESS.
+- Next: Inspect the current foot-state and mark-emission logic, then update it to a planted-contact state machine before validating movement and builds.
+- Discovery: `WalkerFootMarks.ProcessFoot` currently appends while a grounded foot moves farther than `minimumMarkDistance`, which creates a strip during one planted phase. `WalkerAnimationController` already exposes the actual left/right foot transforms and its stopped-foot grounding path only changes height, so footprint emission can be driven by grounded contact transitions plus horizontal ground-position movement.
+- Decision: Replace distance-based repeated sampling with a per-foot contact state machine. A foot arms after it becomes airborne, accumulates a short stable-ground interval, and emits at most one mark for that contact; initial already-grounded feet and stopped vertical settling do not emit marks.
+- Implementation: Replaced distance-based strip emission with a per-foot airborne-to-stable-ground state machine; each foot emits at most one cross footprint per planted contact, uses horizontal movement to reject stopped settling, and remains independent from input so inertial movement is covered. Added configurable `minimumStableContactTime` and updated all four walker prefabs.
+- Validation: Focused `WalkerFootMarksEditModeTests` passed in Unity Test Runner (2/2); the full EditMode run reported 63 passed and 4 failures in unrelated existing test groups (`ButtonComponent`, `ClientLocalization`, `RAV`, and `WheelSuspension`). `git diff --check` passed; both managed C# builds passed with 0 errors.
+- Validation limitation: Unity Play Mode spawned `Cormorant 8C` and showed the runtime `Walker Foot Marks` object without console errors. Repeated `W` presses could not hold the Windows key, so the robot stayed at `0 km/h`; held-W visual movement was not confirmed. Focused tests provide the deterministic validation path requested.
+- Result: Walking robots now place one texture-driven mark where each foot establishes a moving grounded contact, with no continuous strip while planted and the existing smooth fade/lifetime behavior.
+- Status: COMPLETED. Completed: 2026-12-03 (Asia/Manila).
+
+## 2026-12-03 - Tune walker footprint direction offsets and size - IN_PROGRESS
+- User request: Add configurable local Z offsets for footprints while the walker moves forward and backward, plus a footprint size parameter, so marks align with the actual stable foot placement in both travel directions.
+- Scope: Extend the existing `WalkerFootMarks` presentation owner and its four walker prefab configurations without adding a parallel transform writer. Preserve the one-mark-per-foot-contact state machine and texture-driven rendering.
+- Acceptance: Inspector exposes forward/backward Z offsets and footprint size; the selected offset follows the robot's local travel direction; generated quads use the configured size without changing contact detection; focused tests and managed builds pass; prefab wiring remains valid.
+- Start: 2026-12-03 (Asia/Manila). Status: IN_PROGRESS.
+- Next: Inspect the current mark pose/quad sizing and prefab serialization, then add direction-aware offset and size settings with focused coverage.
+- Discovery: `VehicleMovementController.CurrentForwardSpeed` is server-side state, so the client footprint presenter cannot depend on it for direction. The existing owner already has the actual walker root and foot pose, making root horizontal displacement the correct client-side direction signal.
+- Implementation: Added configurable `forwardZOffset`, `backwardZOffset`, and uniform `markSize` to `WalkerFootMarks`; offsets apply along the projected foot-forward axis with automatic sign reversal for backward travel. All four registered Nova walker prefabs now serialize the new settings with neutral defaults, and the mechanic documentation describes the behavior.
+- Validation: Added focused assertions for forward/backward/neutral offset resolution and prefab serialization. `git diff --check` passed; `Assembly-CSharp.csproj` and `Assembly-CSharp-Editor.csproj` both built with 0 errors. Unity Test Runner shows `WalkerFootMarksEditModeTests` green with 2 tests; the previously observed full-suite failures remain in unrelated test groups.
+- Result: The Inspector now lets the user tune forward and backward footprint placement independently plus a uniform footprint size multiplier, without changing one-mark-per-step emission or 30-second fading.
+- Status: COMPLETED. Completed: 2026-12-03 (Asia/Manila).
+## 2026-12-03 - Split walker contact timing by movement mode - IN_PROGRESS
+- User request: Remove forward/backward footprint offsets. Add separate contact times for forward/backward walking and turning. Count contact only on Y: a foot held down at ground for the configured time emits one mark.
+- Scope: Update existing `WalkerFootMarks` owner, preserve one mark per foot contact, keep `markSize`, remove offset serialization/logic from all four walker prefabs, update focused tests/docs.
+- Acceptance: no forward/backward offset fields or position shifts remain; Inspector exposes walking and turning contact times; X/Z foot sliding does not reset contact timer; one mark per planted contact; mode selected from actual root translation/rotation; focused tests/builds pass.
+- Start: 2026-12-03 (Asia/Manila). Status: IN_PROGRESS.
+- Next: Inspect current contact state and root movement/rotation sampling, then implement the Y-only contact timer split.
+- Discovery: The previous implementation used horizontal foot displacement as an additional stamp condition and shifted the final mark along the projected foot-forward axis. The client can classify the action without input by comparing the root's horizontal displacement and yaw delta between `LateUpdate` samples.
+- Implementation: Removed `forwardZOffset`, `backwardZOffset`, and all directional mark-position shifting. Replaced `minimumStableContactTime` with `forwardBackwardContactTime` and `turnContactTime`; contact grounding now compares only foot Y against the raycast hit Y, while the ground normal remains used for mark placement. A foot still emits once per airborne-to-ground contact, and stopped roots do not start new pending contacts.
+- Implementation: Added root movement-mode sampling: horizontal translation selects forward/backward timing, in-place yaw rotation selects turn timing, and no movement prevents stamping. Updated all four walker prefabs, focused assertions, and `docs/codex-game/robot-control.md`.
+- Validation: `git diff --check` passed; `Assembly-CSharp.csproj` and `Assembly-CSharp-Editor.csproj` both built with 0 errors. Unity Test Runner opened successfully, but its UI Toolkit controls were not exposed to the automation accessibility tree, so no new focused Unity test result is claimed for this change.
+- Result: Inspector configuration now contains separate walk/turn contact times, footprint size remains available, directional offsets are gone, and X/Z foot sliding no longer affects the contact timer.
+- Status: COMPLETED. Completed: 2026-12-03 (Asia/Manila).
