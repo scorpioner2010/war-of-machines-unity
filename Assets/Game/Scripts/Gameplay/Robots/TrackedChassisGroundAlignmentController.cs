@@ -98,7 +98,7 @@ namespace RAV.Scripts.Gameplay.Robots
         public float maximumSimulationStep = 0.05f;
 
         [Header("Alignment diagnostics")]
-        public bool enableFileDiagnostics = true;
+        public bool enableFileDiagnostics = false;
 
         [Min(0f)]
         public float diagnosticSampleInterval;

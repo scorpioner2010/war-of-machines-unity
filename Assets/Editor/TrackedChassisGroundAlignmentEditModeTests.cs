@@ -57,6 +57,7 @@ namespace RAV.Tests.Editor
                 Assert.That(newAlignment.alignmentTarget, Is.Not.Null, prefabPath);
                 Assert.That(newAlignment.bodySwayController, Is.Not.Null, prefabPath);
                 Assert.That(newAlignment.applyVerticalCorrection, Is.False, prefabPath);
+                Assert.That(newAlignment.enableFileDiagnostics, Is.False, prefabPath);
                 Assert.That(oldAlignment, Is.Not.Null, prefabPath);
                 Assert.That(oldAlignment.enabled, Is.False, prefabPath);
 

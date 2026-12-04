@@ -102,7 +102,7 @@ Current owner scripts:
   - Shared tracked-robot replacement for the legacy single-circle alignment. Tracked prefabs disable the legacy controller and use this focused owner instead.
   - Casts from five explicit child GameObjects and fits their contacts to a world ground plane for the visual Root rotation. Vertical correction is opt-in only; the tracked prefabs keep it disabled because Root is not a shared pivot for the hull and turret branches.
   - Keeps support points editable as prefab transforms, smooths rotation independently, and never writes the networked chassis, movement `CharacterController`, or turret `Body`.
-  - File diagnostics are enabled by default for alignment investigation. Each runtime instance writes JSONL samples to the Windows Desktop as `RAV_TrackedAlignment_*.jsonl`; `alignment_jerk` records include support hits, ground normal/distance changes, desired/applied rotations, and the detected discontinuity reason.
+  - File diagnostics are disabled by default and are opt-in for temporary alignment investigations. When enabled, a runtime instance writes JSONL samples to the Windows Desktop as `RAV_TrackedAlignment_*.jsonl`; `alignment_jerk` records include support hits, ground normal/distance changes, desired/applied rotations, and the detected discontinuity reason.
 - `Assets/Game/Scripts/Gameplay/Robots/VehicleBodySwayController.cs`
   - IA tracked-robot presentation component placed on the main prefab root and referenced by `VehicleRoot.bodySwayController`.
   - Runs only for the local gameplay owner (`VehicleRoot.IsOwner` and not `IsMenu`). Remote players and bots return the identity rotation offset, so their local clients do not simulate body sway.

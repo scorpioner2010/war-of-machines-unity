@@ -1426,7 +1426,7 @@ MonoBehaviour:
   positionLerpSpeed: 10
   rotationLerpSpeed: 10
   maximumSimulationStep: 0.05
-  enableFileDiagnostics: 1
+  enableFileDiagnostics: 0
   diagnosticSampleInterval: 0
   diagnosticJerkAngleThreshold: 2
   diagnosticJerkNormalThreshold: 2
