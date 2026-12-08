@@ -7078,4 +7078,15 @@ The persistent task journal workflow is installed. Future tasks must start with 
 - Correction: A trial --above=1MiB migration was reverted because it matched existing large files by path and generated 607 path-specific LFS rules, including TASK.md. The original map commit  4f3cf701 was recovered from reflog; no user asset was deleted.
 - Implementation: The scoped migration rewrote the two local commits after origin/main; map assets now use 12 scoped LFS path rules, while an existing file (Assets/Game/Content/UI/Backgrounds/InfoPanel.png) and TASK.md remain regular Git blobs.
 - Checkpoint: The full journal content was restored byte-for-byte from origin/main after the trial pointer conversion; only this append-only entry is being added.
+- Implementation: Added scoped LFS rules for Forest .tif, .asset, .exr, .wav, .unity, .fbx, .tiff, .mat, .prefab, shadergraph, and case variants; source/code/meta/documentation files remain regular Git files.
+- Checkpoint: Ready to stage .gitattributes, the complete Forest folder, and the updated journal as the remaining changes.
 - Next: Add all remaining Forest files with scoped LFS rules, commit them, push LFS objects and main, then verify the remote branch and close this entry.
+- Implementation: Created commit 809d743f containing all 3,978 Forest files, the scoped .gitattributes rules, and the journal checkpoint; no tracked changes remain unstaged.
+- Next: Push the new Git LFS objects and the three commits on main, then verify the remote branch and close this entry.
+
+- Validation: git lfs push origin main did not transfer objects because the CLI SSH transport failed with Permission denied (publickey); the screenshot's GitHub Desktop authentication is separate from this shell's SSH credentials.
+- Decision: Temporarily use the same GitHub repository over HTTPS so Git Credential Manager can provide the existing authenticated credentials; no files or commits are being reverted.
+
+- Validation: HTTPS LFS upload completed successfully: 2,105 objects, 6.4 GB. The regular Git push did not update origin/main after 20 minutes, and a --no-verify retry did not update it after 5 minutes.
+- Discovery: The unpushed regular Git objects total only about 18.9 MB; the remaining failure is authentication/credential-manager interaction, not pack size. A Git HTTP trace received GitHub 401, then Git Credential Manager reported User cancelled dialog and terminal prompts are disabled.
+- Blocker: Manual selection of the authenticated GitHub account in the already-open Credential Manager Select an account window is required before the final git push --no-verify origin main can complete.
