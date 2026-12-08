@@ -7094,3 +7094,36 @@ The persistent task journal workflow is installed. Future tasks must start with 
 - Result: Migrated the oversized new Unity binary assets to scoped Git LFS, uploaded 2,105 LFS objects totaling 6.4 GB, committed all 3,978 Forest environment files and remaining changes, and pushed `main` successfully over HTTPS.
 - Limitation: The repository remote now uses HTTPS because the available CLI SSH key was rejected; no Unity tests were run because this task only repaired Git history and publishing.
 - Status: COMPLETED. Completed: 2026-12-08 (Asia/Manila).
+
+## 2026-12-08 � Assess nearby projectile flyby audio effect � IN_PROGRESS
+- User request: Explain whether RAV can implement a realistic projectile flyby sound that is clearly audible when a shell passes nearby and becomes quieter with distance.
+- Scope: Conceptual feasibility and implementation approach only; no Unity or audio files changed.
+- Acceptance: Confirm understanding, explain the required spatial/audio behavior, and identify the main realism constraints.
+- Start: 2026-12-08 (Asia/Manila).
+- Discovery: The effect is feasible, but perceived realism depends on the projectile trajectory's closest approach to the listener, not only the projectile's current distance.
+- Decision: A proper implementation should combine a 3D spatial flyby layer, distance-based intensity with a near-pass threshold, directional panning/Doppler, and separate projectile/explosion sounds; multiplayer delivery should target only clients near the trajectory.
+- Result: Confirmed feasibility and described the expected audio behavior, realism constraints, and focused ownership approach. No implementation files changed.
+- Validation: Conceptual review only; no Unity/audio runtime validation performed.
+- Status: COMPLETED. Completed: 2026-12-08 (Asia/Manila).
+
+## 2026-12-08 — Repair Terrain asset load errors — IN_PROGRESS
+- User request: Fix Unity load errors for three Terrain/Terrain DetailMaps assets reported as corrupted or serialized with a newer Unity version.
+- Scope: Inspect the affected assets, Unity version/serialization metadata, backups and repository history; make the smallest safe repair that preserves terrain data and does not alter unrelated project assets.
+- Acceptance: The three reported asset files are valid and loadable by the project Unity version, references remain intact, and validation documents any remaining limitation.
+- Start: 2026-12-08 (Asia/Manila). Status: IN_PROGRESS.
+- Next: inspect project instructions, affected asset contents and source-control history; repair only after identifying the actual serialization failure; validate YAML/metadata and project references.- Discovery: Unity `6000.3.13f1` is the project version. Each reported .asset is a Git LFS pointer of 132–133 bytes, while the pointer declares the original Terrain payload sizes (about 53.4 MB, 2.1 MB, and 2.1 MB).
+- Discovery: The corresponding LFS objects are not present in .git/lfs/objects; .gitattributes correctly tracks Assets/TerrainDemoScene_URP/**/*.asset. Unity is therefore attempting to parse pointer text as a native Terrain asset, producing the reported load errors.
+- Decision: Restore only the three declared LFS payloads from origin/main, then hydrate the working tree with git lfs checkout; do not rewrite YAML or regenerate terrain data.
+- Next: fetch the three exact LFS objects, checkout the working files, and validate their binary sizes/hashes and Git LFS status.- Discovery: After restoring the three reported files, 442 additional LFS pointers remain under Assets/TerrainDemoScene_URP, with about 3.84 GiB of declared payloads across terrain data, detail assets, prefabs, textures, and scene resources.
+- Decision: Hydrate the complete Assets/TerrainDemoScene_URP package from origin/main rather than leaving the same pointer-parsing failure in other scene dependencies. This changes only the working-tree representation of already tracked LFS content; Git should remain clean apart from TASK.md.
+- Next: fetch and checkout all Terrain Demo LFS payloads, then validate no pointers remain and the affected files match their declared hashes.- Implementation: Fetched and checked out all 445 LFS payloads under Assets/TerrainDemoScene_URP from origin/main (about 4.2 GB). The three reported files now contain their original payloads; no terrain YAML was rewritten and no .meta/reference files changed.
+- Validation: The three target SHA-256 values match their LFS pointer OIDs: 4e94fe106b93835fa0e88176969848eeb3da1e834cb46d26dbb168202097ffda, dcac4f80891d263eeb3ce98363e98a6dcb4c9fd52e220c25f0db658733b3e582, and 7550abfeee665f0914b447bcb8ba3c419a290bdad3d2ebc0a73d4cfa01e22b96. The detail-map files have Unity YAML headers; the large Terrain data file has the expected binary Unity payload. remaining_pointers=0, git lfs fsck --objects passed, and git status --short shows only TASK.md.
+- Result: The reported Unity errors were caused by missing Git LFS hydration, not corrupted or newer-version serialization. The complete Terrain Demo package is now hydrated for Unity 6000.3.13f1.
+- Limitation: Unity was not relaunched or batch-imported during this repair. If the open Editor still shows the old console entries, refresh/reopen the project so it reimports the restored files; those stale messages should not recur.
+- Status: COMPLETED. Completed: 2026-12-08 (Asia/Manila).
+## 2026-12-08 — Commit and push current changes — IN_PROGRESS
+- User request: Commit the current repository changes and push them to the tracked remote branch.
+- Scope: Inspect the working tree and remote state, commit only the changes currently present, push main, and verify the remote branch.
+- Acceptance: The intended current changes are committed, push completes successfully, and local main matches origin/main.
+- Start: 2026-12-08 (Asia/Manila). Status: IN_PROGRESS.
+- Next: inspect status/diff and remote tracking state; stage, commit, push, verify, then close this entry.
