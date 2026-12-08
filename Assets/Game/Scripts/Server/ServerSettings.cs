@@ -1,4 +1,6 @@
+using RAV.Scripts.API;
 using RAV.Scripts.Gameplay.Robots;
+using RAV.Scripts.ScriptableObjects;
 using UnityEngine;
 
 namespace RAV.Scripts.Server
@@ -859,6 +861,8 @@ namespace RAV.Scripts.Server
         public int maxPlayersForFindRoom = 1;
         [Tooltip("How many seconds the room waits before starting if it is not full.")]
         public int findRoomSeconds = 30;
+        [Tooltip("Optional local-only profile. It is applied only when the runtime API is local; remote servers keep the serialized settings above.")]
+        public LocalGameSettings localGameSettings;
         [Header("Bots")]
         [Tooltip("Add bots to fill the match to maxPlayersForFindRoom.")]
         public bool botsEnabled = true;
@@ -887,6 +891,7 @@ namespace RAV.Scripts.Server
         
         private void Awake()
         {
+            ApplyLocalGameSettings();
             ValidateSettings();
             In = this;
         }
@@ -919,6 +924,25 @@ namespace RAV.Scripts.Server
         public static bool AreBotsEnabled()
         {
             return In != null && In.botsEnabled;
+        }
+
+        private void ApplyLocalGameSettings()
+        {
+            if (!HttpLink.IsLocal || localGameSettings == null)
+            {
+                return;
+            }
+
+            maxPlayersForFindRoom = localGameSettings.maxPlayers;
+            findRoomSeconds = localGameSettings.matchmakingSearchSeconds;
+            botsEnabled = localGameSettings.botsEnabled;
+
+            if (matchScene == null)
+            {
+                matchScene = new MatchSceneGlobalSettings();
+            }
+
+            matchScene.matchDurationSeconds = localGameSettings.battleDurationSeconds;
         }
 
         public static string GetDefaultBotVehicleCode()

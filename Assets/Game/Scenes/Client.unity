@@ -62317,6 +62317,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   view: {fileID: 9920000004}
+  localGameSettings: {fileID: 11400000, guid: 4d0e2a3b6d2f4b6b9cc32a7d761bbf61, type: 2}
   startDelay: 0.5
   countdownSeconds: 10
   tickInterval: 1
@@ -62810,7 +62811,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c1e1f72a4f3d4e67a9d2b8c6f0e5a431, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  enableVehicleTestMode: 1
+  enableVehicleTestMode: 0
   controller: {fileID: 2000100000012}
   networkManager: {fileID: 1509948893}
   registry: {fileID: 11400000, guid: e789c05f8eea53d409cd152d7bda366e, type: 2}

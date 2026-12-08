@@ -10,6 +10,9 @@ EditorBuildSettings:
     guid: b813628accd629c458ee2dc6cbfb55d9
   - enabled: 1
     path: Assets/Game/Scenes/Map.unity
+    guid: 5c29290533e69bd468dccce1d4260955
+  - enabled: 0
+    path: Assets/Game/Scenes/Map2.unity
     guid: 59e0cd6bfcc04124fbdaf7d0692da22b
   - enabled: 1
     path: Assets/Game/Scenes/Server.unity

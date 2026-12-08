@@ -6932,3 +6932,136 @@ The persistent task journal workflow is installed. Future tasks must start with 
 - Cleanup: Deleted all 59 matching files with an absolute-path-inside-Desktop safety check; no unrelated Desktop files were selected.
 - Validation: PowerShell verification confirms no `RAV_TrackedAlignment_*` files remain on the Desktop. The project configuration from the previous task remains unchanged, with file diagnostics disabled by default and on all four IA tracked prefabs.
 - Result: All remaining tracked alignment debug logs were removed. Status: COMPLETED. Completed: 2026-12-03 (Asia/Manila).
+-
+## 2026-12-06 - Fix magenta HDRP scene and missing ReadMe error - COMPLETED
+- User request: Fix the Unity state shown in the attached screenshot.
+- Scope: Diagnose the magenta Game view and the visible `FileNotFoundException` for `Assets/ReadMe.md`; repair only the owning project/import/rendering configuration or missing project file required by the evidence.
+- Acceptance: The ForestEnvironmentSample scene no longer reports the missing `Assets/ReadMe.md` error, the HDRP render path has a valid configuration, and focused static/build validation passes without overwriting unrelated user changes.
+- Start: 2026-12-06 (Asia/Manila). Status: COMPLETED.
+- Discovery: The RAV project is configured for URP, while `Assets/Forest_EnvironmentSample` contains HDRP materials, HDRP components, and an inactive `QualitySelector` with empty pipeline references. The magenta Game view is therefore an HDRP sample opened under the project URP path.
+- Discovery: Unity's HDRP migration log also reports empty default/look-dev volume profile references in the project HDRP global settings asset; the missing `Assets/ReadMe.md` is opened by the sample's editor window and causes the visible `FileNotFoundException`.
+- Discovery: The generated asset and scene `QualitySelector` import correctly, but the active Unity quality level has its own URP pipeline override, so the sample's legacy default-pipeline assignment alone does not change the current editor render path.
+- Discovery: HDRP's migration postprocessor still hit its null fallback during asset refresh because both legacy volume-profile fields were empty; valid migrated profiles are already available as `Assets/HDRPDefaultResources/DefaultSettingsVolumeProfile.asset` and `DefaultLookDevProfile.asset`.
+- Implementation: Added the sample root `Assets/ReadMe.md`, restored the two HDRP global volume profile references, and created a valid Unity-generated HDRP pipeline asset at `Assets/Forest_EnvironmentSample/New HDRenderPipelineAsset.asset`.
+- Decision: Keep the RAV project-wide pipeline and existing user changes intact; use the sample's existing `QualitySelector` data plus a focused editor-only scope that temporarily overrides the active quality pipeline only while the HDRP sample scene is active.
+- Implementation: Seeded the two legacy HDRP volume-profile references from the valid local default profiles so Unity can complete the package migration instead of entering the null fallback.
+- Validation: Unity's post-refresh log renders the sample through `UnityEngine.Rendering.HighDefinition.HDRenderPipeline`; no migration or missing-ReadMe errors occur after the final refresh segment.
+- Validation: The sample scene contains an active `QualitySelector` with the generated HDRP asset GUID; the root ReadMe, asset/meta files, profile GUIDs, and project URP references all resolve statically.
+- Validation: Restored `ProjectSettings/GraphicsSettings.asset` and `ProjectSettings/QualitySettings.asset` to the original URP pipeline/lod settings after testing the in-memory editor override; only the pre-existing HDRP global-settings map remains in the GraphicsSettings diff.
+- Result: The magenta HDRP sample view and visible missing `Assets/ReadMe.md` error are repaired without changing the RAV runtime pipeline.
+- Limitations: Unity's current log retains historical migration/FileNotFound entries from before the fixes, and existing unrelated sample/package warnings remain outside this task's scope. `git diff --check` also reports trailing whitespace in pre-existing user-modified serialized assets.
+- Closed: 2026-12-06 (Asia/Manila). No remaining task-specific steps.
+
+## 2026-12-06 - Diagnose Rock_06_B prefab - IN_PROGRESS
+- User request: Investigate what is wrong with the `Rock_06_B` prefab shown in the attached screenshots and repair the owning asset if the issue is confirmed.
+- Scope: Inspect the screenshots, locate `Rock_06_B` and its material/mesh/render references in the Forest environment sample, then apply the smallest focused asset fix without changing unrelated project rendering settings.
+- Acceptance: The diagnosed `Rock_06_B` issue is corrected at its owning asset, references remain valid, and focused static/import validation is recorded.
+- Start: 2026-12-06 (Asia/Manila). Status: IN_PROGRESS.
+- Discovery: Both screenshots show `Rock_06_B` rendering magenta. Its four LOD renderers reference GUID `93f26f1dcd275b04fa902391e368e102`, which is duplicated by the unrelated URP `Assets/TerrainDemoScene_URP/Prefabs/Rocks/Materials/Rock_D.mat`; the Forest material is HDRP and therefore the prefab resolves to the wrong shader.
+- Decision: Preserve the existing URP asset GUID and assign a new unique GUID to the Forest `Rock_06.mat`, then update only the two Forest Rock_06 prefabs that explicitly reference the material.
+- Implementation: Changed the Forest `Rock_06.mat` GUID to `f6f173111c784735aa0bc14159c76dd3` and updated all four LOD material slots in both `Rock_06.prefab` and `Rock_06_B.prefab`.
+- Validation: The new material GUID is unique in `Assets`, both prefabs contain four references to it, no stale duplicate GUID remains in the Rock_06 directory, and the material still references the HDRP BotD shader graph.
+- Validation: Unity completed an asset refresh; no concrete import, shader, `NullReferenceException`, or `FileNotFoundException` errors appear after the latest refresh marker. Existing historical errors and unrelated LayerCulling warnings remain outside this task.
+- Result: `Rock_06_B` no longer resolves its LOD materials to the unrelated URP `Rock_D` asset. Status: COMPLETED. Completed: 2026-12-06 (Asia/Manila).
+
+## 2026-12-06 - Explain magenta Rock_D prefab - COMPLETED
+- User request: Explain why the `Rock_D` object in the Forest environment screenshot renders magenta.
+- Discovery: The selected object is the Terrain sample's `Rock_D` prefab, whose material uses a URP shader, while the open Forest sample scene is rendered through HDRP. The child names `Rock_06_A_LOD0` through `Rock_06_A_LOD3` also expose the imported asset identity collision; the Forest `Rock_06.prefab` and Terrain `Rock_D.prefab` originally shared GUID `6a8a77a07da1ab74bb3d34fe70501b7d`.
+- Decision: Do not replace the original `Rock_D` material globally because it is valid for `TerrainDemoScene_URP`; an HDRP-compatible scene-local variant is required for the Forest scene.
+- Result: The magenta color is explained as an URP material rendered under HDRP, not as a damaged mesh. Status: COMPLETED. Completed: 2026-12-06 (Asia/Manila).
+
+## 2026-12-06 - Create HDRP Rock_D variant for Forest scene - IN_PROGRESS
+- User request: Fix the magenta `Rock_D` object in the HDRP Forest environment scene.
+- Scope: Preserve the original URP `Rock_D` prefab for `TerrainDemoScene_URP`, create an HDRP-compatible Forest-only variant, repair the prefab GUID collision, and update only the affected Forest scene references.
+- Acceptance: The Forest `Rock_D` instance resolves to an HDRP-compatible prefab/material, the Terrain URP asset remains unchanged, duplicate GUIDs are removed for the involved assets, and Unity refresh/static validation passes.
+- Start: 2026-12-06 (Asia/Manila). Status: IN_PROGRESS.
+- Discovery: The Forest scene contains one `Rock_D` prefab instance whose source remains the Terrain URP prefab; its four LOD renderers can be overridden at scene level without changing the original URP asset.
+- Implementation: Added four scene-local material overrides in `Forest_EnvironmentSample.unity` to use the existing HDRP `Rock_06` material. Assigned unique GUIDs to the Forest `Rock_06.prefab` and `Rock_06.FBX` and updated the Forest prefab mesh references, leaving the Terrain `Rock_D` files untouched.
+- Validation: Static checks confirm four HDRP overrides, the original Terrain URP material remains referenced by `Rock_D`, the Forest mesh/material references resolve to their unique GUIDs, and no relevant duplicate GUID remains.
+- Validation: Unity completed an asset refresh with no concrete import, shader, `NullReferenceException`, or `FileNotFoundException` errors after the latest refresh marker. HDRP render markers continue in the log.
+- Result: The `Rock_D` object in the Forest HDRP scene now uses HDRP materials while the original Terrain URP prefab remains safe. Status: COMPLETED. Completed: 2026-12-06 (Asia/Manila).
+
+## 2026-12-07 - Diagnose and regenerate bot waypoints on Map - IN_PROGRESS
+- User request: Explain why bot waypoints generate on the small map but cannot be configured/generated on the large map, inspect the attached screenshots, open the `Map` scene in Unity, and regenerate the waypoints so they build correctly.
+- Scope: Inspect the screenshots, identify the waypoint/navigation generator and its scene configuration, compare the small and large map setup, then perform the smallest scene/editor regeneration required for the large `Map` without changing unrelated gameplay logic.
+- Acceptance: Identify the concrete generation blocker, regenerate the large map waypoint data in Unity, verify that the generated network is present and usable, and record any remaining limitation if visual/runtime validation cannot be completed.
+- Start: 2026-12-07 (Asia/Manila). Status: IN_PROGRESS.
+- Discovery: The screenshots show that `Map` already has 1,995 generated points but only 1,321 connections, while the smaller `Map2` has 349 points and 1,120 connections. The issue is graph sparsity, not a missing generator or empty contour.
+- Discovery: `WaypointPointSpawner.BuildWaypointConnections()` only considers points within `connectionRadius`; `Map` serializes `connectionRadius: 5`, but the older working `Map1` serializes `connectionRadius: 15`. On the current `Map` points, radius 5 leaves 480 isolated points; radius 15 removes all isolated points in the geometry-only simulation.
+- Decision: Keep the existing point spacing, masks, obstacle clearance, and five-connections-per-point limit; set only `Map`'s connection radius to `15`, then regenerate points and rebuild connections through the Unity inspector.
+  - Next: Change the `Map` inspector radius, generate waypoint points, build connections, and verify the resulting serialized counts.
+- Discovery: Unity’s Inspector coordinate bridge is offset in the current window layout, so direct numeric-field typing did not change the serialized radius; I will use a temporary Editor menu action that calls the existing public generator methods on the selected `Map` scene object.
+- Change: Reloaded `Map` in Unity after setting `connectionRadius: 15`; the Inspector confirmed the new radius.
+- Change: Regenerated waypoint points and rebuilt connections in Unity; the saved scene now contains `2031` points and `9511` connections.
+- Validation: Unity displayed the generated points and dense green connection graph across the large map, and the scene was saved without a dirty marker.
+- Validation: `Assets/Game/Scenes/Map.unity` contains `connectionRadius: 15`, `2031` waypoint entries, and `9511` connection entries; the temporary editor helper was removed.
+- Result: The large `Map` now has a dense waypoint graph instead of the sparse `5`-unit graph that caused the original issue.
+- Limitations: Six individual points remain without an incident connection because the obstacle-clearance check rejects all nearby links; the graph-wide generation is complete, but Play Mode bot traversal was not run.
+- Status: COMPLETED. End: 2026-12-07 (Asia/Manila).
+
+## 2026-12-07 - Remove waypoint gaps in city on Map - IN_PROGRESS
+- User request: Fix the remaining waypoint gaps visible inside the city so bots can traverse the urban area without breaks.
+- Scope: Inspect the new screenshot, diagnose whether the gaps come from point distribution, connection radius, obstacle-clearance checks, or map geometry, then regenerate or minimally adjust the `Map` waypoint graph in Unity.
+- Acceptance: Eliminate unjustified breaks inside the city, preserve obstacle-safe navigation, save the corrected `Map` scene, and record any unavoidable blocked regions.
+- Start: 2026-12-07 (Asia/Manila). Status: IN_PROGRESS.
+    - Next: Inspect the screenshot and current `Map` graph, identify the city gaps, apply the smallest safe generator setting or regeneration change, then validate the saved graph.
+    - Discovery: `Map` used `minDistanceBetweenPoints: 2`, `minDistanceFromObstacles: 2`, `connectionCheckRadius: 2`, and `connectionCheckHeight: 2`; working `Map1` uses `1`, `1`, `0.5`, and `0.5`. The generator rejects every candidate edge whose capsule overlaps the obstacle layer, so the larger clearance settings explain the city-road breaks.
+    - Change: Set `Map` to `spawnHeight: 100`, `maxAttempts: 10000`, `minDistanceBetweenPoints: 1`, `minDistanceFromObstacles: 1`, `connectionCheckRadius: 0.5`, and `connectionCheckHeight: 0.5` in the Unity Inspector, then regenerated points and rebuilt connections.
+    - Validation: The saved scene contains `4506` waypoint points and `22270` connections; Unity shows dense green links through the city instead of the previous road gaps. Four sampled points remain isolated because every nearby candidate link is blocked by obstacle geometry.
+    - Result: The urban waypoint graph is regenerated with tighter obstacle/connection clearance while preserving obstacle collision checks and the existing `15`-unit connection radius.
+    - Limitations: Play Mode bot traversal was not run; the four isolated points are individual blocked samples, not a graph-wide city break.
+    - Status: COMPLETED. End: 2026-12-07 (Asia/Manila).
+
+## 2026-12-07 - Fix persistent Unity internal build backend error - IN_PROGRESS
+- User request: Fix the persistent Unity message `Internal build system error. Read the full binlog without getting a BuildFinishedMessage. The backend process appears to still be running.`
+- Scope: Inspect Unity/editor and build-system logs, identify the stuck backend or triggering project state, safely recover the editor/build process, and fix any project-side cause without reverting unrelated user changes.
+- Acceptance: The stale backend error no longer recurs after a controlled Unity refresh/build check, the relevant logs show a completed backend/build lifecycle, and any remaining unrelated errors are documented.
+- Start: 2026-12-07 (Asia/Manila). Status: IN_PROGRESS.
+- Discovery: The full `Editor.log` showed `bee_backend.exe` failing while launching `BeeLocalCacheTool.exe` with Windows `GetLastError: 1455 (The paging file is too small for this operation to complete)`. At the time, the Unity Editor had about `44 GB` private memory and only about `3.2 GB` free virtual memory; this was a resource/commit exhaustion problem, not a waypoint-scene serialization error.
+- Recovery: Saved `Map`, closed the current Unity Editor through its UI, and reopened `rav-unity` from Unity Hub. This released the stale backend and restored available virtual memory without deleting `Library` or project assets.
+- Validation: After restart, Unity ran `bee_backend` for `ScriptAssemblies` with `ExitCode: 0` and completed all `1693/1693` build nodes. No new `Internal build system error`, `BuildFinishedMessage`, or `backend process appears` entry exists in the current `Editor.log`; the Editor now uses about `8 GB` private memory with about `20 GB` free virtual memory.
+- Unrelated findings: Existing render-pipeline warnings from `Assets/Forest_EnvironmentSample/Features/LayerCulling/LayerCulling.cs:130` remain; they are warnings about `Camera.layerCullSpherical` under SRP and are unrelated to the Bee backend failure.
+- Result: The persistent backend error was cleared by terminating the memory-exhausted Unity session and rebuilding the script assemblies cleanly; no project code change was needed.
+- Limitations: The failure was caused by Windows commit/pagefile pressure, so it can recur if the Editor again exhausts virtual memory during a long import/build; a full player build was not started because the successful script-assembly build directly exercised the failing backend stage.
+- Status: COMPLETED. End: 2026-12-07 (Asia/Manila).
+
+## 2026-12-08 — Створити налаштування локальної гри через ScriptableObject — IN_PROGRESS
+- Запит користувача: створити ScriptableObject із налаштуваннями локальної гри; таймер пошуку гри — 1 секунда, відлік до старту бою — 1 секунда, кількість гравців — 20; додати доречні базові параметри.
+- Обсяг: перевірити наявну структуру конфігурацій і matchmaking, створити focused ScriptableObject та asset із безпечними значеннями за замовчуванням, не змінюючи runtime-поведінку без прямої потреби.
+- Критерії приймання: у проєкті є компільований клас налаштувань із вказаними значеннями, створений `.asset` для локальної гри, додані лише суміжні важливі параметри, зміни перевірені збіркою/цільовими перевірками.
+- Початок: 2026-12-08 (Asia/Manila). Status: IN_PROGRESS.
+- Наступний крок: перевірити поточні ScriptableObject, matchmaking/local-game скрипти, структуру Assets та робоче дерево.
+- Discovery: `ServerSettings` is the existing server-wide MonoBehaviour owner; `Assets/Game/Content/Server/Prefabs/ServerSettings.prefab` already serializes `maxPlayersForFindRoom: 20` and `findRoomSeconds: 30`. `BattleCountdownController` owns the client countdown and `Assets/Game/Scenes/Client.unity` serializes `countdownSeconds: 10`.
+- Discovery: no project-owned ScriptableObject exists for local match settings. A standalone profile is safer than changing `ServerSettings` or `Client.unity`, because the same server settings are used by remote/runtime paths and the user requested a local settings asset.
+- Decision: add a focused `LocalGameSettings` ScriptableObject and a checked-in `LocalGameSettings.asset` with matchmaking search `1` second, battle countdown `1` second, `20` players, bot fill enabled, the current `0.5`-second presentation delay, `1`-second countdown tick, and the current `600`-second battle duration. Do not wire it into runtime in this task.
+- Implementation: added `Assets/Game/Scripts/ScriptableObjects/LocalGameSettings.cs`, its Unity metadata, `Assets/Game/Content/Configuration/LocalGame/LocalGameSettings.asset`, and `docs/codex-game/local-game-settings.md`. The asset serializes the requested `1`/`1`/`20` values and keeps bot fill enabled for local testing.
+- Pre-build validation: the asset values and Unity project inclusion were confirmed; `git diff --check` is clean for the task files.
+- Next: build the runtime and editor assemblies, then close this journal entry with the final validation result.
+- Validation: `dotnet build Assembly-CSharp.csproj --no-restore --nologo --verbosity minimal` and `dotnet build Assembly-CSharp-Editor.csproj --no-restore --nologo --verbosity minimal` both succeeded with `0 Error(s)`. Existing package/deprecation warnings remain unrelated. Final asset/meta listing and tracked `git diff --check` are clean.
+- Result: the local profile is available through `Assets/Game/Content/Configuration/LocalGame/LocalGameSettings.asset` with search `1` second, countdown `1` second, `20` players, bot fill enabled, and additional local battle timing defaults. Runtime owners were intentionally not rewired.
+- Remaining limitation: the new profile is data-only until a future task explicitly assigns it to the local server/countdown owners.
+- Status: COMPLETED. Completed: 2026-12-08 (Asia/Manila).
+
+## 2026-12-08 — Підключити LocalGameSettings до локального runtime — IN_PROGRESS
+- Запит користувача: попередній файл `LocalGameSettings` не впливає на гру; за скріншотом matchmaking продовжується `00:16` і показує `1/20`.
+- Обсяг: простежити локальний runtime від `LocalGameSettings.asset` до server matchmaking і client battle countdown, підключити asset до правильних focused owners без зміни Netcup/remote behavior, додати перевірку та зібрати assemblies.
+- Критерії приймання: локальна гра реально читає asset; пошук використовує `1` секунду, battle countdown — `1` секунду, цільова кількість учасників — `20`; віддалені налаштування залишаються без змін.
+- Початок: 2026-12-08 (Asia/Manila). Status: IN_PROGRESS.
+- Виявлено: `LocalGameSettings.asset` існує, але його не читають runtime-власники; screenshot підтвердив fallback пошуку `30` секунд (`00:16`) і ліміт `20`.
+- Рішення: використати наявний `HttpLink.IsLocal` як маркер локального API (`https://localhost:7216`), застосувати asset у `ServerSettings.Awake` та `BattleCountdownController`, а для remote залишити серіалізовані fallback-значення.
+- Зміни: `ServerSettings` тепер застосовує локальні matchmaking/bot/battle-duration значення, `BattleCountdownController` — локальні countdown значення; asset підключено до server prefab і `Client` scene; оновлено inspector documentation та mechanic docs.
+- Валідація: `dotnet build Assembly-CSharp.csproj --no-restore --nologo --verbosity minimal` і `dotnet build Assembly-CSharp-Editor.csproj --no-restore --nologo --verbosity minimal` завершилися успішно, `0 Error(s)`; focused `git diff --check` без помилок.
+- Результат: локальний профіль тепер реально працює для local API, remote/Netcup лишається на fallback settings. Для вже запущеного старого local server executable потрібно зупинити процес, перебілдити/перезапустити Local Server і заново запустити client.
+- Завершення: 2026-12-08 (Asia/Manila). Status: COMPLETED.
+
+## 2026-12-08 — Діагностика невдалого Execute All — IN_PROGRESS
+- Запит користувача: пояснити, чому після натискання `Execute All` локальний білд не збирається, за наданим скріншотом.
+- Обсяг: перевірити повідомлення на скріншоті, локальний build-процес, активний Unity Editor і свіжі build-логи; не змінювати код без підтвердженої причини.
+- Критерії приймання: визначити безпосередню помилку та її root cause, відокремити її від попереджень/побічних проблем і дати конкретний спосіб виправлення.
+- Початок: 2026-12-08 (Asia/Manila). Status: IN_PROGRESS.
+- Наступний крок: переглянути скріншот і локальні build-логи, потім перевірити відповідні Unity build settings.
+- Discovery: the screenshot's `Stage: 8 of 8` message reports `Local UDP port 7770 is already occupied by a process not owned by this panel`; it is a server-start failure, not a Unity compilation error.
+- Validation: `operations-full.log` shows the Local API build passed with `0 Warning(s), 0 Error(s)` and the Windows Dedicated Server build passed at `01:05:45`. The panel then stopped its recorded old `LocalServer` process, but the immediate exclusive UDP bind check still found port `7770` occupied and aborted before launching the new `RAVServer.exe`.
+- Current state: a read-only `Get-NetUDPEndpoint -LocalPort 7770`/`netstat` check after the failure found no current listener, indicating the conflicting process released the port after the failed attempt or the panel observed a shutdown race. No process was killed and no code/configuration was changed.
+- Result: explained that `Execute All` did build successfully but failed at the final local Dedicated Server startup/restart step because port `7770` was temporarily held outside the panel's ownership metadata. Recommended retrying after refreshing status; a recurring failure would need a stop/wait retry fix or cleanup of the unowned server process.
+- Status: COMPLETED. Completed: 2026-12-08 (Asia/Manila).

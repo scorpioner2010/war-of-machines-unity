@@ -1,7 +1,9 @@
 using System.Collections;
+using RAV.Scripts.API;
 using RAV.Scripts.Audio;
 using RAV.Scripts.MenuController;
 using RAV.Scripts.Networking.Lobby;
+using RAV.Scripts.ScriptableObjects;
 using RAV.Scripts.Testing;
 using RAV.Scripts.UI.HUD;
 using RAV.Scripts.UI.Loading;
@@ -12,12 +14,18 @@ namespace RAV.Scripts.Gameplay.Battle
     public class BattleCountdownController : MonoBehaviour
     {
         [SerializeField] private BattleCountdownView view;
+        [SerializeField] private LocalGameSettings localGameSettings;
         [SerializeField, Min(0f)] private float startDelay = 0.5f;
         [SerializeField, Min(1)] private int countdownSeconds = 10;
         [SerializeField, Min(0.1f)] private float tickInterval = 1f;
 
         private Coroutine _countdownRoutine;
         private bool _sceneCountdownStarted;
+
+        private void Awake()
+        {
+            ApplyLocalGameSettings();
+        }
 
         private void OnEnable()
         {
@@ -41,6 +49,18 @@ namespace RAV.Scripts.Gameplay.Battle
 
             _sceneCountdownStarted = true;
             _countdownRoutine = StartCoroutine(RunCountdown());
+        }
+
+        private void ApplyLocalGameSettings()
+        {
+            if (!HttpLink.IsLocal || localGameSettings == null)
+            {
+                return;
+            }
+
+            startDelay = localGameSettings.battleStartDelaySeconds;
+            countdownSeconds = localGameSettings.battleStartCountdownSeconds;
+            tickInterval = localGameSettings.battleCountdownTickIntervalSeconds;
         }
 
         private bool CanStartCountdown()

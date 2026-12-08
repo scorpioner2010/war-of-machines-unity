@@ -10,6 +10,8 @@ namespace Toras.Editor
         private static readonly IReadOnlyDictionary<string, string> Documentation =
             new Dictionary<string, string>
             {
+                ["localGameSettings"] =
+                    "Локальний профіль, який застосовується лише для локального API. Наприклад, asset із пошуком 1 секунда і ціллю 20 учасників не змінює віддалений Netcup-сервер.",
                 ["maxPlayersForFindRoom"] =
                     "Кількість реальних гравців для негайного старту та цільова кількість усіх учасників. Наприклад: при ліміті 20 і шести реальних гравцях сервер додасть 14 ботів, а 20 реальних гравців запускають матч одразу.",
                 ["findRoomSeconds"] =
