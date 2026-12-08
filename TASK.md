@@ -7090,3 +7090,7 @@ The persistent task journal workflow is installed. Future tasks must start with 
 - Validation: HTTPS LFS upload completed successfully: 2,105 objects, 6.4 GB. The regular Git push did not update origin/main after 20 minutes, and a --no-verify retry did not update it after 5 minutes.
 - Discovery: The unpushed regular Git objects total only about 18.9 MB; the remaining failure is authentication/credential-manager interaction, not pack size. A Git HTTP trace received GitHub 401, then Git Credential Manager reported User cancelled dialog and terminal prompts are disabled.
 - Blocker: Manual selection of the authenticated GitHub account in the already-open Credential Manager Select an account window is required before the final git push --no-verify origin main can complete.
+- Validation: After the authenticated GitHub account was selected, `git fetch origin main` confirmed that local `main` and `origin/main` match at `6ee3ba6f`; `git lfs status --porcelain` is empty.
+- Result: Migrated the oversized new Unity binary assets to scoped Git LFS, uploaded 2,105 LFS objects totaling 6.4 GB, committed all 3,978 Forest environment files and remaining changes, and pushed `main` successfully over HTTPS.
+- Limitation: The repository remote now uses HTTPS because the available CLI SSH key was rejected; no Unity tests were run because this task only repaired Git history and publishing.
+- Status: COMPLETED. Completed: 2026-12-08 (Asia/Manila).
