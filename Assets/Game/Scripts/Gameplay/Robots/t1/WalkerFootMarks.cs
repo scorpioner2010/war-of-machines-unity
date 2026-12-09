@@ -316,8 +316,9 @@ namespace RAV.Scripts.Gameplay.Robots.t1
         private bool TryGetFootPose(Transform foot, out FootPose pose)
         {
             pose = default;
-            Vector3 rayOrigin = foot.position + Vector3.up * raycastHeight;
-            float rayLength = raycastHeight + raycastDistance;
+            float scale = VehicleScaleUtility.GetUniformScale(vehicleRoot != null ? vehicleRoot.transform : transform);
+            Vector3 rayOrigin = foot.position + Vector3.up * (raycastHeight * scale);
+            float rayLength = (raycastHeight + raycastDistance) * scale;
             if (!Physics.Raycast(
                     rayOrigin,
                     Vector3.down,
@@ -341,12 +342,12 @@ namespace RAV.Scripts.Gameplay.Robots.t1
             }
 
             Vector3 worldSpawnOffset = GetMovementTransform().TransformDirection(
-                new Vector3(markSpawnOffsetXZ.x, 0f, markSpawnOffsetXZ.y));
+                new Vector3(markSpawnOffsetXZ.x * scale, 0f, markSpawnOffsetXZ.y * scale));
             worldSpawnOffset = Vector3.ProjectOnPlane(worldSpawnOffset, hit.normal);
-            pose.position = hit.point + worldSpawnOffset + hit.normal * surfaceOffset;
+            pose.position = hit.point + worldSpawnOffset + hit.normal * (surfaceOffset * scale);
             pose.normal = hit.normal;
             pose.forward = forward.normalized;
-            pose.grounded = foot.position.y - hit.point.y <= contactThreshold;
+            pose.grounded = foot.position.y - hit.point.y <= contactThreshold * scale;
             return true;
         }
 
@@ -417,9 +418,10 @@ namespace RAV.Scripts.Gameplay.Robots.t1
         private void AddMarkQuad(MarkSample mark, Color color)
         {
             int currentOffset = _vertices.Count;
+            float scale = VehicleScaleUtility.GetUniformScale(vehicleRoot != null ? vehicleRoot.transform : transform);
             Vector3 lateral = Vector3.Cross(mark.normal, mark.forward).normalized;
-            Vector3 halfLength = mark.forward * (markLength * markSize * 0.5f);
-            Vector3 halfWidth = lateral * (markWidth * markSize * 0.5f);
+            Vector3 halfLength = mark.forward * (markLength * markSize * scale * 0.5f);
+            Vector3 halfWidth = lateral * (markWidth * markSize * scale * 0.5f);
             _vertices.Add(mark.position - halfLength - halfWidth);
             _vertices.Add(mark.position - halfLength + halfWidth);
             _vertices.Add(mark.position + halfLength + halfWidth);

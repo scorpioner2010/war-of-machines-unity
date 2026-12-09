@@ -1104,8 +1104,7 @@ Shader "Toby Fredson/The Toby Foliage Engine/(TTFE) Grass Foliage"
 				#endif
 
 				#ifdef _WRITE_RENDERING_LAYERS
-					uint renderingLayers = GetMeshRenderingLayer();
-					outRenderingLayers = float4( EncodeMeshRenderingLayer( renderingLayers ), 0, 0, 0 );
+					outRenderingLayers = float4( EncodeMeshRenderingLayer(), 0, 0, 0 );
 				#endif
 
 				return color;
@@ -3610,8 +3609,7 @@ Shader "Toby Fredson/The Toby Foliage Engine/(TTFE) Grass Foliage"
 				#endif
 
 				#ifdef _WRITE_RENDERING_LAYERS
-					uint renderingLayers = GetMeshRenderingLayer();
-					outRenderingLayers = float4(EncodeMeshRenderingLayer(renderingLayers), 0, 0, 0);
+					outRenderingLayers = float4(EncodeMeshRenderingLayer(), 0, 0, 0);
 				#endif
 			}
 			ENDHLSL

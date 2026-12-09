@@ -9,8 +9,10 @@ Owner file:
   - Linux Dedicated Server menu: `RAV > Local Build > Linux Dedicated Server (Mono)`.
   - Server uses `Server.unity` and `Map.unity` with `StandaloneBuildSubtarget.Server`.
   - Client uses `Client.unity` and `Map.unity` with `StandaloneBuildSubtarget.Player`.
-  - Each build writes to a unique timestamped directory; it does not clear or overwrite prior build output.
-  - Linux output is `RAVServer.x86_64` in a new `LinuxServer-<UTC timestamp>` directory.
+  - Each generated local build uses a stable directory (`Server`, `Client`, or `LinuxServer`) and replaces the previous build only after the new build succeeds.
+  - Builds are compiled into a temporary `.staging` directory first; a failed build leaves the previous working build intact and the temporary directory is cleaned up.
+  - Windows Dedicated Server builds require at least 4 GB free on the configured output drive; when that drive is full, the Editor automatically uses the largest ready fixed drive under `RAV\LocalBuilds` and reports the resolved path.
+  - Linux output is `LinuxServer\RAVServer.x86_64`; the previous Linux build is replaced after a successful build.
   - The `[InitializeOnLoad]` Editor watcher consumes the existing request files in `D:\Programing\UnityProjects\war-of-machines-local-builds`, builds through the already open Editor, and writes the matching result token. The historical build-root name is retained to preserve existing artifacts and local security files.
 
 Desktop launcher bridge:
@@ -23,8 +25,8 @@ Desktop launcher bridge:
 - If the Editor has not recompiled `LocalNetworkBuild.cs`, the request remains pending and the launcher waits until its timeout. Unity Console/`Editor.log` contains build details.
 
 Generated outputs under the preserved build root:
-- Server: `Server-<UTC timestamp>-<id>\RAVServer.exe`
-- Client: `Client-<UTC timestamp>-<id>\RAVClient.exe`
-- Linux Dedicated Server: `LinuxServer-<UTC timestamp>\RAVServer.x86_64`
+- Server: `Server\RAVServer.exe`
+- Client: `Client\RAVClient.exe`
+- Linux Dedicated Server: `LinuxServer\RAVServer.x86_64`
 
 Windows client/server builds use `HttpLink.APIBase`, which defaults to `https://localhost:7216`. Start the API with its `local-postgres` profile before launching the server, then launch the client. Final manual Linux Build Profile output was validated on 2026-11-22. The Desktop folder used `LinuxServer.x86_64` and `LinuxServer_Data`; a separate deployment staging copy renames both to `RAVServer.x86_64` and `RAVServer_Data`, matching the build and Linux deployment scripts. The staging copy excludes `RAV_BurstDebugInformation_DoNotShip`; the original Desktop build remains unchanged. Linux runtime execution is still NOT TESTED.

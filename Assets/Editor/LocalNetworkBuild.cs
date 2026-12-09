@@ -19,8 +19,12 @@ namespace RAV.Editor
         private const string ServerBuildResultFileName = "server-build-result.txt";
         private const string ClientBuildRequestFileName = "client-build-request.txt";
         private const string ClientBuildResultFileName = "client-build-result.txt";
+        private const string WindowsServerBuildDirectoryName = "Server";
+        private const string LinuxServerBuildDirectoryName = "LinuxServer";
+        private const string WindowsClientBuildDirectoryName = "Client";
         private const string LinuxServerBuildProfilePath = "Assets/Settings/Build Profiles/Linux Server.asset";
         private const string WindowsClientBuildProfilePath = "Assets/Game/Content/Configuration/UnitySettings/BuildProfiles/Windows.asset";
+        private const long MinimumServerBuildFreeSpaceBytes = 4L * 1024L * 1024L * 1024L;
 
         private static bool externalBuildInProgress;
         private static string lastServerBuildOutputDirectory = string.Empty;
@@ -119,43 +123,63 @@ namespace RAV.Editor
         [MenuItem("RAV/Local Build/Windows Server")]
         public static void BuildLocalServer()
         {
-            lastServerBuildOutputDirectory = Build("Server-" + DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fff") + "-" + Guid.NewGuid().ToString("N").Substring(0, 8), ServerExecutableName, ServerScenes, StandaloneBuildSubtarget.Server);
+            lastServerBuildOutputDirectory = Build(WindowsServerBuildDirectoryName, ServerExecutableName, ServerScenes, StandaloneBuildSubtarget.Server);
         }
 
         public static string BuildControlPanelServer(string outputRoot)
         {
-            string buildName = "Server-" + DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fff") + "-" + Guid.NewGuid().ToString("N").Substring(0, 8);
-            string outputDirectory = Path.Combine(Path.GetFullPath(outputRoot), buildName);
+            string outputDirectory = Path.Combine(ResolveControlPanelBuildRoot(outputRoot), WindowsServerBuildDirectoryName);
             lastServerBuildOutputDirectory = BuildAtPath(outputDirectory, ServerExecutableName, ServerScenes, StandaloneBuildSubtarget.Server);
             return lastServerBuildOutputDirectory;
+        }
+
+        internal static string ResolveControlPanelBuildRoot(string configuredRoot)
+        {
+            string normalizedConfiguredRoot = string.IsNullOrWhiteSpace(configuredRoot)
+                ? string.Empty
+                : Path.GetFullPath(configuredRoot);
+            if (GetAvailableFreeSpace(normalizedConfiguredRoot) >= MinimumServerBuildFreeSpaceBytes)
+            {
+                return normalizedConfiguredRoot;
+            }
+
+            DriveInfo bestDrive = null;
+            DriveInfo[] drives = DriveInfo.GetDrives();
+            for (int i = 0; i < drives.Length; i++)
+            {
+                DriveInfo drive = drives[i];
+                if (!drive.IsReady || drive.DriveType != DriveType.Fixed || drive.AvailableFreeSpace < MinimumServerBuildFreeSpaceBytes)
+                {
+                    continue;
+                }
+
+                if (bestDrive == null || drive.AvailableFreeSpace > bestDrive.AvailableFreeSpace)
+                {
+                    bestDrive = drive;
+                }
+            }
+
+            if (bestDrive == null)
+            {
+                throw new InvalidOperationException(
+                    "The configured server build drive has less than 4 GB free, and no other fixed drive has enough space for a local Unity build.");
+            }
+
+            string fallbackRoot = Path.Combine(bestDrive.RootDirectory.FullName, "RAV", "LocalBuilds");
+            if (IsInsideProject(fallbackRoot))
+            {
+                throw new InvalidOperationException("The automatically selected server build drive resolves inside the Unity project; choose an external output directory.");
+            }
+
+            return fallbackRoot;
         }
 
         public static string BuildControlPanelLinuxServer(string outputRoot)
         {
             ConfigureLinuxServerBuildProfile();
-            string buildName = "LinuxServer-" + DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fff") + "-" + Guid.NewGuid().ToString("N").Substring(0, 8);
-            string outputDirectory = Path.Combine(Path.GetFullPath(outputRoot), buildName);
-            PrepareCustomOutputDirectory(outputDirectory);
-            PlayerSettings.SetScriptingBackend(NamedBuildTarget.Server, ScriptingImplementation.Mono2x);
-
-            BuildPlayerOptions buildOptions = new BuildPlayerOptions
-            {
-                scenes = ServerScenes,
-                locationPathName = Path.Combine(outputDirectory, "RAVServer.x86_64"),
-                target = BuildTarget.StandaloneLinux64,
-                subtarget = (int)StandaloneBuildSubtarget.Server,
-                options = BuildOptions.Development
-            };
-
-            BuildReport report = BuildPlayerWithProgress(buildOptions, buildName);
-            if (report.summary.result != BuildResult.Succeeded)
-            {
-                throw new InvalidOperationException("Linux Dedicated Server build failed. See the Unity Console and Editor.log for details.");
-            }
-
-            lastServerBuildOutputDirectory = outputDirectory;
-            Debug.Log($"Linux Dedicated Server build created at {outputDirectory}.");
-            return outputDirectory;
+            string outputDirectory = Path.Combine(ResolveControlPanelBuildRoot(outputRoot), LinuxServerBuildDirectoryName);
+            lastServerBuildOutputDirectory = BuildLinuxServerAtPath(outputDirectory);
+            return lastServerBuildOutputDirectory;
         }
 
         [MenuItem("RAV/Build Selected Windows Client")]
@@ -168,11 +192,7 @@ namespace RAV.Editor
 
         internal static string BuildControlPanelClient(string outputRoot, RAVDevelopmentControlPanel.ClientTarget target)
         {
-            string buildFlavor = target == RAVDevelopmentControlPanel.ClientTarget.Netcup
-                ? "Netcup-Release"
-                : "Local-Development";
-            string buildName = "Client-" + buildFlavor + "-" + DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fff") + "-" + Guid.NewGuid().ToString("N").Substring(0, 8);
-            string outputDirectory = Path.Combine(Path.GetFullPath(outputRoot), buildName);
+            string outputDirectory = Path.Combine(Path.GetFullPath(outputRoot), WindowsClientBuildDirectoryName);
             BuildOptions options = target == RAVDevelopmentControlPanel.ClientTarget.Netcup
                 ? BuildOptions.None
                 : BuildOptions.Development;
@@ -236,32 +256,7 @@ namespace RAV.Editor
         public static void BuildLinuxDedicatedServer()
         {
             ConfigureLinuxServerBuildProfile();
-
-            string buildName = "LinuxServer-" + DateTime.UtcNow.ToString("yyyyMMdd-HHmmss");
-            string outputDirectory = GetOutputDirectory(buildName);
-            if (Directory.Exists(outputDirectory) || File.Exists(outputDirectory))
-            {
-                throw new InvalidOperationException($"Linux server build output already exists: {outputDirectory}");
-            }
-
-            Directory.CreateDirectory(outputDirectory);
-            PlayerSettings.SetScriptingBackend(NamedBuildTarget.Server, ScriptingImplementation.Mono2x);
-
-            BuildPlayerOptions buildOptions = new BuildPlayerOptions
-            {
-                scenes = ServerScenes,
-                locationPathName = Path.Combine(outputDirectory, "RAVServer.x86_64"),
-                target = BuildTarget.StandaloneLinux64,
-                subtarget = (int)StandaloneBuildSubtarget.Server,
-                options = BuildOptions.Development
-            };
-
-            BuildReport report = BuildPlayerWithProgress(buildOptions, "Linux Dedicated Server");
-            if (report.summary.result != BuildResult.Succeeded)
-            {
-                throw new InvalidOperationException("Linux Dedicated Server build failed. See the Unity Console and Editor.log for details.");
-            }
-
+            string outputDirectory = BuildLinuxServerAtPath(GetOutputDirectory(LinuxServerBuildDirectoryName));
             Debug.Log($"Linux Dedicated Server build created at {outputDirectory}.");
         }
 
@@ -470,16 +465,72 @@ namespace RAV.Editor
 
         private static string Build(string buildName, string executableName, string[] scenes, StandaloneBuildSubtarget subtarget)
         {
-            string outputDirectory = GetOutputDirectory(buildName);
-            PrepareOutputDirectory(outputDirectory);
+            string configuredRoot = GetBuildsDirectory();
+            string resolvedRoot = ResolveControlPanelBuildRoot(configuredRoot);
+            if (!string.Equals(Path.GetFullPath(configuredRoot), Path.GetFullPath(resolvedRoot), StringComparison.OrdinalIgnoreCase))
+            {
+                Debug.LogWarning($"Local server build output moved from '{configuredRoot}' to '{resolvedRoot}' because the configured drive has less than 4 GB free.");
+            }
 
-            return BuildPlayerAtPath(outputDirectory, buildName, executableName, scenes, subtarget);
+            string outputDirectory = Path.Combine(resolvedRoot, buildName);
+            return BuildAtPath(outputDirectory, executableName, scenes, subtarget);
         }
 
         private static string BuildAtPath(string outputDirectory, string executableName, string[] scenes, StandaloneBuildSubtarget subtarget, BuildOptions options = BuildOptions.Development)
         {
-            PrepareCustomOutputDirectory(outputDirectory);
-            return BuildPlayerAtPath(outputDirectory, Path.GetFileName(outputDirectory), executableName, scenes, subtarget, options);
+            string normalizedOutputDirectory = Path.GetFullPath(outputDirectory);
+            string stagingDirectory = PrepareStagingOutputDirectory(normalizedOutputDirectory);
+            try
+            {
+                BuildPlayerAtPath(stagingDirectory, Path.GetFileName(normalizedOutputDirectory), executableName, scenes, subtarget, options);
+                ReplaceBuildOutput(stagingDirectory, normalizedOutputDirectory);
+                Debug.Log($"Local {Path.GetFileName(normalizedOutputDirectory).ToLowerInvariant()} build replaced at {normalizedOutputDirectory}.");
+                return normalizedOutputDirectory;
+            }
+            catch
+            {
+                TryDeleteDirectory(stagingDirectory);
+                throw;
+            }
+        }
+
+        private static string BuildLinuxServerAtPath(string outputDirectory)
+        {
+            string normalizedOutputDirectory = Path.GetFullPath(outputDirectory);
+            string stagingDirectory = PrepareStagingOutputDirectory(normalizedOutputDirectory);
+            try
+            {
+                PlayerSettings.SetScriptingBackend(NamedBuildTarget.Server, ScriptingImplementation.Mono2x);
+
+                BuildPlayerOptions buildOptions = new BuildPlayerOptions
+                {
+                    scenes = ServerScenes,
+                    locationPathName = Path.Combine(stagingDirectory, "RAVServer.x86_64"),
+                    target = BuildTarget.StandaloneLinux64,
+                    subtarget = (int)StandaloneBuildSubtarget.Server,
+                    options = BuildOptions.Development
+                };
+
+                BuildReport report = BuildPlayerWithProgress(buildOptions, LinuxServerBuildDirectoryName);
+                if (report.summary.result != BuildResult.Succeeded)
+                {
+                    throw new InvalidOperationException("Linux Dedicated Server build failed. See the Unity Console and Editor.log for details.");
+                }
+
+                string executablePath = Path.Combine(stagingDirectory, "RAVServer.x86_64");
+                if (!File.Exists(executablePath))
+                {
+                    throw new InvalidOperationException("Linux Dedicated Server build reported success, but RAVServer.x86_64 was not produced.");
+                }
+
+                ReplaceBuildOutput(stagingDirectory, normalizedOutputDirectory);
+                return normalizedOutputDirectory;
+            }
+            catch
+            {
+                TryDeleteDirectory(stagingDirectory);
+                throw;
+            }
         }
 
         private static string BuildPlayerAtPath(string outputDirectory, string buildName, string executableName, string[] scenes, StandaloneBuildSubtarget subtarget, BuildOptions options = BuildOptions.Development)
@@ -500,7 +551,12 @@ namespace RAV.Editor
                 throw new InvalidOperationException($"{buildName} build failed. See the Unity Console and Editor.log for details.");
             }
 
-            Debug.Log($"Local {buildName.ToLowerInvariant()} build created at {outputDirectory}.");
+            string executablePath = Path.Combine(outputDirectory, executableName);
+            if (!File.Exists(executablePath))
+            {
+                throw new InvalidOperationException($"{buildName} build reported success, but {executableName} was not produced.");
+            }
+
             return outputDirectory;
         }
 
@@ -528,16 +584,39 @@ namespace RAV.Editor
             return Path.GetFullPath(Path.Combine(projectDirectory, "..", "war-of-machines-local-builds"));
         }
 
-        private static void PrepareOutputDirectory(string outputDirectory)
+        private static long GetAvailableFreeSpace(string path)
+        {
+            if (string.IsNullOrWhiteSpace(path))
+            {
+                return 0L;
+            }
+
+            try
+            {
+                string root = Path.GetPathRoot(path);
+                return string.IsNullOrWhiteSpace(root) ? 0L : new DriveInfo(root).AvailableFreeSpace;
+            }
+            catch
+            {
+                return 0L;
+            }
+        }
+
+        private static bool IsInsideProject(string path)
+        {
+            string projectRoot = Path.GetFullPath(Directory.GetParent(Application.dataPath).FullName)
+                .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            string normalizedPath = Path.GetFullPath(path)
+                .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            string projectPrefix = projectRoot + Path.DirectorySeparatorChar;
+            return string.Equals(normalizedPath, projectRoot, StringComparison.OrdinalIgnoreCase)
+                || normalizedPath.StartsWith(projectPrefix, StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static void PrepareCustomOutputDirectory(string outputDirectory)
         {
             string normalizedOutputDirectory = Path.GetFullPath(outputDirectory);
-            string normalizedBuildsDirectory = GetBuildsDirectory();
-            string expectedPrefix = normalizedBuildsDirectory + Path.DirectorySeparatorChar;
-
-            if (normalizedOutputDirectory.StartsWith(expectedPrefix, StringComparison.OrdinalIgnoreCase) == false)
-            {
-                throw new InvalidOperationException("Local build output is outside the approved build directory.");
-            }
+            ValidateCustomOutputDirectory(normalizedOutputDirectory);
 
             if (Directory.Exists(normalizedOutputDirectory) || File.Exists(normalizedOutputDirectory))
             {
@@ -547,7 +626,80 @@ namespace RAV.Editor
             Directory.CreateDirectory(normalizedOutputDirectory);
         }
 
-        private static void PrepareCustomOutputDirectory(string outputDirectory)
+        private static string PrepareStagingOutputDirectory(string outputDirectory)
+        {
+            ValidateCustomOutputDirectory(outputDirectory);
+            string stagingDirectory = outputDirectory + ".staging";
+            if (Directory.Exists(stagingDirectory))
+            {
+                Directory.Delete(stagingDirectory, true);
+            }
+            else if (File.Exists(stagingDirectory))
+            {
+                File.Delete(stagingDirectory);
+            }
+
+            PrepareCustomOutputDirectory(stagingDirectory);
+            return stagingDirectory;
+        }
+
+        private static void ReplaceBuildOutput(string stagingDirectory, string outputDirectory)
+        {
+            ValidateCustomOutputDirectory(outputDirectory);
+            if (File.Exists(outputDirectory))
+            {
+                throw new InvalidOperationException($"Cannot replace local build directory because a file exists at {outputDirectory}.");
+            }
+
+            string backupDirectory = outputDirectory + ".previous";
+            if (Directory.Exists(backupDirectory))
+            {
+                Directory.Delete(backupDirectory, true);
+            }
+            else if (File.Exists(backupDirectory))
+            {
+                File.Delete(backupDirectory);
+            }
+
+            bool previousOutputMoved = false;
+            try
+            {
+                if (Directory.Exists(outputDirectory))
+                {
+                    Directory.Move(outputDirectory, backupDirectory);
+                    previousOutputMoved = true;
+                }
+
+                Directory.Move(stagingDirectory, outputDirectory);
+            }
+            catch (Exception exception)
+            {
+                if (previousOutputMoved
+                    && !Directory.Exists(outputDirectory)
+                    && Directory.Exists(backupDirectory))
+                {
+                    Directory.Move(backupDirectory, outputDirectory);
+                }
+
+                throw new InvalidOperationException(
+                    $"Could not replace local build output at {outputDirectory}. Stop any process using the previous build and try again.",
+                    exception);
+            }
+
+            if (previousOutputMoved)
+            {
+                try
+                {
+                    Directory.Delete(backupDirectory, true);
+                }
+                catch (Exception exception)
+                {
+                    Debug.LogWarning($"The new local build is active, but the previous build could not be deleted: {exception.Message}");
+                }
+            }
+        }
+
+        private static void ValidateCustomOutputDirectory(string outputDirectory)
         {
             string normalizedOutputDirectory = Path.GetFullPath(outputDirectory);
             string projectRoot = Path.GetFullPath(Directory.GetParent(Application.dataPath).FullName)
@@ -558,13 +710,21 @@ namespace RAV.Editor
             {
                 throw new InvalidOperationException("Control Panel builds must be outside the Unity project folder.");
             }
+        }
 
-            if (Directory.Exists(normalizedOutputDirectory) || File.Exists(normalizedOutputDirectory))
+        private static void TryDeleteDirectory(string directory)
+        {
+            try
             {
-                throw new InvalidOperationException($"Build output already exists and will not be overwritten: {normalizedOutputDirectory}");
+                if (Directory.Exists(directory))
+                {
+                    Directory.Delete(directory, true);
+                }
             }
-
-            Directory.CreateDirectory(normalizedOutputDirectory);
+            catch (Exception exception)
+            {
+                Debug.LogWarning($"Could not delete temporary local build output {directory}: {exception.Message}");
+            }
         }
     }
 

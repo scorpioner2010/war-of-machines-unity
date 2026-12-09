@@ -91,13 +91,14 @@ namespace RAV.Scripts.Gameplay.Robots.t2
         {
             Transform targetTransform = target.transform;
             Transform parent = targetTransform.parent;
+            float scale = VehicleScaleUtility.GetUniformScale(vehicleRoot != null ? vehicleRoot.transform : transform);
             Vector3 baselineGlobalPosition = parent != null
                 ? parent.TransformPoint(target.initialLocalPosition)
                 : target.initialLocalPosition;
-            Vector3 rayOrigin = targetTransform.position + Vector3.up * rayHeight;
+            Vector3 rayOrigin = targetTransform.position + Vector3.up * (rayHeight * scale);
 
             float targetGlobalY = baselineGlobalPosition.y;
-            if (Physics.Raycast(rayOrigin, Vector3.down, out RaycastHit hit, rayDistance, groundLayer)
+            if (Physics.Raycast(rayOrigin, Vector3.down, out RaycastHit hit, rayDistance * scale, groundLayer)
                 && hit.point.y > baselineGlobalPosition.y)
             {
                 targetGlobalY = hit.point.y;
@@ -106,7 +107,7 @@ namespace RAV.Scripts.Gameplay.Robots.t2
             Vector3 targetGlobalPosition = new Vector3(
                 baselineGlobalPosition.x,
                 targetGlobalY,
-                baselineGlobalPosition.z) + target.positionOffset;
+                baselineGlobalPosition.z) + target.positionOffset * scale;
             target.targetLocalPosition = parent != null
                 ? parent.InverseTransformPoint(targetGlobalPosition)
                 : targetGlobalPosition;

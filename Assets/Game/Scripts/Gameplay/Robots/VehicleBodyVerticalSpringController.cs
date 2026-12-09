@@ -98,6 +98,11 @@ namespace RAV.Scripts.Gameplay.Robots
 
         private void ApplyChassisMotionImpulse(float deltaTime)
         {
+            float scale = VehicleScaleUtility.GetUniformScale(vehicleRoot != null ? vehicleRoot.transform : transform);
+            float scaledVerticalSpeedDeadZone = verticalSpeedDeadZone * scale;
+            float scaledVerticalSpeedChangeDeadZone = verticalSpeedChangeDeadZone * scale;
+            float scaledMaximumChassisVerticalSpeed = maximumChassisVerticalSpeed * scale;
+            float scaledMaximumChassisVerticalSpeedChange = maximumChassisVerticalSpeedChange * scale;
             float chassisY = chassis.position.y;
             if (!_hasChassisSample)
             {
@@ -109,14 +114,14 @@ namespace RAV.Scripts.Gameplay.Robots
 
             float chassisVerticalSpeed = (chassisY - _previousChassisY) / deltaTime;
             _previousChassisY = chassisY;
-            if (Mathf.Abs(chassisVerticalSpeed) > maximumChassisVerticalSpeed)
+            if (Mathf.Abs(chassisVerticalSpeed) > scaledMaximumChassisVerticalSpeed)
             {
                 _hasChassisSample = false;
                 _ignoreNextChassisSpeedChange = true;
                 return;
             }
 
-            if (Mathf.Abs(chassisVerticalSpeed) <= verticalSpeedDeadZone)
+            if (Mathf.Abs(chassisVerticalSpeed) <= scaledVerticalSpeedDeadZone)
             {
                 chassisVerticalSpeed = 0f;
             }
@@ -130,16 +135,16 @@ namespace RAV.Scripts.Gameplay.Robots
 
             float chassisVerticalSpeedChange = chassisVerticalSpeed - _previousChassisVerticalSpeed;
             _previousChassisVerticalSpeed = chassisVerticalSpeed;
-            if (Mathf.Abs(chassisVerticalSpeedChange) <= verticalSpeedChangeDeadZone)
+            if (Mathf.Abs(chassisVerticalSpeedChange) <= scaledVerticalSpeedChangeDeadZone)
             {
                 return;
             }
 
             float clampedSpeedChange = Mathf.Clamp(
                 chassisVerticalSpeedChange,
-                -maximumChassisVerticalSpeedChange,
-                maximumChassisVerticalSpeedChange);
-            _verticalSpeed -= clampedSpeedChange * chassisVerticalSpeedTransfer;
+                -scaledMaximumChassisVerticalSpeedChange,
+                scaledMaximumChassisVerticalSpeedChange);
+            _verticalSpeed -= clampedSpeedChange / Mathf.Max(scale, 0.0001f) * chassisVerticalSpeedTransfer;
             _verticalSpeed = Mathf.Clamp(_verticalSpeed, -maxVerticalSpeed, maxVerticalSpeed);
         }
 

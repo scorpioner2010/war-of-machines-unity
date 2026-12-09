@@ -385,12 +385,12 @@ namespace RAV.Scripts.Gameplay.Robots
 
             if (root.HasRuntimeStats && root.RuntimeStats.Speed > 0f)
             {
-                return root.RuntimeStats.Speed;
+                return VehicleScaleUtility.ScaleWorldLength(root.transform, root.RuntimeStats.Speed);
             }
 
             if (root.objectMover != null && root.objectMover.maxSpeed > 0f)
             {
-                return root.objectMover.maxSpeed;
+                return VehicleScaleUtility.ScaleWorldLength(root.transform, root.objectMover.maxSpeed);
             }
 
             return 0f;

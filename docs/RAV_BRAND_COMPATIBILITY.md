@@ -11,7 +11,7 @@
 - PlayerSettings product name is `RAV`.
 - First-party C# namespaces now use `RAV.*`; the two first-party assemblies are `RAV.Gameplay.Shared` and `RAV.PlayMode.Tests`.
 - Unity's default `Assembly-CSharp` identity remains unchanged. Serialized Unity identifiers were updated to the new namespaces while script `.meta` GUIDs were preserved.
-- Windows build code emits `RAVServer.exe` and `RAVClient.exe`; Linux build code targets `RAVServer.x86_64` in a new timestamped folder.
+- Windows build code emits `RAVServer.exe` and `RAVClient.exe`; Linux build code targets `RAVServer.x86_64` in the stable `LinuxServer` output folder.
 - The final manual Unity Editor Linux Server Build Profile build succeeded on 2026-11-22 from 19:55:57 to 19:56:46 (49 seconds); `Editor.log` reports `Build Finished, Result: Success.` and shows `Server.unity` and `Map.unity` loaded. The build occurred after the RAV source/namespace edits and compiled `Assembly-CSharp.dll` plus `RAV.Gameplay.Shared.dll`.
 
 ## RAV-first runtime settings
@@ -30,7 +30,7 @@ Unity prefers `RAV_API_BASE`, `RAV_SERVER_ID`, `RAV_SERVER_CREDENTIAL`, `RAV_SER
 | `deploy/linux/scripts/health-check.sh` | `WOM_SYSTEMD_SERVICE`, `WOM_SERVER_PORT`, `WOM_API_HEALTH_URL` | Allows an existing installed service to keep using its prior environment file during migration. |
 | `Assets/Game/Scripts/Diagnostics/DiagnosticsConfig.cs` | `WarOfMachines.Diagnostics.*` | Preserves stored Unity EditorPrefs switches. |
 | `Assets/Editor/Game/ArmorPrefabHighlighter.cs` | `WOM.ArmorPrefabHighlighter.Enabled` | Preserves the user's editor preference. |
-| `Assets/Editor/LocalNetworkBuild.cs` | `war-of-machines-local-builds` | Existing build artifacts and local security files are stored there; new builds use unique subdirectories and do not overwrite prior output. |
+| `Assets/Editor/LocalNetworkBuild.cs` | `war-of-machines-local-builds` | Existing build artifacts and local security files are stored there; generated local builds replace the stable `Server`, `Client`, or `LinuxServer` output only after a successful staged build. |
 | Desktop `Start War of Machines.bat` and `Stop War of Machines.bat` | Legacy shortcut filenames | Existing desktop shortcuts remain valid; their contents target the RAV project and executables. |
 | `docs/codex-game/task-history.md`; `docs/codex-game/task-handoff.md`; `docs/codex-game/performance-audit-report.md` | Historical War of Machines names and `Game.*` test identifiers | These are append-only historical records of earlier project state and test results. Current implementation docs were updated separately. |
 

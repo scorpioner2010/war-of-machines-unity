@@ -23,7 +23,9 @@ namespace RAV.Scripts.Gameplay.Robots
         private bool _subscribedToLocalPlayer;
         private bool _subscribedToHealth;
         private Vector3 _baseLocalScale;
+        private Vector3 _unscaledBaseLocalScale;
         private bool _hasBaseLocalScale;
+        private float _lastVehicleScale = -1f;
         private bool _mapVisible = true;
         private bool _isDead;
         private bool _worldCanvasHidden;
@@ -38,6 +40,7 @@ namespace RAV.Scripts.Gameplay.Robots
             }
 
             vehicleRoot = root;
+            CaptureBaseLocalScale();
             _nextTeamColorRefreshTime = 0f;
             TrySubscribeHealth();
             RefreshHpView();
@@ -319,13 +322,20 @@ namespace RAV.Scripts.Gameplay.Robots
 
         private void CaptureBaseLocalScale()
         {
-            if (_hasBaseLocalScale)
+            if (!_hasBaseLocalScale)
+            {
+                _unscaledBaseLocalScale = transform.localScale;
+                _hasBaseLocalScale = true;
+            }
+
+            float vehicleScale = VehicleScaleUtility.GetUniformScale(vehicleRoot != null ? vehicleRoot.transform : null);
+            if (Mathf.Approximately(_lastVehicleScale, vehicleScale))
             {
                 return;
             }
 
-            _baseLocalScale = transform.localScale;
-            _hasBaseLocalScale = true;
+            _baseLocalScale = _unscaledBaseLocalScale / vehicleScale;
+            _lastVehicleScale = vehicleScale;
         }
 
         private void ResetDistanceScale()

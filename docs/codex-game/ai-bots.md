@@ -93,6 +93,7 @@ Bot movement behavior:
 - `SetTarget` and `SetTargetPosition` clear the current path and allow an immediate repath so bots do not wait on `repathCooldown` before reacting to a new combat navigation command.
 - `UpdateTargetPosition` refreshes a moving target's path without resetting steering smoothing or pivot state, preventing target-motion updates from producing artificial left/right body oscillation.
 - Progress tracking resets whenever a target or movement suppression state changes. Stuck recovery compares both traveled distance and real chassis yaw progress; a pivot that is not actually rotating can now trigger the reverse/turn escape maneuver instead of spinning indefinitely.
+- `BotNavigator` scales its direct world-space route, arrival, stuck, dynamic-avoidance, and proximity-ray distances by the vehicle root scale through `VehicleScaleUtility`; think intervals, steering angles, weights, and combat ranges remain unchanged.
 - Dead `VehicleRoot` entries are removed from combat and visibility participants when the server despawns the network root. Client-only detached Chassis parts remain pushable for local physics but are intentionally outside server bot navigation.
 
 Current waypoint arrival behavior:

@@ -1,6 +1,7 @@
 using FishNet;
 using FishNet.Object;
 using RAV.Scripts.Diagnostics;
+using RAV.Scripts.Gameplay.TerrainTrees;
 using RAV.Scripts.Gameplay.Robots.t1;
 using RAV.Scripts.Gameplay.Robots.t2;
 using RAV.Scripts.UI.HUD;
@@ -383,6 +384,19 @@ namespace RAV.Scripts.Gameplay.Robots
             }
         }
 
+        public void ServerBroadcastTerrainTreeImpact(TerrainTreeImpact impact)
+        {
+            if (!IsServerInitialized || !IsSpawned)
+            {
+                return;
+            }
+
+            TerrainTreeImpactObserversRpc(
+                impact.TerrainDataName,
+                impact.TreeIndex,
+                impact.FallDirection);
+        }
+
         public void DestroyConfiguredMenuStripComponents()
         {
             if (menuStripComponents == null)
@@ -505,6 +519,18 @@ namespace RAV.Scripts.Gameplay.Robots
             };
 
             ApplyRuntimeStats(stats);
+        }
+
+        [ObserversRpc(BufferLast = false)]
+        private void TerrainTreeImpactObserversRpc(
+            string terrainDataName,
+            int treeIndex,
+            Vector3 fallDirection)
+        {
+            TerrainTreeImpactManager.ApplyObserverImpact(
+                terrainDataName,
+                treeIndex,
+                fallDirection);
         }
     }
 }

@@ -11,6 +11,7 @@ Current owner scripts:
 - `Assets/Game/Scripts/Gameplay/Robots/VehicleHUD.cs`
   - Robot-owned world HP/vehicle-name HUD component referenced by `VehicleRoot.vehicleHUD`.
   - Rotates the world HP bar to face the gameplay camera and applies distance scaling from `GameplayRuntimeSettings`.
+  - Compensates the shared `NameCanvas` local scale by the physical vehicle root scale, keeping nickname/HP geometry at its authored readable size while the canvas attachment offset still follows the enlarged robot.
   - Refreshes HP fill immediately during root binding/spawn and on `VehicleHealth.OnHealthChanged`/damage events.
   - Consumes runtime vehicle stats to display the robot name, with code and prefab instance name as fallbacks.
   - Uses overlay materials assigned by `Assets/Game/NameCanvas.prefab`, so its name and HP images render through walls.
@@ -95,6 +96,11 @@ Current owner scripts:
   - Legged robots bypass deceleration while coasting: authoritative forward speed is assigned exactly `0` when neutral input is released, and the controller marks the legged chassis `NetworkTransform` for teleport and forces the current transform state to be sent on the stop transition so the owning client cannot finish a stale buffered movement queue. The dedicated `leggedStoppingAccelerationMultiplier` (`1000`) remains available for braking during direction reversal. Legged chassis prefabs use one network interpolation tick; tracked prefabs retain their existing interpolation.
   - When API `traverseAcceleration` is positive, non-NV hulls accelerate the signed yaw speed toward input × `traverseSpeed` each tick and decelerate it toward zero without turn input. The movement controller applies a `2×` traverse-acceleration multiplier; turret rotation continues to use only `turretTraverseSpeed`.
   - `RobotFaction.NovaSyndicate` (NV) ignores `traverseAcceleration` and retains the legacy immediate hull-turn behavior. A missing or zero value does the same for every faction.
+- `Assets/Game/Scripts/Gameplay/Robots/VehicleScaleUtility.cs`
+  - Focused helper for uniform vehicle root scale. Existing gameplay owners use it only when a configured value is consumed as a direct world-space length, so a root scale of `3` produces three-times larger movement rates, accelerations, grounding/suspension queries, generated ground marks, camera distances, and navigation thresholds.
+  - All eight non-development `RobotRegistry` entries use uniform production-prefab root scale `3`; development-only entries have no prefab and are intentionally unchanged.
+  - `VehicleMovementController` keeps API `VehicleRuntimeStats` unchanged for combat/UI consumers and applies the scale at the final effective speed, acceleration, gravity, and grounded-snap calculation. Angular hull/turret rates, wheel angular rates, durations, multipliers, local transform offsets, and combat ranges are intentionally not multiplied.
+  - Local walker steps, body offsets, wheel positions, colliders, and CharacterController geometry already inherit the root Transform scale. Generated world-root meshes such as foot/track marks and direct world raycasts are scaled explicitly by their focused owner.
 - `Assets/Game/Scripts/Gameplay/Robots/VehicleGroundAlignmentController.cs`
   - Legacy alignment owner for vehicles that still use its configured targets. It samples downward raycasts, averages their surface normals and hit distances, and writes rotation to each configured ground-aligned target.
   - Optionally passes the resolved normal, rotation, and average hit distance to `VehicleBodySwayController`, then composes its target-local offset after resolving ground rotation so terrain alignment and body sway cannot overwrite each other.

@@ -66,11 +66,11 @@ namespace RAV.Scripts.Gameplay.Robots
 
             for (int i = 0; i < targets.Length; i++)
             {
-                AlignWithGround(targets[i]);
+                AlignWithGround(targets[i], VehicleScaleUtility.GetUniformScale(vehicleRoot.transform));
             }
         }
 
-        private static void AlignWithGround(Target target)
+        private static void AlignWithGround(Target target, float scale)
         {
             if (target == null || target.transform == null || target.raysCount <= 0)
             {
@@ -84,12 +84,12 @@ namespace RAV.Scripts.Gameplay.Robots
             target.EnsureRayOffsets();
             for (int i = 0; i < target.raysCount; i++)
             {
-                Vector3 rayOrigin = targetTransform.position + target.GetRayOffset(i);
+                Vector3 rayOrigin = targetTransform.position + target.GetRayOffset(i) * scale;
                 if (Physics.Raycast(
                         rayOrigin,
                         Vector3.down,
                         out RaycastHit hit,
-                        target.raycastLength,
+                        target.raycastLength * scale,
                         target.surfaceLayer))
                 {
                     averageNormal += hit.normal;

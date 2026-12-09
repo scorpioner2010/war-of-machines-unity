@@ -312,7 +312,8 @@ namespace RAV.Scripts.AI.WaypointGraph
         {
             Vector3 moved = _targetPosition - _pathTargetPosition;
             moved.y = 0f;
-            return moved.sqrMagnitude >= settings.targetRepathDistance * settings.targetRepathDistance;
+            float targetRepathDistance = GetScaledWorldDistance(settings.targetRepathDistance);
+            return moved.sqrMagnitude >= targetRepathDistance * targetRepathDistance;
         }
 
         private int PickRandomDestinationNode(int startNodeId, BotWanderSettings settings)
@@ -324,7 +325,8 @@ namespace RAV.Scripts.AI.WaypointGraph
             }
 
             Vector3 startPosition = _graph.GetNodePosition(startNodeId);
-            float minDistanceSqr = settings.minDestinationDistance * settings.minDestinationDistance;
+            float minDestinationDistance = GetScaledWorldDistance(settings.minDestinationDistance);
+            float minDistanceSqr = minDestinationDistance * minDestinationDistance;
 
             int destinationNodeId = FindExplorationDestination(
                 startNodeId,
@@ -482,7 +484,8 @@ namespace RAV.Scripts.AI.WaypointGraph
             Vector3 toTarget = _targetPosition - position;
             toTarget.y = 0f;
             float targetDistance = toTarget.magnitude;
-            if (targetDistance <= Mathf.Max(settings.waypointReachDistance, 0.05f))
+            float waypointReachDistance = GetScaledWorldDistance(settings.waypointReachDistance);
+            if (targetDistance <= Mathf.Max(waypointReachDistance, 0.05f))
             {
                 ClearDesiredTravelDirection();
                 ApplyInput(0f, 0f);
@@ -508,8 +511,10 @@ namespace RAV.Scripts.AI.WaypointGraph
 
         private void AdvancePathIndex(Vector3 position, BotWanderSettings settings)
         {
-            float reachDistanceSqr = settings.waypointReachDistance * settings.waypointReachDistance;
-            float passDistance = Mathf.Max(settings.waypointReachDistance, settings.waypointPassDistance);
+            float waypointReachDistance = GetScaledWorldDistance(settings.waypointReachDistance);
+            float waypointPassDistance = GetScaledWorldDistance(settings.waypointPassDistance);
+            float reachDistanceSqr = waypointReachDistance * waypointReachDistance;
+            float passDistance = Mathf.Max(waypointReachDistance, waypointPassDistance);
             float passDistanceSqr = passDistance * passDistance;
 
             while (_pathIndex < _path.Count)
@@ -590,7 +595,8 @@ namespace RAV.Scripts.AI.WaypointGraph
 
         private Vector3 CalculateDynamicAvoidance(Vector3 position, BotWanderSettings settings)
         {
-            if (_room == null || settings.dynamicAvoidanceRadius <= 0f || settings.dynamicAvoidanceWeight <= 0f)
+            float dynamicAvoidanceRadius = GetScaledWorldDistance(settings.dynamicAvoidanceRadius);
+            if (_room == null || dynamicAvoidanceRadius <= 0f || settings.dynamicAvoidanceWeight <= 0f)
             {
                 return Vector3.zero;
             }
@@ -601,7 +607,7 @@ namespace RAV.Scripts.AI.WaypointGraph
                 return Vector3.zero;
             }
 
-            float radiusSqr = settings.dynamicAvoidanceRadius * settings.dynamicAvoidanceRadius;
+            float radiusSqr = dynamicAvoidanceRadius * dynamicAvoidanceRadius;
             Vector3 avoidance = Vector3.zero;
             int count = 0;
 
@@ -624,7 +630,7 @@ namespace RAV.Scripts.AI.WaypointGraph
                 }
 
                 float distance = Mathf.Sqrt(distanceSqr);
-                float strength = 1f - Mathf.Clamp01(distance / settings.dynamicAvoidanceRadius);
+                float strength = 1f - Mathf.Clamp01(distance / dynamicAvoidanceRadius);
                 avoidance += away / distance * strength;
                 count++;
             }
@@ -655,7 +661,8 @@ namespace RAV.Scripts.AI.WaypointGraph
             _lastProgressPosition = position;
             _lastProgressYaw = currentYaw;
 
-            float stuckDistanceSqr = settings.stuckDistance * settings.stuckDistance;
+            float stuckDistance = GetScaledWorldDistance(settings.stuckDistance);
+            float stuckDistanceSqr = stuckDistance * stuckDistance;
             if (moved.sqrMagnitude >= stuckDistanceSqr
                 || HasTurnProgress(yawDelta, MinimumPivotProgressDegrees))
             {
@@ -734,12 +741,14 @@ namespace RAV.Scripts.AI.WaypointGraph
                 forward = settings.slowForwardInput;
             }
 
+            float waypointApproachSlowDistance = GetScaledWorldDistance(settings.waypointApproachSlowDistance);
+            float waypointReachDistance = GetScaledWorldDistance(settings.waypointReachDistance);
             if (forward > 0f
-                && settings.waypointApproachSlowDistance > settings.waypointReachDistance
-                && waypointDistance <= settings.waypointApproachSlowDistance)
+                && waypointApproachSlowDistance > waypointReachDistance
+                && waypointDistance <= waypointApproachSlowDistance)
             {
-                float span = settings.waypointApproachSlowDistance - settings.waypointReachDistance;
-                float t = Mathf.Clamp01((waypointDistance - settings.waypointReachDistance) / span);
+                float span = waypointApproachSlowDistance - waypointReachDistance;
+                float t = Mathf.Clamp01((waypointDistance - waypointReachDistance) / span);
                 float approachForward = Mathf.Lerp(settings.slowForwardInput, settings.forwardInput, t);
                 forward = Mathf.Min(forward, approachForward);
             }
@@ -804,7 +813,7 @@ namespace RAV.Scripts.AI.WaypointGraph
                     {
                         desiredDirection.Normalize();
                         SetDesiredTravelDirection(desiredDirection);
-                        ApplyDirectionInput(desiredDirection, settings.proximityRayDistance, settings);
+                        ApplyDirectionInput(desiredDirection, GetScaledWorldDistance(settings.proximityRayDistance), settings);
                         _nextFallbackInputChangeTime = now + Mathf.Min(0.35f, settings.proximityScanInterval);
                         return;
                     }
@@ -856,7 +865,7 @@ namespace RAV.Scripts.AI.WaypointGraph
 
             desiredDirection.Normalize();
             SetDesiredTravelDirection(desiredDirection);
-            ApplyDirectionInput(desiredDirection, settings.proximityRayDistance, settings);
+            ApplyDirectionInput(desiredDirection, GetScaledWorldDistance(settings.proximityRayDistance), settings);
             return true;
         }
 
@@ -876,6 +885,13 @@ namespace RAV.Scripts.AI.WaypointGraph
         private Vector3 GetMovePosition()
         {
             return GetRootPosition(_vehicleRoot);
+        }
+
+        private float GetScaledWorldDistance(float value)
+        {
+            return VehicleScaleUtility.ScaleWorldLength(
+                _vehicleRoot != null ? _vehicleRoot.transform : transform,
+                value);
         }
 
         private static Vector3 GetRootPosition(VehicleRoot root)
@@ -1015,8 +1031,11 @@ namespace RAV.Scripts.AI.WaypointGraph
 
             _nextProximityScanTime = now + Mathf.Max(0.1f, settings.proximityScanInterval);
             _proximityAvoidance = Vector3.zero;
+            float rayDistance = GetScaledWorldDistance(settings.proximityRayDistance);
+            float rayHeight = GetScaledWorldDistance(settings.proximityRayHeight);
+            float rayVerticalSpacing = GetScaledWorldDistance(settings.proximityRayVerticalSpacing);
             if (_vehicleRoot == null
-                || settings.proximityRayDistance <= 0f
+                || rayDistance <= 0f
                 || settings.proximityAvoidanceWeight <= 0f)
             {
                 return;
@@ -1053,13 +1072,13 @@ namespace RAV.Scripts.AI.WaypointGraph
                 direction.Normalize();
                 for (int heightIndex = 0; heightIndex < ProximityVerticalRayCount; heightIndex++)
                 {
-                    float heightOffset = settings.proximityRayHeight
-                                         + (heightIndex - 1) * settings.proximityRayVerticalSpacing;
+                    float heightOffset = rayHeight
+                                         + (heightIndex - 1) * rayVerticalSpacing;
                     Vector3 origin = position + Vector3.up * Mathf.Max(0.05f, heightOffset);
                     if (!TryGetNearestRobotAlongRay(
                             origin,
                             direction,
-                            settings.proximityRayDistance,
+                            rayDistance,
                             proximityMask,
                             out VehicleRoot otherRoot,
                             out Vector3 obstaclePosition,
@@ -1079,7 +1098,7 @@ namespace RAV.Scripts.AI.WaypointGraph
                         away.Normalize();
                     }
 
-                    float strength = 1f - Mathf.Clamp01(hitDistance / settings.proximityRayDistance);
+                    float strength = 1f - Mathf.Clamp01(hitDistance / rayDistance);
                     float forwardDot = Vector3.Dot(forward, direction);
                     if (forwardDot > 0.25f)
                     {

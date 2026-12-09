@@ -278,7 +278,8 @@ namespace RAV.Scripts.Gameplay.Robots
 
             var hitCount = 0;
             var averageGroundDistance = 0f;
-            var rayLength = Mathf.Max(0f, raycastLength);
+            float scale = VehicleScaleUtility.GetUniformScale(vehicleRoot != null ? vehicleRoot.transform : transform);
+            var rayLength = Mathf.Max(0f, raycastLength * scale);
             _lastHitCount = 0;
             _lastRequiredHitCount = Mathf.Clamp(minimumValidPoints, 3, supportPoints.Length);
             _lastPlaneFitSucceeded = false;
@@ -367,11 +368,11 @@ namespace RAV.Scripts.Gameplay.Robots
                 groundHeightSum += groundHeight - rotatedSupport.y;
             }
 
-            var targetY = (float)(groundHeightSum / hitCount) + groundOffset;
+            var targetY = (float)(groundHeightSum / hitCount) + groundOffset * scale;
             var verticalCorrection = Mathf.Clamp(
                 targetY - currentPosition.y,
-                -maxVerticalCorrection,
-                maxVerticalCorrection);
+                -maxVerticalCorrection * scale,
+                maxVerticalCorrection * scale);
             desiredPosition = new Vector3(
                 currentPosition.x,
                 currentPosition.y + verticalCorrection,

@@ -256,9 +256,9 @@ void AnimateVegetationHierarchyPivot(float3 worldPos, float3 worldNrm, float3 pi
 #if 1
     if (pivotEnabled0)
     {
-        float3 lv0Pos = GetAbsolutePositionWS(mul(GetObjectToWorldMatrix(), float4(pivotPos0, 1))).xyz;
+		float3 lv0Pos = GetAbsolutePositionWS(mul(GetObjectToWorldMatrix(), float4(pivotPos0, 1)).xyz);
 		float3 lv0PosStatic = lv0Pos;
-        float3 lv0Fwd = normalize(mul(GetObjectToWorldMatrix(), pivotFwd0));
+		float3 lv0Fwd = normalize(mul((float3x3)GetObjectToWorldMatrix(), pivotFwd0));
 		lv0Pos = QuaternionRotatePointAbout(lv0Pos, lvBPos, lvBWindQuat);
 		lv0Fwd = QuaternionRotateVector(lv0Fwd, lvBWindQuat);
 
@@ -289,9 +289,9 @@ void AnimateVegetationHierarchyPivot(float3 worldPos, float3 worldNrm, float3 pi
 #if 1
         if (pivotEnabled1)
         {
-            float3 lv1Pos = GetAbsolutePositionWS(mul(GetObjectToWorldMatrix(), float4(pivotPos1, 1))).xyz;
+			float3 lv1Pos = GetAbsolutePositionWS(mul(GetObjectToWorldMatrix(), float4(pivotPos1, 1)).xyz);
 			float3 lv1PosStatic = lv1Pos;
-            float3 lv1Fwd = normalize(mul(GetObjectToWorldMatrix(), pivotFwd1));
+			float3 lv1Fwd = normalize(mul((float3x3)GetObjectToWorldMatrix(), pivotFwd1));
 			lv1Pos = QuaternionRotatePointAbout(lv1Pos, lvBPos, lvBWindQuat);
 			lv1Pos = QuaternionRotatePointAbout(lv1Pos, lv0Pos, lv0WindQuat);
 			lv1Fwd = QuaternionRotateVector(lv1Fwd, lvBWindQuat);

@@ -46,6 +46,10 @@ namespace RAV.Scripts.AI.WaypointGraph
                 return false;
             }
 
+            float targetScale = VehicleScaleUtility.GetUniformScale(expectedTarget.transform);
+            float aimProbeRadius = AimProbeRadius * targetScale;
+            float aimProbeHeight = AimProbeHeight * targetScale;
+
             Vector3 right = targetTransform.right;
             right.y = 0f;
             if (right.sqrMagnitude <= 0.0001f)
@@ -62,19 +66,19 @@ namespace RAV.Scripts.AI.WaypointGraph
                 Vector3 candidate = targetPoint;
                 if (i == 0)
                 {
-                    candidate += right * AimProbeRadius;
+                    candidate += right * aimProbeRadius;
                 }
                 else if (i == 1)
                 {
-                    candidate -= right * AimProbeRadius;
+                    candidate -= right * aimProbeRadius;
                 }
                 else if (i == 2)
                 {
-                    candidate += Vector3.up * AimProbeHeight;
+                    candidate += Vector3.up * aimProbeHeight;
                 }
                 else
                 {
-                    candidate -= Vector3.up * AimProbeHeight;
+                    candidate -= Vector3.up * aimProbeHeight;
                 }
 
                 if (!HasClearShot(origin, shooterRoot, candidate, expectedTarget, settings))

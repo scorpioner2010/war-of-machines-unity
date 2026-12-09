@@ -111,22 +111,23 @@ namespace RAV.Scripts.Gameplay.Robots.t2
         {
             Transform wheelTransform = wheel.transform;
             Transform parent = wheelTransform.parent;
+            float scale = VehicleScaleUtility.GetUniformScale(vehicleRoot != null ? vehicleRoot.transform : transform);
             Vector3 baselineWorldPosition = parent != null
                 ? parent.TransformPoint(wheel.initialLocalPosition)
                 : wheel.initialLocalPosition;
-            Vector3 rayOrigin = wheelTransform.position + Vector3.up * Mathf.Max(0f, rayHeight);
+            Vector3 rayOrigin = wheelTransform.position + Vector3.up * Mathf.Max(0f, rayHeight * scale);
             bool hasGroundContact = Physics.Raycast(
                 rayOrigin,
                 Vector3.down,
                 out RaycastHit hit,
-                Mathf.Max(0f, rayDistance),
+                Mathf.Max(0f, rayDistance * scale),
                 groundLayer);
             float targetWorldY = CalculateTargetWorldY(
                 baselineWorldPosition.y,
                 hasGroundContact,
                 hasGroundContact ? hit.point.y : baselineWorldPosition.y,
-                wheelRadius,
-                maxUpwardTravel);
+                wheelRadius * scale,
+                maxUpwardTravel * scale);
             Vector3 targetWorldPosition = new Vector3(
                 baselineWorldPosition.x,
                 targetWorldY,

@@ -1155,6 +1155,18 @@ namespace RAV.Editor
             {
                 if (SelectedEnvironment == Location.Local)
                 {
+                    string configuredRoot = ServerBuildRoot;
+                    string resolvedRoot = LocalNetworkBuild.ResolveControlPanelBuildRoot(configuredRoot);
+                    if (!AreSamePath(configuredRoot, resolvedRoot))
+                    {
+                        ServerBuildRoot = resolvedRoot;
+                        AddLog(
+                            "Configured local server build root is low on disk space; using "
+                            + resolvedRoot
+                            + " for this and subsequent local builds.",
+                            LiveLogLevel.Warning);
+                    }
+
                     BeginOperationStage("Building Windows Dedicated Server (Unity progress shown by Editor)");
                     string output = LocalNetworkBuild.BuildControlPanelServer(ServerBuildRoot);
                     AddLog("Local Windows Dedicated Server build passed: " + output, LiveLogLevel.Success);

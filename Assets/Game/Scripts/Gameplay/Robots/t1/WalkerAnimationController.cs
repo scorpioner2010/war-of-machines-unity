@@ -400,24 +400,25 @@ namespace RAV.Scripts.Gameplay.Robots.t1
 
         private Vector3 ResolveFootGroundPosition(Foot foot, Vector3 targetWorldPosition, float groundBlend)
         {
-            Vector3 rayOrigin = targetWorldPosition + Vector3.up * 0.5f;
+            float scale = VehicleScaleUtility.GetUniformScale(vehicleRoot != null ? vehicleRoot.transform : transform);
+            Vector3 rayOrigin = targetWorldPosition + Vector3.up * (0.5f * scale);
             if (Physics.Raycast(
                     rayOrigin,
                     Vector3.down,
                     out RaycastHit hit,
-                    groundCheckDistance,
+                    groundCheckDistance * scale,
                     groundLayer))
             {
                 targetWorldPosition.y = Mathf.Lerp(
                     targetWorldPosition.y,
-                    hit.point.y + footOffset,
+                    hit.point.y + footOffset * scale,
                     groundBlend);
             }
             else
             {
                 targetWorldPosition.y = Mathf.Lerp(
                     targetWorldPosition.y,
-                    foot.parent.position.y + footOffset,
+                    foot.parent.position.y + footOffset * scale,
                     groundBlend);
             }
 
@@ -488,8 +489,11 @@ namespace RAV.Scripts.Gameplay.Robots.t1
 
         private float GetWalkPhaseSpeed(RobotMovementGlobalSettings settings, float actualSpeed)
         {
-            float strideDistance = stepDistance * Mathf.Max(0.01f, settings.leggedStepDistanceMultiplier);
-            if (actualSpeed < Mathf.Max(0f, minStrideSpeed))
+            float scale = VehicleScaleUtility.GetUniformScale(vehicleRoot != null ? vehicleRoot.transform : transform);
+            float strideDistance = stepDistance
+                                   * Mathf.Max(0.01f, settings.leggedStepDistanceMultiplier)
+                                   * scale;
+            if (actualSpeed < Mathf.Max(0f, minStrideSpeed) * scale)
             {
                 return 0f;
             }

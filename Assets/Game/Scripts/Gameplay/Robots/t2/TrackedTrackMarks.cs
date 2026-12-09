@@ -293,10 +293,11 @@ namespace RAV.Scripts.Gameplay.Robots.t2
 
         private bool TryGetGroundPose(Renderer trackRenderer, out Vector3 position, out Vector3 normal)
         {
+            float scale = VehicleScaleUtility.GetUniformScale(vehicleRoot != null ? vehicleRoot.transform : transform);
             Bounds bounds = trackRenderer.bounds;
             Vector3 samplePoint = new Vector3(bounds.center.x, bounds.min.y, bounds.center.z);
-            Vector3 rayOrigin = samplePoint + Vector3.up * raycastHeight;
-            float rayLength = raycastHeight + raycastDistance;
+            Vector3 rayOrigin = samplePoint + Vector3.up * (raycastHeight * scale);
+            float rayLength = (raycastHeight + raycastDistance) * scale;
             if (!Physics.Raycast(
                     rayOrigin,
                     Vector3.down,
@@ -311,25 +312,28 @@ namespace RAV.Scripts.Gameplay.Robots.t2
             }
 
             normal = hit.normal;
-            position = hit.point + hit.normal * surfaceOffset;
+            position = hit.point + hit.normal * (surfaceOffset * scale);
             return true;
         }
 
         private bool ShouldAppendCurrentSample(TrackSample sample)
         {
             TrackSample previous = GetNewestSample();
+            float scale = VehicleScaleUtility.GetUniformScale(vehicleRoot != null ? vehicleRoot.transform : transform);
             return ShouldAppendSample(
                 previous.leftCenter,
                 previous.rightCenter,
                 sample.leftCenter,
                 sample.rightCenter,
-                minVertexDistance);
+                minVertexDistance * scale);
         }
 
         private bool IsTeleport(TrackSample sample)
         {
             TrackSample previous = GetNewestSample();
-            float thresholdSqr = teleportDistance * teleportDistance;
+            float scaledTeleportDistance = teleportDistance
+                                           * VehicleScaleUtility.GetUniformScale(vehicleRoot != null ? vehicleRoot.transform : transform);
+            float thresholdSqr = scaledTeleportDistance * scaledTeleportDistance;
             return (sample.leftCenter - previous.leftCenter).sqrMagnitude > thresholdSqr
                 || (sample.rightCenter - previous.rightCenter).sqrMagnitude > thresholdSqr;
         }
@@ -454,12 +458,13 @@ namespace RAV.Scripts.Gameplay.Robots.t2
             bool connectToPrevious)
         {
             int currentOffset = _vertices.Count;
-            Vector3 halfWidth = lateral * (trackWidth * 0.5f);
+            float scale = VehicleScaleUtility.GetUniformScale(vehicleRoot != null ? vehicleRoot.transform : transform);
+            Vector3 halfWidth = lateral * (trackWidth * scale * 0.5f);
             _vertices.Add(center - halfWidth);
             _vertices.Add(center + halfWidth);
             _colors.Add(color);
             _colors.Add(color);
-            float u = distance / CalculateTexturePeriod(stripeHeight, stripeGap);
+            float u = distance / CalculateTexturePeriod(stripeHeight * scale, stripeGap * scale);
             _uvs.Add(new Vector2(u, 0f));
             _uvs.Add(new Vector2(u, 1f));
 

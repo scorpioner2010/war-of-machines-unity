@@ -2,6 +2,7 @@ using FishNet.Managing.Timing;
 using FishNet.Component.Transforming;
 using UnityEngine;
 using RAV.Scripts.Diagnostics;
+using RAV.Scripts.Gameplay.TerrainTrees;
 using RAV.Scripts.Gameplay.Battle;
 using RAV.Scripts.Server;
 
@@ -30,13 +31,31 @@ namespace RAV.Scripts.Gameplay.Robots
         private float _runtimeTraverseSpeedDegPerSecond;
         private TimeManager _timeManager;
         private NetworkTransform _networkTransform;
+        private TerrainTreeImpactController _terrainTreeImpactController;
 
         public float CurrentForwardSpeed => _forwardSpeed;
         public float CurrentTraverseSpeedDegPerSecond => _traverseSpeedDegPerSecond;
 
+        private void Awake()
+        {
+            _terrainTreeImpactController = GetComponent<TerrainTreeImpactController>();
+            if (_terrainTreeImpactController == null)
+            {
+                _terrainTreeImpactController = gameObject.AddComponent<TerrainTreeImpactController>();
+            }
+
+            _terrainTreeImpactController.Configure(this, vehicleRoot);
+        }
+
         public void SetVehicleRoot(VehicleRoot root)
         {
             vehicleRoot = root;
+            _terrainTreeImpactController?.Configure(this, root);
+        }
+
+        public void ApplyTerrainTreeImpactSpeedLoss()
+        {
+            _forwardSpeed = TerrainTreeImpactMath.ReduceSpeed(_forwardSpeed);
         }
 
         public void OnVehicleInitialized(VehicleInitializationContext context)
@@ -279,22 +298,22 @@ namespace RAV.Scripts.Gameplay.Robots
 
         private float GetMaxSpeed(RobotMovementGlobalSettings settings)
         {
-            if (maxSpeed > 0f)
-            {
-                return maxSpeed;
-            }
-
-            return Mathf.Max(0f, settings.fallbackMaxSpeed);
+            float baseSpeed = maxSpeed > 0f
+                ? maxSpeed
+                : Mathf.Max(0f, settings.fallbackMaxSpeed);
+            return VehicleScaleUtility.ScaleWorldLength(
+                vehicleRoot != null ? vehicleRoot.transform : transform,
+                baseSpeed);
         }
 
         private float GetAcceleration(RobotMovementGlobalSettings settings)
         {
-            if (acceleration > 0f)
-            {
-                return acceleration;
-            }
-
-            return Mathf.Max(0.01f, settings.fallbackAcceleration);
+            float baseAcceleration = acceleration > 0f
+                ? acceleration
+                : Mathf.Max(0.01f, settings.fallbackAcceleration);
+            return VehicleScaleUtility.ScaleWorldLength(
+                vehicleRoot != null ? vehicleRoot.transform : transform,
+                baseAcceleration);
         }
 
         private float GetFallbackTraverseSpeed(RobotMovementGlobalSettings settings)
@@ -325,12 +344,18 @@ namespace RAV.Scripts.Gameplay.Robots
 
         private float GetGravity(RobotMovementGlobalSettings settings)
         {
-            return settings.gravity > 0f ? settings.gravity : RobotMovementGlobalSettings.Default.gravity;
+            float baseGravity = settings.gravity > 0f ? settings.gravity : RobotMovementGlobalSettings.Default.gravity;
+            return VehicleScaleUtility.ScaleWorldLength(
+                vehicleRoot != null ? vehicleRoot.transform : transform,
+                baseGravity);
         }
 
         private float GetGroundedSnap(RobotMovementGlobalSettings settings)
         {
-            return settings.groundedSnap > 0f ? settings.groundedSnap : RobotMovementGlobalSettings.Default.groundedSnap;
+            float baseSnap = settings.groundedSnap > 0f ? settings.groundedSnap : RobotMovementGlobalSettings.Default.groundedSnap;
+            return VehicleScaleUtility.ScaleWorldLength(
+                vehicleRoot != null ? vehicleRoot.transform : transform,
+                baseSnap);
         }
 
         private float GetStoppingAccelerationMultiplier(RobotMovementGlobalSettings settings, bool isLegged)

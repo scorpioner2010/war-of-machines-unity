@@ -141,7 +141,7 @@ namespace RAV.Scripts.Gameplay.Robots
 
             }
 
-            _currentDistance = GetZoomProfile(DefaultZoomStep).cameraDistance;
+            _currentDistance = GetDistanceForZoomStep(DefaultZoomStep);
             _currentZoomStep = DefaultZoomStep;
             _lastNonSniperZoomStep = DefaultZoomStep;
             ApplyZoomStep(DefaultZoomStep, true);
@@ -906,9 +906,10 @@ namespace RAV.Scripts.Gameplay.Robots
 
             _runtimeSettings = GameplayRuntimeSettingsProvider.Get();
             float profileDistance = GetDistanceForZoomStep(_currentZoomStep);
+            float scale = VehicleScaleUtility.GetUniformScale(vehicleRoot != null ? vehicleRoot.transform : transform);
             position = anchor.position
-                       + forward * (Mathf.Max(0f, _runtimeSettings.cameraSniperForwardOffset) + profileDistance)
-                       + up * _runtimeSettings.cameraSniperVerticalOffset;
+                       + forward * (Mathf.Max(0f, _runtimeSettings.cameraSniperForwardOffset) * scale + profileDistance)
+                       + up * (_runtimeSettings.cameraSniperVerticalOffset * scale);
             return IsFinite(position);
         }
 
@@ -1120,9 +1121,10 @@ namespace RAV.Scripts.Gameplay.Robots
                 Quaternion rotation = Quaternion.Euler(pitch, yaw, 0f);
                 Vector3 forward = rotation * Vector3.forward;
                 Vector3 up = rotation * Vector3.up;
+                float scale = VehicleScaleUtility.GetUniformScale(vehicleRoot != null ? vehicleRoot.transform : transform);
                 origin = anchor.position
-                         + forward * (Mathf.Max(0f, _runtimeSettings.cameraSniperForwardOffset) + sniperProfileDistance)
-                         + up * _runtimeSettings.cameraSniperVerticalOffset;
+                         + forward * (Mathf.Max(0f, _runtimeSettings.cameraSniperForwardOffset) * scale + sniperProfileDistance)
+                         + up * (_runtimeSettings.cameraSniperVerticalOffset * scale);
             }
 
             _X = yaw;
@@ -1394,7 +1396,10 @@ namespace RAV.Scripts.Gameplay.Robots
 
         private float GetDistanceForZoomStep(int zoomStep)
         {
-            return Mathf.Max(0.01f, GetZoomProfile(zoomStep).cameraDistance);
+            float baseDistance = Mathf.Max(0.01f, GetZoomProfile(zoomStep).cameraDistance);
+            return VehicleScaleUtility.ScaleWorldLength(
+                vehicleRoot != null ? vehicleRoot.transform : transform,
+                baseDistance);
         }
 
         private float GetFovForZoomStep(int zoomStep)

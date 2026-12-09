@@ -42,10 +42,11 @@ namespace RAV.Scripts.Gameplay.Robots
             }
             else
             {
+                float scale = VehicleScaleUtility.GetUniformScale(ignoredVehicle != null ? ignoredVehicle.transform : transform);
                 _resolvedDistance = Mathf.MoveTowards(
                     _resolvedDistance,
                     safeDistance,
-                    Mathf.Max(0.01f, recoverySpeed) * Time.deltaTime);
+                    Mathf.Max(0.01f, recoverySpeed * scale) * Time.deltaTime);
             }
 
             _resolvedDistance = Mathf.Min(_resolvedDistance, desiredDistance);
@@ -54,9 +55,10 @@ namespace RAV.Scripts.Gameplay.Robots
 
         private float FindSafeDistance(Vector3 pivotPosition, Vector3 direction, float desiredDistance)
         {
+            float scale = VehicleScaleUtility.GetUniformScale(ignoredVehicle != null ? ignoredVehicle.transform : transform);
             int hitCount = Physics.SphereCastNonAlloc(
                 pivotPosition,
-                Mathf.Max(0.01f, collisionRadius),
+                Mathf.Max(0.01f, collisionRadius * scale),
                 direction,
                 _hits,
                 desiredDistance,
@@ -73,7 +75,7 @@ namespace RAV.Scripts.Gameplay.Robots
                     continue;
                 }
 
-                float hitDistance = Mathf.Max(0f, hit.distance - Mathf.Max(0f, surfacePadding));
+                float hitDistance = Mathf.Max(0f, hit.distance - Mathf.Max(0f, surfacePadding * scale));
                 if (hitDistance < safeDistance)
                 {
                     safeDistance = hitDistance;

@@ -6,6 +6,7 @@ Current owner scripts:
 - `Assets/Game/Scripts/Gameplay/Robots/VehicleHUD.cs`
   - Robot-prefab world HP/vehicle-name HUD root and root-aware binding.
   - Owns rotating the world HP bar toward the gameplay camera and scaling it by camera distance.
+  - Divides the `NameCanvas` local scale by the uniform vehicle root scale, so the nickname and HP presentation remain at the original apparent size on `3x` robots while the world-space attachment position remains robot-relative.
   - Uses the serialized root `CanvasGroup` from `Assets/Game/Content/UI/Prefabs/World/NameCanvas.prefab` to fade the entire name/HP canvas by distance to `CameraSync.gameplayCamera`. `worldHpBarCanvasFadeStartDistance` keeps alpha at `1`, `worldHpBarCanvasFullyTransparentDistance` produces alpha `0`, and the interval between them is linear.
   - Subscribes to `VehicleHealth.OnHealthChanged` and `OnDamaged`, so the HP fill is initialized on spawn and updates on later health changes.
   - Consumes `VehicleRuntimeStats` and displays the robot name, falling back to its code and then prefab instance name until stats arrive.

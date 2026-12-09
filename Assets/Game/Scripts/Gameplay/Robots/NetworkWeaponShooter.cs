@@ -711,7 +711,10 @@ namespace RAV.Scripts.Gameplay.Robots
                 return false;
             }
 
-            float maxOffsetSqr = MAX_CLIENT_MUZZLE_OFFSET * MAX_CLIENT_MUZZLE_OFFSET;
+            float maxOffset = VehicleScaleUtility.ScaleWorldLength(
+                vehicleRoot != null ? vehicleRoot.transform : transform,
+                MAX_CLIENT_MUZZLE_OFFSET);
+            float maxOffsetSqr = maxOffset * maxOffset;
             if ((startPos - muzzleTransform.position).sqrMagnitude > maxOffsetSqr)
             {
                 return false;
