@@ -7332,3 +7332,21 @@ The persistent task journal workflow is installed. Future tasks must start with 
 - Validation: `dotnet build Assembly-CSharp.csproj --no-restore --nologo --verbosity:minimal /p:UseSharedCompilation=false` and `dotnet build Assembly-CSharp-Editor.csproj --no-restore --nologo --verbosity:minimal /p:UseSharedCompilation=false` both passed with 0 errors; existing dependency/obsolete API warnings remain. `git diff --check` passed.
 - Limitation: Unity EditMode/Play Mode was not run in this pass, so the final visual tuning still needs a manual check in scene `Map`.
 - Result: Falling trees now accelerate naturally from rest, overshoot slightly on ground contact, reverse into a smaller damped rock, and settle without changing collision or networking behavior. Status: COMPLETED. Completed: 2026-12-09 (Asia/Manila).
+
+## 2026-12-09 — Виправити Git-коміт і перевести remote на SSH — IN_PROGRESS
+- User request: виправити проблему з комітом, закомітити зміни та налаштувати роботу репозиторію через SSH-ключ замість HTTP/HTTPS.
+- Scope: перевірити стан робочого дерева, помилку/контекст із прикріпленого скриншота, Git remote/config та доступність SSH-автентифікації; виправити лише потрібні локальні налаштування/файли, створити запитаний коміт.
+- Acceptance: причина помилки коміту усунена; remote використовує SSH URL; Git SSH-з'єднання перевірене без розкриття секретів; зміни закомічені; робочий стан і залишені обмеження записані.
+- Start: 2026-12-09 (Asia/Manila). Status: IN_PROGRESS.
+- Initial state: діагностика ще не виконана; наступний крок — оглянути скриншот і Git-стан без скидання чи видалення користувацьких змін.
+- Discovery: `HEAD` (`2a487fea`, `map update 1`) is one commit ahead of `origin/main`; the screenshot's `GH009` is GitHub's Git LFS integrity-check rejection, not a local commit creation failure.
+- Discovery: local `git lfs fsck --pointers` passes. The local key `~/.ssh/scorpioner2010` authenticates as GitHub account `scorpioner2010`; no SSH agent or SSH config was active, so Git was falling back to HTTPS for this repository.
+- Decision: set `origin` fetch/push URLs to `git@github.com:scorpioner2010/war-of-machines-unity.git`, add a host-specific SSH config using only `scorpioner2010`, and enable Git LFS SSH authentication negotiation. Do not rewrite history or remove LFS-tracked content.
+- Implementation: added `C:/Users/TorasPC/.ssh/config` with `github.com` pinned to `~/.ssh/scorpioner2010` and `IdentitiesOnly yes`; set both `origin` fetch and push URLs to the SSH form and enabled local `lfs.sshtransfer=negotiate`.
+- Validation: SSH authentication identified `scorpioner2010`; `git ls-remote origin main` succeeded over SSH. `git lfs push --dry-run origin main` identified two missing objects, and `git lfs push origin main` uploaded both successfully (54 MB total).
+- Validation: `git push origin main` succeeded over `git@github.com:scorpioner2010/war-of-machines-unity.git`; remote `main` advanced from `96e9ecfa` to `2a487fea` and the two LFS objects were accepted.
+
+### Completion
+- Result: the pre-existing `map update 1` commit is now pushed successfully, GitHub remote fetch/push uses SSH, and the local GitHub SSH key is selected explicitly.
+- Limitation: GitHub Git LFS may use its HTTPS object-storage endpoint after SSH-key authentication negotiation; Git operations and LFS authentication no longer use the repository's HTTPS remote or password/token prompt.
+- Status: COMPLETED. Completed: 2026-12-09 (Asia/Manila).
