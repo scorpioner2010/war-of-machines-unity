@@ -7295,6 +7295,62 @@ The persistent task journal workflow is installed. Future tasks must start with 
 - Limitation: A full Unity project reimport/batch build was intentionally not repeated because the editor is closed and the machine reported low memory; the historical log contains pre-fix errors that are not current source failures.
 - Status: COMPLETED. Completed: 2026-12-09 (Asia/Manila).
 
+## 2026-12-11 — Додати видимий червоний бордер мапи — IN_PROGRESS
+- User request: На місці вже розставлених колайдерів об'єкта `MapBorder` намалювати по рельєфу червону косу переривчасту лінію, щоб гравцям було видно непрохідну межу; не проєктувати її на роботів; реалізувати простим способом.
+- Scope: Перевірити сцену `Map`, структуру `MapBorder`, шари/камери та існуючий рендеринг; додати лише presentation-логіку межі без зміни колайдерів і руху.
+- Acceptance criteria: Лінія формується з наявних border-колайдерів, повторює рельєф, має червоний косий пунктир, не малюється поверх роботів, а зміни проходять focused validation.
+- Start: 2026-12-11 (Asia/Manila). Status: IN_PROGRESS.
+- Discovery: `MapBorder` вже містить чотири активні довгі `BoxCollider`-діти; існуючі незакомічені зміни сцени залишаються недоторканими.
+- Discovery: `TerrainHigh` активний у `Map`, але його terrain-колайдери після scene override працюють на `Default`, тому готова маска `Ground` не гарантує вибірку рельєфу.
+- Decision: Додати один focused `MapBorderVisual` на сам `MapBorder`; на клієнті він побудує звичайний mesh із червоних переривчастих quad-сегментів, висоту й нормаль братиме з активних `TerrainData`. Це не Projector/Decal і не проєктується на роботів.
+- Implementation: Додано `Assets/Game/Scripts/Gameplay/Environment/MapBorderVisual.cs` і `.meta`; компонент читає довгу горизонтальну вісь кожного `BoxCollider`, розбиває її на даші, вибирає висоту/нормаль активного terrain і будує один двосторонній opaque mesh.
+- Implementation: Додано компонент `MapBorderVisual` на `MapBorder` у `Assets/Game/Scenes/Map.unity` з простими серіалізованими параметрами (`2.4 m` dash, `1.2 m` gap, `0.2 m` width, `0.05 m` offset); колайдери не змінені.
+- Documentation: Додано `docs/codex-game/map-border-visual.md` з ownership boundary, terrain sampling і правилом відсутності Projector/Decal.
+- Validation: `git diff --check` для нових скрипта, meta, документації й `TASK.md` пройшов; scene binding статично підтверджено через fileID `1515704392` і script GUID `e3c7cc941f7b4d4194c3d8eb1176c2cf`.
+- Validation: `dotnet build Assembly-CSharp.csproj --no-restore --nologo --verbosity:minimal /p:UseSharedCompilation=false` пройшов з `0 Error(s)`; попередня перевірка `Assembly-CSharp-Editor.csproj` також пройшла з `0 Error(s)`. Залишилися лише наявні попередження про `System.Net.Http` і deprecated Unity API.
+- Validation: Presentation static check підтвердив відсутність `Projector`, `Decal`, physics raycast або robot-layer coupling; `MapBorder` і його існуючі колайдери не змінювалися, окрім додавання компонента.
+- Limitation: Ручний Play Mode/візуальний огляд у сцені `Map` не запускався, бо три Unity Editor процеси вже відкриті; серверний batch/headless шлях пропускає mesh за дизайном.
+- Result: На клієнті `MapBorderVisual` будує над terrain червону переривчасту mesh-лінію з параметрами `2.4/1.2/0.2/0.05`, яка не є Projector/Decal і природно перекривається роботами. Status: COMPLETED. Completed: 2026-12-11 (Asia/Manila).
+
+## 2026-12-09 - Fix matchmaking-to-loading transition - COMPLETED
+- User request: Проаналізувати та виправити flow після знаходження гри: loading screen має з'являтися до завантаження великої Map, Garage не повинен бути видимим після успішного matchmaking.
+- Scope: Read-only trace first, then focused changes to existing matchmaking/loading/scene-transition owners and regression coverage. Preserve unrelated working-tree changes.
+- Acceptance criteria: As soon as matchmaking succeeds, search UI is replaced by the loading overlay before any expensive scene/asset work; Garage cannot render during this transition; loading state remains visible until the destination scene is ready; existing cancel/failure flows remain valid.
+- Started: 2026-12-09 (Asia/Manila). Status: IN_PROGRESS.
+- Discovery: `LobbyManager.TargetStartGameResponseRpc` starts only `MatchmakingStatusView.BeginGameTransition`; the server waits for `OnGameTransitionReady` before `LoadScene`. `MenuLoadingScreenManager` previously opened the map loading menu only from FishNet `OnLoadStart`, while `RobotView` restored the garage on Matchmaking close, creating the large-map race.
+- Change: `MatchmakingStatusView` now emits `OnGameTransitionStarted`; `MenuLoadingScreenManager` immediately hides gameplay garage content and opens the loading menu on that event, starts the scene presentation directly on `OnLoadStart`, and no longer defers it until the one-second search fill. `RobotView` keeps gameplay hiding dominant over matchmaking restoration.
+- Tests added: transition event ordering regression in `Assets/Editor/StandardLoadingOverlayEditModeTests.cs`; garage restoration regression in `Assets/Game/Tests/PlayMode/RobotViewMatchmakingPlayModeTests.cs`; menu-layering regression in `Assets/Editor/MenuLayeringEditModeTests.cs` so LoadScreen does not disable Matchmaking before its ready signal.
+- Validation: `dotnet build Assembly-CSharp.csproj --no-restore --nologo --verbosity:minimal /p:UseSharedCompilation=false`, `dotnet build Assembly-CSharp-Editor.csproj --no-restore --nologo --verbosity:minimal /p:UseSharedCompilation=false`, and `dotnet build RAV.PlayMode.Tests.csproj --no-restore --nologo --verbosity:minimal /p:UseSharedCompilation=false` all passed with 0 errors. Static ordering checks and `git diff --check` passed.
+- Validation limitation: Unity Test Runner was not executed because the project Editor is already open; the safe UI attempt timed out, and no second batch Unity process was started. The new edit/play-mode regression tests are compiled and ready for the next run inside the existing Editor.
+- Additional discovery: Opening `LoadScreen` through normal menu routing would start an asynchronous Matchmaking close; its `MatchmakingStatusView.OnDisable` could stop the final-fill coroutine before the server-ready signal.
+- Additional change: `MenuManager` now keeps `MenuType.Matchmaking` layered beneath `MenuType.LoadScreen` until `MatchmakingStatusView` closes it after the ready notification. The menu-layering test covers this ordering.
+- Additional validation: Recompiled runtime, editor, and play-mode assemblies after this edge-case fix; all passed with 0 errors and only pre-existing warnings. Status: COMPLETED. Completed: 2026-12-09 (Asia/Manila).
+
+## 2026-12-09 - Stop processes before every local build - IN_PROGRESS
+- User request: Перед початком білду примусово зупиняти вже запущені API, Dedicated Server і Client, щоб старі файли не блокували заміну output; застосувати крайній варіант завершення процесу, якщо нормальне завершення не спрацює.
+- Scope: Inspect the existing local build and process-management owners, add shared pre-build process shutdown for API/server/client and related build artifacts, preserve unrelated user changes, and validate the affected editor assemblies.
+- Acceptance criteria: Every local build path attempts graceful shutdown first, force-terminates only matching stale processes when necessary, waits until they exit before output replacement, reports failures clearly, and covers API, Windows/Linux server, and Windows client builds.
+- Started: 2026-12-09 (Asia/Manila). Status: IN_PROGRESS.
+- Discovery: `RAVDevelopmentControlPanel` already owns panel-launched API/server/client PIDs, while `LocalNetworkBuild` owns every Windows/Linux output replacement path. The fix keeps process lifecycle in the existing owner and calls it from all build entry points.
+- Implementation: Added `BuildProcessTarget` cleanup for local API, server, and client builds. Cleanup first closes a client window and sends graceful `taskkill /T`, waits for exit, then uses `taskkill /F /T` and a direct `Process.Kill()` fallback; the build is refused if the process remains alive.
+- Implementation: Added exact executable-path discovery for stale Windows/Linux Server and Client processes even when the panel's saved PID record is unavailable. Build output replacement retries once after cleanup if a lock still appears.
+- Implementation: Wired cleanup into local API build, Windows Server/Client staging builds, Linux Dedicated Server builds, and Unity's manual Windows Client build handler. Remote Netcup services are not force-stopped by local image/release builds.
+- Validation: `dotnet build Assembly-CSharp-Editor.csproj --no-restore --nologo --verbosity:minimal /p:UseSharedCompilation=false` passed with 0 errors; existing `System.Net.Http` conflict and obsolete-API warnings remain. `git diff --check` passed for all changed task files.
+- Validation limitation: No Unity batch build was launched because the project Editor is already open; the currently running `RAVServer.exe` was not touched during validation and will be handled on the next matching build invocation.
+- Result: Local API, Windows/Linux Dedicated Server, and Windows Client builds now stop their matching running process completely before building and refuse to overwrite output while a matching process remains. Status: COMPLETED. Completed: 2026-12-09 (Asia/Manila).
+
+## 2026-12-09 - Diagnose build failure from attached screenshot - IN_PROGRESS
+- User request: Знайти причину, чому Unity-проєкт не білдиться, і пояснити її за прикріпленим скріншотом; нічого не виправляти.
+- Scope: Read-only inspection of the attached screenshot and only the repository evidence needed to identify the build blocker. Do not modify implementation files, scenes, prefabs, project settings, or build outputs.
+- Acceptance criteria: State the concrete build error, explain why it stops the build, distinguish it from warnings or secondary symptoms, and record any evidence limitation.
+- Started: 2026-12-09 (Asia/Manila). Status: IN_PROGRESS.
+- Discovery: The screenshot reports `Could not replace local build output at D:\\Programing\\UnityProjects\\war-of-machines-local-builds\\Server` after the Local API build passed; the failure is in the Dedicated Server output replacement stage, not C# compilation.
+- Discovery: `RAVServer.exe` is currently running from exactly that output directory (`PID 30048`, started at 15:19:10) with the old build, so Windows keeps files in the directory open while Unity tries to move/replace it.
+- Discovery: `Assets/Editor/LocalNetworkBuild.cs` builds into `Server.staging`, then moves the existing `Server` directory to `Server.previous` and promotes the staging directory. The catch block converts any move failure into the screenshot's message.
+- Validation: Read-only process inspection and source inspection agree with the screenshot. No Unity process was started or stopped, no build was rerun, and no project implementation/settings/output files were changed.
+- Result: The build is blocked because the previous Windows Dedicated Server instance is still running from the destination folder; the yellow warning count is not the reported blocker. Status: COMPLETED. Completed: 2026-12-09 (Asia/Manila).
+- Limitation: The underlying Windows sharing-violation text is wrapped by the editor script, but the active `RAVServer.exe` at the exact destination path identifies the cause directly.
+
 ## 2026-12-09 - Fix terrain tree fall direction and residual collision - IN_PROGRESS
 - User request: When a robot rams a terrain-painted tree, make the tree fall away from the robot instead of onto it, and remove all collision at the former tree location after it falls.
 - Scope: Inspect the existing terrain-tree impact owner, collision replacement lifecycle, and current screenshot evidence; fix only the fall-direction and residual-collider behavior while preserving server authority, replication, speed reduction, and duplicate-hit protection.
@@ -7350,3 +7406,21 @@ The persistent task journal workflow is installed. Future tasks must start with 
 - Result: the pre-existing `map update 1` commit is now pushed successfully, GitHub remote fetch/push uses SSH, and the local GitHub SSH key is selected explicitly.
 - Limitation: GitHub Git LFS may use its HTTPS object-storage endpoint after SSH-key authentication negotiation; Git operations and LFS authentication no longer use the repository's HTTPS remote or password/token prompt.
 - Status: COMPLETED. Completed: 2026-12-09 (Asia/Manila).
+
+## 2026-12-11 — Перенести візуальний бордер мапи в збережену сцену — IN_PROGRESS
+- User request: переробити червоний переривчастий бордер так, щоб його можна було одразу створити, налаштовувати в Inspector і зберегти в сцені; зменшити runtime-генерацію. Також зберегти в глобальних правилах пріоритет scene/prefab/asset-конфігурації над runtime-створенням, якщо це можливо.
+- Scope: оновити існуючий `MapBorderVisual` як presentation owner, створити editor-generated mesh/material assets і scene child під `MapBorder`, не змінюючи колайдери та правила руху; додати нове workflow до `G:\AI\Codex_Memory`.
+- Acceptance criteria: бордер генерується в редакторі з урахуванням рельєфу, зберігається як mesh/material і child GameObject у `Map.unity`, його параметри доступні в Inspector, у звичайному runtime немає повторної генерації при наявних serialized assets, workflow додано до глобального індексу й історії.
+- Started: 2026-12-11 (Asia/Manila). Status: IN_PROGRESS.
+- Initial evidence: попередня реалізація створює `Map Border Visual (Runtime)` і mesh тільки під час запуску, тому лінія відсутня у Scene View до Play Mode і не контролюється як scene asset.
+- Discovery: `MapBorder` already has one focused `MapBorderVisual` owner and four existing collider children; no second border writer was introduced.
+- Decision: keep collider-based terrain sampling and ordinary opaque mesh presentation, but move normal generation to editor time. The generated child is parented under `MapBorder`, vertices are stored in its local space, and mesh/material references are serialized.
+- Implementation: updated `Assets/Game/Scripts/Gameplay/Environment/MapBorderVisual.cs` with persistent editor asset generation, scene-child binding, Inspector configuration, and runtime fallback only when the saved visual is missing. Added `Assets/Editor/MapBorderVisualEditor.cs` with an explicit Generate and Save button.
+- Documentation: updated `docs/codex-game/map-border-visual.md` to describe saved mesh/material assets and the rebuild workflow.
+- Implementation update: added `RAV/Map/Generate and Save Map Border Visual`; it opens `Assets/Game/Scenes/Map.unity` additive when needed, generates the scene child, saves the mesh/material assets, saves the scene, and closes only the temporary additive scene.
+- Persisted result: `Assets/Game/Content/Rendering/MapBorderDashes.asset` and `Assets/Game/Content/Rendering/Materials/MapBorderRed.mat` were created; `Map.unity` now contains `Map Border Visual` under `MapBorder` with serialized mesh/material references.
+- Global workflow: added `G:\AI\Codex_Memory\WORKFLOWS\EDITOR_SERIALIZATION_FIRST.md`, linked it from `G:\AI\Codex_Memory\AGENTS.md`, and recorded it in `G:\AI\Codex_Memory\HISTORY.md`.
+- Validation: `dotnet build Assembly-CSharp.csproj --no-restore --nologo --verbosity:minimal /p:UseSharedCompilation=false` and `dotnet build Assembly-CSharp-Editor.csproj --no-restore --nologo --verbosity:minimal /p:UseSharedCompilation=false` passed with 0 errors; Unity editor generation persisted the assets and scene references; the generated mesh contains 10,560 vertices and 31,680 indices.
+- Limitation: the project has multiple Unity editor processes and this pass did not enter Play Mode for a final gameplay screenshot; normal runtime now consumes the saved child and only falls back to generation if the serialized visual is missing. Existing unrelated compiler warnings remain.
+- Result: the red dashed terrain-following border is now an editable, scene-saved presentation object rather than a runtime-only visual. Status: COMPLETED. Completed: 2026-12-11 (Asia/Manila).
+- Post-validation: `git diff --check` exits successfully; it reports only Unity-serialized empty `m_Name:` fields in the changed scene YAML, not source-code whitespace.

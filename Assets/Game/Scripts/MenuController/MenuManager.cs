@@ -210,6 +210,11 @@ namespace RAV.Scripts.MenuController
                 return false;
             }
 
+            if (openingType == MenuType.LoadScreen && candidateType == MenuType.Matchmaking)
+            {
+                return false;
+            }
+
             if (candidateType == MenuType.GameplayHUD)
             {
                 if (openingType == MenuType.GameplayPause)

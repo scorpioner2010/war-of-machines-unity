@@ -30,7 +30,6 @@ namespace RAV.Scripts.UI.Loading
         private bool _isSubscribed;
         private bool _sceneLoadCompleted;
         private bool _sceneLoadingPresentationStarted;
-        private bool _waitingForMatchmakingPresentation;
         private LoadQueueData _activeSceneLoad;
         private float _sceneLoadingStartedAt;
         private int _sceneLoadingVersion;
@@ -67,7 +66,7 @@ namespace RAV.Scripts.UI.Loading
 
             InstanceFinder.SceneManager.OnLoadEnd += OnGameplayLoadEnd;
             InstanceFinder.SceneManager.OnLoadStart += OnGameplayLoadStart;
-            MatchmakingStatusView.OnGameTransitionReady += OnMatchmakingPresentationReady;
+            MatchmakingStatusView.OnGameTransitionStarted += OnMatchmakingTransitionStarted;
             _isSubscribed = true;
         }
 
@@ -80,7 +79,7 @@ namespace RAV.Scripts.UI.Loading
 
             InstanceFinder.SceneManager.OnLoadEnd -= OnGameplayLoadEnd;
             InstanceFinder.SceneManager.OnLoadStart -= OnGameplayLoadStart;
-            MatchmakingStatusView.OnGameTransitionReady -= OnMatchmakingPresentationReady;
+            MatchmakingStatusView.OnGameTransitionStarted -= OnMatchmakingTransitionStarted;
             _isSubscribed = false;
         }
         
@@ -89,19 +88,11 @@ namespace RAV.Scripts.UI.Loading
             _activeSceneLoad = args.QueueData;
             _sceneLoadCompleted = false;
             _sceneLoadingPresentationStarted = false;
-            _waitingForMatchmakingPresentation = false;
             _sceneLoadingStartedAt = Time.unscaledTime;
             _sceneLoadingVersion++;
             loadingProgressBar?.SetProgress(0f);
-            MatchmakingStatusView.BeginGameTransition();
-
-            if (MatchmakingStatusView.IsPresentationPending)
-            {
-                _waitingForMatchmakingPresentation = true;
-                return;
-            }
-
             StartSceneLoadingPresentation(args.QueueData, _sceneLoadingVersion);
+            MatchmakingStatusView.BeginGameTransition();
         }
 
         private void OnGameplayLoadEnd(SceneLoadEndEventArgs args)
@@ -126,20 +117,9 @@ namespace RAV.Scripts.UI.Loading
             PrepareGameplayUnderLoadingOverlay();
         }
 
-        private void OnMatchmakingPresentationReady()
+        private void OnMatchmakingTransitionStarted()
         {
-            if (!_waitingForMatchmakingPresentation || _activeSceneLoad == null)
-            {
-                return;
-            }
-
-            _waitingForMatchmakingPresentation = false;
-            StartSceneLoadingPresentation(_activeSceneLoad, _sceneLoadingVersion);
-
-            if (_sceneLoadCompleted)
-            {
-                PrepareGameplayUnderLoadingOverlay();
-            }
+            PrepareLoadingBeforeSceneLoad();
         }
 
         private void StartSceneLoadingPresentation(LoadQueueData sceneLoad, int loadingVersion)
@@ -150,7 +130,7 @@ namespace RAV.Scripts.UI.Loading
             }
 
             _sceneLoadingPresentationStarted = true;
-            ShowLoading();
+            PrepareLoadingBeforeSceneLoad();
             RunSceneLoadingPresentationAsync(sceneLoad, loadingVersion).Forget();
         }
 
@@ -235,6 +215,14 @@ namespace RAV.Scripts.UI.Loading
                 MainMenu.MainMenu.In.SetActive(false);
             }
 
+            MenuManager.BringMenuToFront(MenuType.LoadScreen);
+        }
+
+        private void PrepareLoadingBeforeSceneLoad()
+        {
+            RobotView.HideForGameplay();
+            MenuManager.CloseMenuImmediate(MenuType.MainMenu);
+            ShowLoading();
             MenuManager.BringMenuToFront(MenuType.LoadScreen);
         }
 

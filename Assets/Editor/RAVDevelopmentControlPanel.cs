@@ -117,6 +117,13 @@ namespace RAV.Editor
             Netcup
         }
 
+        internal enum BuildProcessTarget
+        {
+            Api,
+            Server,
+            Client
+        }
+
         private enum ComponentStatus
         {
             Stopped,
@@ -1029,6 +1036,16 @@ namespace RAV.Editor
             }
 
             BeginOperationStage("Building API (.NET Debug; exact percentage unavailable)");
+            try
+            {
+                StopProcessesBeforeBuild(BuildProcessTarget.Api);
+            }
+            catch (Exception exception)
+            {
+                lastError = "Local API build was blocked because the previous API process could not be stopped: " + exception.Message;
+                yield break;
+            }
+
             string outputRoot = Path.Combine(LogsRoot, "LocalApiBuilds");
             string buildOutput = Path.Combine(outputRoot, "api-" + DateTime.UtcNow.ToString("yyyyMMddTHHmmssfff", CultureInfo.InvariantCulture));
             string outputArgument = "-p:OutputPath=" + buildOutput + Path.DirectorySeparatorChar;
@@ -2142,6 +2159,277 @@ namespace RAV.Editor
             else apiStatus = ComponentStatus.Stopped;
             AddLog("Local API and Dedicated Server stop sequence completed; Netcup PostgreSQL was left running.", LiveLogLevel.Success);
             yield return RefreshStatusRoutine();
+        }
+
+        internal static void StopProcessesBeforeBuild(BuildProcessTarget target, string outputDirectory = null, string executableName = null)
+        {
+            string role = GetBuildProcessRole(target);
+            List<ManagedProcessInfo> candidates = new List<ManagedProcessInfo>();
+            if (TryGetManagedProcess(role, out ManagedProcessInfo managedProcess))
+            {
+                AddBuildProcessCandidate(candidates, managedProcess);
+            }
+
+            if (target != BuildProcessTarget.Api
+                && !string.IsNullOrWhiteSpace(outputDirectory)
+                && !string.IsNullOrWhiteSpace(executableName))
+            {
+                List<ManagedProcessInfo> outputProcesses = FindBuildOutputProcesses(outputDirectory, executableName);
+                for (int processIndex = 0; processIndex < outputProcesses.Count; processIndex++)
+                {
+                    AddBuildProcessCandidate(candidates, outputProcesses[processIndex]);
+                }
+            }
+
+            for (int candidateIndex = 0; candidateIndex < candidates.Count; candidateIndex++)
+            {
+                ManagedProcessInfo candidate = candidates[candidateIndex];
+                if (IsBuildProcessAlive(candidate))
+                {
+                    StopProcessTreeBeforeBuild(role, candidate);
+                }
+            }
+
+            if (TryGetManagedProcess(role, out ManagedProcessInfo remainingManagedProcess))
+            {
+                throw new InvalidOperationException(
+                    "Could not fully stop the panel-managed " + role + " process before the build (PID " + remainingManagedProcess.Pid + ").");
+            }
+
+            if (target != BuildProcessTarget.Api
+                && !string.IsNullOrWhiteSpace(outputDirectory)
+                && !string.IsNullOrWhiteSpace(executableName)
+                && FindBuildOutputProcesses(outputDirectory, executableName).Count > 0)
+            {
+                throw new InvalidOperationException(
+                    "Could not fully stop the " + target + " process using " + outputDirectory + " before the build.");
+            }
+
+            ClearManagedProcess(role);
+            AddLog(role + " process cleanup completed before build.");
+        }
+
+        private static string GetBuildProcessRole(BuildProcessTarget target)
+        {
+            switch (target)
+            {
+                case BuildProcessTarget.Api:
+                    return LocalApiRole;
+                case BuildProcessTarget.Server:
+                    return LocalServerRole;
+                case BuildProcessTarget.Client:
+                    return LocalClientRole;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(target), target, "Unknown build process target.");
+            }
+        }
+
+        private static void AddBuildProcessCandidate(List<ManagedProcessInfo> candidates, ManagedProcessInfo candidate)
+        {
+            if (candidate == null || candidate.Pid <= 0)
+            {
+                return;
+            }
+
+            for (int candidateIndex = 0; candidateIndex < candidates.Count; candidateIndex++)
+            {
+                if (candidates[candidateIndex].Pid == candidate.Pid)
+                {
+                    return;
+                }
+            }
+
+            candidates.Add(candidate);
+        }
+
+        private static List<ManagedProcessInfo> FindBuildOutputProcesses(string outputDirectory, string executableName)
+        {
+            List<ManagedProcessInfo> matches = new List<ManagedProcessInfo>();
+            string expectedExecutable;
+            string processName;
+            try
+            {
+                expectedExecutable = Path.GetFullPath(Path.Combine(outputDirectory, executableName));
+                processName = Path.GetFileNameWithoutExtension(executableName);
+            }
+            catch
+            {
+                return matches;
+            }
+
+            if (string.IsNullOrWhiteSpace(processName))
+            {
+                return matches;
+            }
+
+            Process[] processes;
+            try
+            {
+                processes = Process.GetProcessesByName(processName);
+            }
+            catch
+            {
+                return matches;
+            }
+
+            for (int processIndex = 0; processIndex < processes.Length; processIndex++)
+            {
+                Process process = processes[processIndex];
+                try
+                {
+                    if (process.HasExited)
+                    {
+                        continue;
+                    }
+
+                    string actualExecutable = process.MainModule.FileName;
+                    if (!AreSamePath(actualExecutable, expectedExecutable))
+                    {
+                        continue;
+                    }
+
+                    matches.Add(new ManagedProcessInfo
+                    {
+                        Pid = process.Id,
+                        StartTicks = process.StartTime.ToUniversalTime().Ticks,
+                        ExecutablePath = actualExecutable
+                    });
+                }
+                catch
+                {
+                }
+                finally
+                {
+                    process.Dispose();
+                }
+            }
+
+            return matches;
+        }
+
+        private static bool IsBuildProcessAlive(ManagedProcessInfo candidate)
+        {
+            try
+            {
+                using (Process process = Process.GetProcessById(candidate.Pid))
+                {
+                    if (process.HasExited
+                        || process.StartTime.ToUniversalTime().Ticks != candidate.StartTicks)
+                    {
+                        return false;
+                    }
+
+                    return AreSamePath(process.MainModule.FileName, candidate.ExecutablePath);
+                }
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        private static void StopProcessTreeBeforeBuild(string role, ManagedProcessInfo candidate)
+        {
+            AddLog("Stopping " + role + " process before build (PID " + candidate.Pid + ").", LiveLogLevel.Warning);
+            TryCloseBuildProcessWindow(candidate.Pid);
+            RunTaskKillForBuild(candidate.Pid, false);
+            if (WaitForBuildProcessExit(candidate, 8000))
+            {
+                return;
+            }
+
+            AddLog(role + " did not stop gracefully; force-stopping its complete process tree.", LiveLogLevel.Warning);
+            RunTaskKillForBuild(candidate.Pid, true);
+            if (!WaitForBuildProcessExit(candidate, 5000))
+            {
+                TryKillBuildProcessDirectly(candidate.Pid);
+            }
+
+            if (!WaitForBuildProcessExit(candidate, 3000))
+            {
+                throw new InvalidOperationException(
+                    "Could not fully stop " + role + " process PID " + candidate.Pid + ". The build was not started.");
+            }
+        }
+
+        private static void TryCloseBuildProcessWindow(int processId)
+        {
+            try
+            {
+                using (Process process = Process.GetProcessById(processId))
+                {
+                    if (!process.HasExited && process.MainWindowHandle != IntPtr.Zero)
+                    {
+                        process.CloseMainWindow();
+                    }
+                }
+            }
+            catch
+            {
+            }
+        }
+
+        private static void RunTaskKillForBuild(int processId, bool force)
+        {
+            try
+            {
+                string arguments = (force ? "/F " : string.Empty) + "/T /PID " + processId.ToString(CultureInfo.InvariantCulture);
+                ProcessStartInfo startInfo = new ProcessStartInfo
+                {
+                    FileName = "taskkill.exe",
+                    Arguments = arguments,
+                    WorkingDirectory = ProjectRoot,
+                    UseShellExecute = false,
+                    CreateNoWindow = true
+                };
+
+                using (Process taskkill = Process.Start(startInfo))
+                {
+                    if (taskkill != null)
+                    {
+                        taskkill.WaitForExit(10000);
+                    }
+                }
+            }
+            catch (Exception exception)
+            {
+                AddLog("taskkill failed for PID " + processId + ": " + exception.Message, LiveLogLevel.Warning);
+            }
+        }
+
+        private static bool WaitForBuildProcessExit(ManagedProcessInfo candidate, int timeoutMilliseconds)
+        {
+            DateTime deadline = DateTime.UtcNow.AddMilliseconds(timeoutMilliseconds);
+            while (DateTime.UtcNow < deadline)
+            {
+                if (!IsBuildProcessAlive(candidate))
+                {
+                    return true;
+                }
+
+                Thread.Sleep(100);
+            }
+
+            return !IsBuildProcessAlive(candidate);
+        }
+
+        private static void TryKillBuildProcessDirectly(int processId)
+        {
+            try
+            {
+                using (Process process = Process.GetProcessById(processId))
+                {
+                    if (!process.HasExited)
+                    {
+                        process.Kill();
+                        process.WaitForExit(2000);
+                    }
+                }
+            }
+            catch (Exception exception)
+            {
+                AddLog("Direct process termination failed for PID " + processId + ": " + exception.Message, LiveLogLevel.Warning);
+            }
         }
 
         private static IEnumerator StopManagedProcessRoutine(string role)

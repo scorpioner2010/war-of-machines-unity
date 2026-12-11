@@ -1,5 +1,9 @@
 using NUnit.Framework;
 using RAV.Scripts.UI.Helpers;
+using RAV.Scripts.UI.Lobby;
+using System;
+using System.Collections.Generic;
+using UnityEngine;
 
 namespace RAV.Editor.Tests
 {
@@ -54,6 +58,33 @@ namespace RAV.Editor.Tests
             {
                 StandardLoadingOverlay.SetSceneLoadingSuppressed(false);
                 request?.Dispose();
+            }
+        }
+
+        [Test]
+        public void MatchmakingTransitionStartsBeforeTheSearchPresentationCompletes()
+        {
+            GameObject viewObject = new GameObject("MatchmakingTransitionRegression");
+            List<string> events = new List<string>();
+            Action startedHandler = () => events.Add("started");
+            Action readyHandler = () => events.Add("ready");
+
+            try
+            {
+                viewObject.AddComponent<MatchmakingStatusView>();
+                MatchmakingStatusView.OnGameTransitionStarted += startedHandler;
+                MatchmakingStatusView.OnGameTransitionReady += readyHandler;
+
+                MatchmakingStatusView.BeginSearch();
+                MatchmakingStatusView.BeginGameTransition();
+
+                CollectionAssert.AreEqual(new[] { "started", "ready" }, events);
+            }
+            finally
+            {
+                MatchmakingStatusView.OnGameTransitionStarted -= startedHandler;
+                MatchmakingStatusView.OnGameTransitionReady -= readyHandler;
+                UnityEngine.Object.DestroyImmediate(viewObject);
             }
         }
     }

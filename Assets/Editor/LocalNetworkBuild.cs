@@ -14,6 +14,7 @@ namespace RAV.Editor
     public static class LocalNetworkBuild
     {
         private const string ServerExecutableName = "RAVServer.exe";
+        private const string LinuxServerExecutableName = "RAVServer.x86_64";
         private const string ClientExecutableName = "RAVClient.exe";
         private const string ServerBuildRequestFileName = "server-build-request.txt";
         private const string ServerBuildResultFileName = "server-build-result.txt";
@@ -224,6 +225,17 @@ namespace RAV.Editor
             {
                 options.options |= BuildOptions.Development;
             }
+
+            string clientOutputDirectory = Directory.Exists(options.locationPathName)
+                ? options.locationPathName
+                : Path.GetDirectoryName(options.locationPathName);
+            string clientExecutableName = Directory.Exists(options.locationPathName)
+                ? ClientExecutableName
+                : Path.GetFileName(options.locationPathName);
+            RAVDevelopmentControlPanel.StopProcessesBeforeBuild(
+                RAVDevelopmentControlPanel.BuildProcessTarget.Client,
+                clientOutputDirectory,
+                string.IsNullOrWhiteSpace(clientExecutableName) ? ClientExecutableName : clientExecutableName);
 
             string buildName = Path.GetFileNameWithoutExtension(options.locationPathName);
             BuildReport report = BuildPlayerWithProgress(options, string.IsNullOrWhiteSpace(buildName) ? "Selected Client" : buildName);
@@ -479,11 +491,12 @@ namespace RAV.Editor
         private static string BuildAtPath(string outputDirectory, string executableName, string[] scenes, StandaloneBuildSubtarget subtarget, BuildOptions options = BuildOptions.Development)
         {
             string normalizedOutputDirectory = Path.GetFullPath(outputDirectory);
+            StopProcessBeforeBuild(normalizedOutputDirectory, executableName);
             string stagingDirectory = PrepareStagingOutputDirectory(normalizedOutputDirectory);
             try
             {
                 BuildPlayerAtPath(stagingDirectory, Path.GetFileName(normalizedOutputDirectory), executableName, scenes, subtarget, options);
-                ReplaceBuildOutput(stagingDirectory, normalizedOutputDirectory);
+                ReplaceBuildOutputWithRetry(stagingDirectory, normalizedOutputDirectory, executableName);
                 Debug.Log($"Local {Path.GetFileName(normalizedOutputDirectory).ToLowerInvariant()} build replaced at {normalizedOutputDirectory}.");
                 return normalizedOutputDirectory;
             }
@@ -497,6 +510,7 @@ namespace RAV.Editor
         private static string BuildLinuxServerAtPath(string outputDirectory)
         {
             string normalizedOutputDirectory = Path.GetFullPath(outputDirectory);
+            StopProcessBeforeBuild(normalizedOutputDirectory, LinuxServerExecutableName);
             string stagingDirectory = PrepareStagingOutputDirectory(normalizedOutputDirectory);
             try
             {
@@ -505,7 +519,7 @@ namespace RAV.Editor
                 BuildPlayerOptions buildOptions = new BuildPlayerOptions
                 {
                     scenes = ServerScenes,
-                    locationPathName = Path.Combine(stagingDirectory, "RAVServer.x86_64"),
+                    locationPathName = Path.Combine(stagingDirectory, LinuxServerExecutableName),
                     target = BuildTarget.StandaloneLinux64,
                     subtarget = (int)StandaloneBuildSubtarget.Server,
                     options = BuildOptions.Development
@@ -517,13 +531,13 @@ namespace RAV.Editor
                     throw new InvalidOperationException("Linux Dedicated Server build failed. See the Unity Console and Editor.log for details.");
                 }
 
-                string executablePath = Path.Combine(stagingDirectory, "RAVServer.x86_64");
+                string executablePath = Path.Combine(stagingDirectory, LinuxServerExecutableName);
                 if (!File.Exists(executablePath))
                 {
-                    throw new InvalidOperationException("Linux Dedicated Server build reported success, but RAVServer.x86_64 was not produced.");
+                    throw new InvalidOperationException("Linux Dedicated Server build reported success, but " + LinuxServerExecutableName + " was not produced.");
                 }
 
-                ReplaceBuildOutput(stagingDirectory, normalizedOutputDirectory);
+                ReplaceBuildOutputWithRetry(stagingDirectory, normalizedOutputDirectory, LinuxServerExecutableName);
                 return normalizedOutputDirectory;
             }
             catch
@@ -558,6 +572,39 @@ namespace RAV.Editor
             }
 
             return outputDirectory;
+        }
+
+        private static void StopProcessBeforeBuild(string outputDirectory, string executableName)
+        {
+            RAVDevelopmentControlPanel.BuildProcessTarget target;
+            if (string.Equals(executableName, ServerExecutableName, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(executableName, LinuxServerExecutableName, StringComparison.OrdinalIgnoreCase))
+            {
+                target = RAVDevelopmentControlPanel.BuildProcessTarget.Server;
+            }
+            else if (string.Equals(executableName, ClientExecutableName, StringComparison.OrdinalIgnoreCase))
+            {
+                target = RAVDevelopmentControlPanel.BuildProcessTarget.Client;
+            }
+            else
+            {
+                return;
+            }
+
+            RAVDevelopmentControlPanel.StopProcessesBeforeBuild(target, outputDirectory, executableName);
+        }
+
+        private static void ReplaceBuildOutputWithRetry(string stagingDirectory, string outputDirectory, string executableName)
+        {
+            try
+            {
+                ReplaceBuildOutput(stagingDirectory, outputDirectory);
+            }
+            catch (InvalidOperationException)
+            {
+                StopProcessBeforeBuild(outputDirectory, executableName);
+                ReplaceBuildOutput(stagingDirectory, outputDirectory);
+            }
         }
 
         private static BuildReport BuildPlayerWithProgress(BuildPlayerOptions options, string buildName)

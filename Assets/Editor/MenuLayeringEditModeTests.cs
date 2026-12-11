@@ -32,4 +32,23 @@ public sealed class MenuLayeringEditModeTests
             Object.DestroyImmediate(canvasRoot);
         }
     }
+
+    [Test]
+    public void LoadingScreenKeepsMatchmakingAliveUntilTransitionReady()
+    {
+        MethodInfo shouldCloseMenu = typeof(MenuManager).GetMethod(
+            "ShouldCloseMenu",
+            BindingFlags.Static | BindingFlags.NonPublic);
+        Assert.IsNotNull(shouldCloseMenu);
+
+        bool closesMatchmaking = (bool)shouldCloseMenu.Invoke(
+            null,
+            new object[] { MenuType.LoadScreen, MenuType.Matchmaking });
+        bool closesMainMenu = (bool)shouldCloseMenu.Invoke(
+            null,
+            new object[] { MenuType.LoadScreen, MenuType.MainMenu });
+
+        Assert.IsFalse(closesMatchmaking);
+        Assert.IsTrue(closesMainMenu);
+    }
 }

@@ -43,6 +43,27 @@ namespace RAV.Tests.PlayMode
             Assert.IsFalse(_generatorObject.activeSelf);
         }
 
+        [Test]
+        public void GameplayHidingCannotBeUndoneWhenMatchmakingCloses()
+        {
+            Type robotViewType = FindType("RAV.Scripts.UI.MainMenu.RobotView");
+            Assert.IsNotNull(robotViewType);
+
+            _generatorObject = new GameObject("RobotViewGameplayTransitionRegression");
+            Component robotView = _generatorObject.AddComponent(robotViewType);
+            GameObject platform = new GameObject("RobotPlatform");
+            platform.transform.SetParent(_generatorObject.transform, false);
+            SetField(robotView, "rootSpawnPlace", platform);
+
+            RaiseMenuEvent("OnEnable", "Matchmaking");
+            Assert.IsFalse(platform.activeSelf);
+
+            InvokeStaticMethod(robotViewType, "HideForGameplay");
+            RaiseMenuEvent("OnDisable", "Matchmaking");
+
+            Assert.IsFalse(platform.activeSelf);
+        }
+
         private static Type FindType(string typeName)
         {
             return Type.GetType(typeName + ", Assembly-CSharp");
@@ -65,6 +86,24 @@ namespace RAV.Tests.PlayMode
 
             object menuValue = Enum.Parse(menuType, menuName);
             callback.DynamicInvoke(menuValue);
+        }
+
+        private static void InvokeStaticMethod(Type type, string methodName, params object[] args)
+        {
+            MethodInfo method = type.GetMethod(
+                methodName,
+                BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
+            Assert.IsNotNull(method, "Missing method " + methodName + ".");
+            method.Invoke(null, args);
+        }
+
+        private static void SetField(object target, string fieldName, object value)
+        {
+            FieldInfo field = target.GetType().GetField(
+                fieldName,
+                BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+            Assert.IsNotNull(field, "Missing field " + fieldName + ".");
+            field.SetValue(target, value);
         }
     }
 }

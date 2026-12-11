@@ -117,6 +117,12 @@ namespace RAV.Scripts.UI.MainMenu
                 return;
             }
 
+            if (_hiddenForGameplay)
+            {
+                _hiddenForMatchmaking = false;
+                return;
+            }
+
             bool shouldBeActive = _wasActiveBeforeMatchmaking;
             _hiddenForMatchmaking = false;
             GameObject visibilityTarget = MatchmakingVisibilityTarget;
@@ -955,6 +961,7 @@ namespace RAV.Scripts.UI.MainMenu
             }
 
             _in._hiddenForGameplay = true;
+            _in._hiddenForMatchmaking = false;
             Despawn();
         }
 

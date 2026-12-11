@@ -15,6 +15,7 @@ namespace RAV.Scripts.UI.Lobby
 
         private static MatchmakingStatusView _instance;
 
+        public static event Action OnGameTransitionStarted;
         public static event Action OnGameTransitionReady;
 
         [SerializeField] private TMP_Text timer;
@@ -121,6 +122,7 @@ namespace RAV.Scripts.UI.Lobby
                 return;
             }
 
+            OnGameTransitionStarted?.Invoke();
             StopCompletion();
 
             if (fillLine == null || _progress >= 1f)
