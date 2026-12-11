@@ -29,6 +29,7 @@ namespace RAV.Scripts.Gameplay.Robots
         private Vector2 _moveLocal;
         private bool _shootLocal;
         private bool _actionLocal;
+        private Vector2 _menuMove;
 
         private readonly SyncVar<Vector2> _animMove = new(Vector2.zero);
         private readonly SyncVar<bool> _animShoot = new(false);
@@ -103,6 +104,23 @@ namespace RAV.Scripts.Gameplay.Robots
             ServerSetExternalInput(input, true);
         }
 
+        public void SetMenuInput(Vector2 move)
+        {
+            if (vehicleRoot == null || !vehicleRoot.IsMenu)
+            {
+                return;
+            }
+
+            _menuMove = new Vector2(
+                Mathf.Clamp(move.x, -1f, 1f),
+                Mathf.Clamp(move.y, -1f, 1f));
+        }
+
+        public void ClearMenuInput()
+        {
+            _menuMove = Vector2.zero;
+        }
+
         [Server]
         public void ServerSetExternalInput(VehicleServerInput input)
         {
@@ -167,6 +185,11 @@ namespace RAV.Scripts.Gameplay.Robots
         {
             get
             {
+                if (vehicleRoot != null && vehicleRoot.IsMenu)
+                {
+                    return _menuMove;
+                }
+
                 if (IsServerInitialized)
                 {
                     return _moveServer;
@@ -215,6 +238,11 @@ namespace RAV.Scripts.Gameplay.Robots
         {
             get
             {
+                if (vehicleRoot != null && vehicleRoot.IsMenu)
+                {
+                    return _menuMove;
+                }
+
                 return ResolveAnimationMove(
                     IsServerInitialized,
                     HasLocalInput,
@@ -398,6 +426,11 @@ namespace RAV.Scripts.Gameplay.Robots
 
         private void LateUpdate()
         {
+        }
+
+        private void OnDisable()
+        {
+            _menuMove = Vector2.zero;
         }
 
         [ServerRpc(RequireOwnership = true, RunLocally = false)]

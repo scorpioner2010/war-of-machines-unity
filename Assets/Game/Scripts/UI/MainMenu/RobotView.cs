@@ -36,6 +36,7 @@ namespace RAV.Scripts.UI.MainMenu
         public VehicleSlotView vehicleSlotPrefab;
         public VehicleItemView vehiclePrefab;
         [SerializeField] private HangarRobotPresentation hangarRobotPresentation;
+        [SerializeField] private HangarRobotAutonomousController hangarRobotAutonomousController;
         [SerializeField] private int unlockedVehicleSlots = 3;
 
         private VehicleRoot _vehicleRoot;
@@ -48,7 +49,6 @@ namespace RAV.Scripts.UI.MainMenu
         private StandardLoadingOverlay.LoadingRequest _vehicleSellLoadingRequest;
         private bool _hiddenForGameplay;
         private bool _hiddenForMatchmaking;
-        private bool _wasActiveBeforeMatchmaking;
 
         private GameObject MatchmakingVisibilityTarget => rootSpawnPlace != null ? rootSpawnPlace : gameObject;
 
@@ -60,6 +60,10 @@ namespace RAV.Scripts.UI.MainMenu
             if (hangarRobotPresentation == null)
             {
                 hangarRobotPresentation = GetComponent<HangarRobotPresentation>();
+            }
+            if (hangarRobotAutonomousController == null)
+            {
+                hangarRobotAutonomousController = GetComponent<HangarRobotAutonomousController>();
             }
 
             MenuManager.OnEnable += HandleMenuEnabled;
@@ -73,6 +77,7 @@ namespace RAV.Scripts.UI.MainMenu
             MenuManager.OnDisable -= HandleMenuDisabled;
             BattleSessionClientState.Changed -= HandleBattleSessionChanged;
             hangarRobotPresentation?.Stop();
+            hangarRobotAutonomousController?.Stop();
             _vehicleSelectionRequestVersion++;
             EndVehicleSelectionLoading();
             _vehicleSellRequestVersion++;
@@ -112,10 +117,10 @@ namespace RAV.Scripts.UI.MainMenu
             }
 
             GameObject visibilityTarget = MatchmakingVisibilityTarget;
-            _wasActiveBeforeMatchmaking = visibilityTarget.activeSelf;
             _hiddenForMatchmaking = true;
             visibilityTarget.SetActive(false);
             hangarRobotPresentation?.SetSuppressed(true);
+            hangarRobotAutonomousController?.SetSuppressed(true);
         }
 
         private void RestoreAfterMatchmaking()
@@ -131,15 +136,11 @@ namespace RAV.Scripts.UI.MainMenu
                 return;
             }
 
-            bool shouldBeActive = _wasActiveBeforeMatchmaking;
             _hiddenForMatchmaking = false;
-            GameObject visibilityTarget = MatchmakingVisibilityTarget;
-            if (visibilityTarget.activeSelf != shouldBeActive)
-            {
-                visibilityTarget.SetActive(shouldBeActive);
-            }
+            EnsurePreviewPlatformVisible();
 
             hangarRobotPresentation?.SetSuppressed(false);
+            hangarRobotAutonomousController?.SetSuppressed(false);
         }
 
         private void HandleBattleSessionChanged()
@@ -924,26 +925,37 @@ namespace RAV.Scripts.UI.MainMenu
             RobotView view = _in;
             int spawnVersion = ++view._spawnVersion;
 
-            view.rootSpawnPlace.SetActive(true);
-            VehicleRoot spawnedVehicleRoot = Instantiate(vehicleRoot, view.spawnPosition.transform, true);
+            view.EnsurePreviewPlatformVisible();
+            VehicleRoot spawnedVehicleRoot = Instantiate(vehicleRoot, view.spawnPosition, false);
             view._vehicleRoot = spawnedVehicleRoot;
+            spawnedVehicleRoot.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
             spawnedVehicleRoot.gameObject.SetActive(false);
 
             // Remove FishNet components and keep only local scripts.
             view.StripFishNetRuntime(spawnedVehicleRoot.gameObject);
 
-            spawnedVehicleRoot.transform.position = Vector3.zero;
-            spawnedVehicleRoot.transform.rotation = Quaternion.identity;
-
             bool activated = await view.ActivateAndInitNextFrame(spawnedVehicleRoot, spawnVersion);
             if (!activated || view == null || spawnedVehicleRoot == null || view._vehicleRoot != spawnedVehicleRoot)
             {
+                if (view != null && view._vehicleRoot == spawnedVehicleRoot)
+                {
+                    view._vehicleRoot = null;
+                }
+
+                if (spawnedVehicleRoot != null)
+                {
+                    Destroy(spawnedVehicleRoot.gameObject);
+                }
+
                 return;
             }
 
-            spawnedVehicleRoot.transform.position = view.spawnPosition.position;
-            spawnedVehicleRoot.transform.rotation = view.spawnPosition.rotation;
+            spawnedVehicleRoot.transform.SetParent(view.spawnPosition, false);
+            spawnedVehicleRoot.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
+            spawnedVehicleRoot.objectMover?.SnapMenuVehicleToGround();
+            view.EnsurePreviewPlatformVisible();
             view.hangarRobotPresentation?.Play(spawnedVehicleRoot);
+            view.hangarRobotAutonomousController?.Play(spawnedVehicleRoot, view.spawnPosition);
         }
 
         private static int CompareByName(VehicleSlotVehicleData left, VehicleSlotVehicleData right)
@@ -981,6 +993,24 @@ namespace RAV.Scripts.UI.MainMenu
             if (_in != null)
             {
                 _in._hiddenForGameplay = false;
+                _in._hiddenForMatchmaking = false;
+                if (_in.rootSpawnPlace != null)
+                {
+                    _in.rootSpawnPlace.SetActive(true);
+                }
+            }
+        }
+
+        private void EnsurePreviewPlatformVisible()
+        {
+            if (_hiddenForGameplay || _hiddenForMatchmaking || rootSpawnPlace == null)
+            {
+                return;
+            }
+
+            if (!rootSpawnPlace.activeSelf)
+            {
+                rootSpawnPlace.SetActive(true);
             }
         }
 
@@ -1012,6 +1042,7 @@ namespace RAV.Scripts.UI.MainMenu
         {
             _spawnVersion++;
             hangarRobotPresentation?.Stop();
+            hangarRobotAutonomousController?.Stop();
 
             if (_vehicleRoot != null)
             {

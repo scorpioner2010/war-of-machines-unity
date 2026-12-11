@@ -157,6 +157,21 @@ namespace RAV.Scripts.Client
         public float hangarRobotSpawnBounceDamping = 1.5f;
         [Min(0f), Tooltip("Local upward distance of the hangar SpawnPoint bounce.")]
         public float hangarRobotSpawnBounceHeight = 0.12f;
+        [Header("Hangar Robot Autonomous Movement")]
+        [Tooltip("Enable short autonomous movement commands for the selected robot preview in the hangar.")]
+        public bool hangarRobotAutonomousMovementEnabled = true;
+        [Min(0f), Tooltip("Minimum delay before the selected hangar robot receives another movement command.")]
+        public float hangarRobotAutonomousMovementDelayMinSeconds = 4f;
+        [Min(0f), Tooltip("Maximum delay before the selected hangar robot receives another movement command.")]
+        public float hangarRobotAutonomousMovementDelayMaxSeconds = 8f;
+        [Min(0.01f), Tooltip("Duration of one autonomous movement command.")]
+        public float hangarRobotAutonomousMovementDurationSeconds = 0.6f;
+        [Range(0f, 1f), Tooltip("Absolute forward or reverse input used by an autonomous movement command; zero keeps the preview in place while turn animation remains active.")]
+        public float hangarRobotAutonomousMovementForwardInput = 0f;
+        [Range(0f, 1f), Tooltip("Maximum absolute turn input used by an autonomous movement command.")]
+        public float hangarRobotAutonomousMovementTurnInput = 1f;
+        [Min(0.25f), Tooltip("Maximum horizontal distance the autonomous hangar preview may travel from its SpawnPoint.")]
+        public float hangarRobotAutonomousMovementMaxDistance = 0.75f;
 
         [Header("Map")]
         [Tooltip("Ally icon color on the minimap and full map.")]
@@ -440,6 +455,42 @@ namespace RAV.Scripts.Client
                 0f,
                 Default.hangarRobotSpawnBounceHeight);
 
+            hangarRobotAutonomousMovementDelayMinSeconds = ClampFinite(
+                hangarRobotAutonomousMovementDelayMinSeconds,
+                0f,
+                Default.hangarRobotAutonomousMovementDelayMinSeconds);
+            hangarRobotAutonomousMovementDelayMaxSeconds = ClampFinite(
+                hangarRobotAutonomousMovementDelayMaxSeconds,
+                0f,
+                Default.hangarRobotAutonomousMovementDelayMaxSeconds);
+            if (hangarRobotAutonomousMovementDelayMaxSeconds < hangarRobotAutonomousMovementDelayMinSeconds)
+            {
+                hangarRobotAutonomousMovementDelayMaxSeconds = hangarRobotAutonomousMovementDelayMinSeconds;
+            }
+
+            hangarRobotAutonomousMovementDurationSeconds = ClampFinite(
+                hangarRobotAutonomousMovementDurationSeconds,
+                0.01f,
+                Default.hangarRobotAutonomousMovementDurationSeconds);
+            hangarRobotAutonomousMovementForwardInput = Mathf.Clamp(
+                ClampFinite(
+                    hangarRobotAutonomousMovementForwardInput,
+                    0f,
+                    Default.hangarRobotAutonomousMovementForwardInput),
+                0f,
+                1f);
+            hangarRobotAutonomousMovementTurnInput = Mathf.Clamp(
+                ClampFinite(
+                    hangarRobotAutonomousMovementTurnInput,
+                    0f,
+                    Default.hangarRobotAutonomousMovementTurnInput),
+                0f,
+                1f);
+            hangarRobotAutonomousMovementMaxDistance = ClampFinite(
+                hangarRobotAutonomousMovementMaxDistance,
+                0.25f,
+                Default.hangarRobotAutonomousMovementMaxDistance);
+
             mapAllyIconColor = ClampColor(mapAllyIconColor, Default.mapAllyIconColor);
             mapEnemyIconColor = ClampColor(mapEnemyIconColor, Default.mapEnemyIconColor);
             mapDestroyedIconColor = ClampColor(mapDestroyedIconColor, Default.mapDestroyedIconColor);
@@ -559,6 +610,13 @@ namespace RAV.Scripts.Client
             hangarRobotSpawnBounceOscillations = source.hangarRobotSpawnBounceOscillations;
             hangarRobotSpawnBounceDamping = source.hangarRobotSpawnBounceDamping;
             hangarRobotSpawnBounceHeight = source.hangarRobotSpawnBounceHeight;
+            hangarRobotAutonomousMovementEnabled = source.hangarRobotAutonomousMovementEnabled;
+            hangarRobotAutonomousMovementDelayMinSeconds = source.hangarRobotAutonomousMovementDelayMinSeconds;
+            hangarRobotAutonomousMovementDelayMaxSeconds = source.hangarRobotAutonomousMovementDelayMaxSeconds;
+            hangarRobotAutonomousMovementDurationSeconds = source.hangarRobotAutonomousMovementDurationSeconds;
+            hangarRobotAutonomousMovementForwardInput = source.hangarRobotAutonomousMovementForwardInput;
+            hangarRobotAutonomousMovementTurnInput = source.hangarRobotAutonomousMovementTurnInput;
+            hangarRobotAutonomousMovementMaxDistance = source.hangarRobotAutonomousMovementMaxDistance;
             mapAllyIconColor = source.mapAllyIconColor;
             mapEnemyIconColor = source.mapEnemyIconColor;
             mapDestroyedIconColor = source.mapDestroyedIconColor;

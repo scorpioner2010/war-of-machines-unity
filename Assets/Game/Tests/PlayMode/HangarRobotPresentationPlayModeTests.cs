@@ -72,7 +72,7 @@ namespace RAV.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator IdleMotionMovesVisibleVehicleRootAndKeepsMechanicalTargetPose()
+        public IEnumerator IdleBodyMotionDoesNotWriteVehicleRootRotation()
         {
             object settings = CreateDeterministicSettings();
             object runtime = GetField(settings, "gameplayRuntime");
@@ -94,7 +94,7 @@ namespace RAV.Tests.PlayMode
             InvokeInstance(presentation, "Play", vehicleRoot);
             yield return new WaitForSecondsRealtime(0.2f);
 
-            Assert.Greater(Quaternion.Angle(vehicleRoot.transform.localRotation, baseRotation), 0.01f);
+            Assert.Less(Quaternion.Angle(vehicleRoot.transform.localRotation, baseRotation), 0.01f);
 
             SetField(runtime, "hangarRobotIdleDelayMinSeconds", 10f);
             SetField(runtime, "hangarRobotIdleDelayMaxSeconds", 10f);
@@ -103,7 +103,7 @@ namespace RAV.Tests.PlayMode
             yield return new WaitForSecondsRealtime(1.05f);
 
             float finalAngle = Quaternion.Angle(vehicleRoot.transform.localRotation, baseRotation);
-            Assert.GreaterOrEqual(finalAngle, 30f);
+            Assert.Less(finalAngle, 0.01f);
             Quaternion heldRotation = vehicleRoot.transform.localRotation;
             yield return new WaitForSecondsRealtime(0.2f);
 

@@ -140,6 +140,20 @@ namespace Toras.Editor
                     "Сила затухання пружини SpawnPoint. Більше значення швидше зменшує амплітуду коливань.",
                 ["gameplayRuntime.hangarRobotSpawnBounceHeight"] =
                     "Максимальна локальна висота підйому SpawnPoint під час bounce. Наприклад: 0.12 дає легке покачування без помітного стрибка.",
+                ["gameplayRuntime.hangarRobotAutonomousMovementEnabled"] =
+                    "Вмикає короткі автономні команди руху вибраного робота в ангарі через його штатний controller. Наприклад: вимкніть, щоб залишити лише idle-анімацію.",
+                ["gameplayRuntime.hangarRobotAutonomousMovementDelayMinSeconds"] =
+                    "Мінімальна пауза між автономними командами руху в ангарі. Наприклад: 4 означає, що робот не почне наступний рух раніше ніж через чотири секунди.",
+                ["gameplayRuntime.hangarRobotAutonomousMovementDelayMaxSeconds"] =
+                    "Максимальна пауза між автономними командами руху в ангарі. Наприклад: 8 дає випадковий інтервал від чотирьох до восьми секунд.",
+                ["gameplayRuntime.hangarRobotAutonomousMovementDurationSeconds"] =
+                    "Тривалість однієї короткої команди руху робота в ангарі. Наприклад: 0.3 дає помітний, але безпечний імпульс через CharacterController.",
+                ["gameplayRuntime.hangarRobotAutonomousMovementForwardInput"] =
+                    "Модуль прямого або зворотного input для автономного руху. За замовчуванням 0 залишає робота на місці, а tracked/walker controller все одно анімує поворот.",
+                ["gameplayRuntime.hangarRobotAutonomousMovementTurnInput"] =
+                    "Максимальний модуль поворотного input для автономного руху. Наприклад: 0.25 додає легкий поворот разом із коротким проїздом.",
+                ["gameplayRuntime.hangarRobotAutonomousMovementMaxDistance"] =
+                    "Максимальна горизонтальна відстань автономного preview від SpawnPoint. Наприклад: 0.75 не дає роботу виїхати з кадру ангара.",
                 ["gameplayRuntime.alliedHpColor"] =
                     "Колір world-space смуги HP своєї машини та союзників. Наприклад: синій відрізняє дружні машини від червоних ворогів.",
                 ["gameplayRuntime.enemyHpColor"] =

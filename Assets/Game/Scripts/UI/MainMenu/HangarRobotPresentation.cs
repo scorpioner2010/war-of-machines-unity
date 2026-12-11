@@ -11,14 +11,11 @@ namespace RAV.Scripts.UI.MainMenu
         [SerializeField] private Transform spawnPoint;
 
         private VehicleRoot _vehicleRoot;
-        private Transform _bodyTransform;
         private Transform _turretTransform;
         private Transform _gunTransform;
-        private Quaternion _bodyBaseLocalRotation;
         private Quaternion _turretBaseLocalRotation;
         private Quaternion _gunBaseLocalRotation;
         private Vector3 _spawnPointBaseLocalPosition;
-        private bool _hasBodyPose;
         private bool _hasTurretPose;
         private bool _hasGunPose;
         private bool _hasSpawnPointPose;
@@ -26,22 +23,17 @@ namespace RAV.Scripts.UI.MainMenu
         private bool _isSuppressed;
         private bool _isIdleMotionActive;
         private bool _isSpawnBounceActive;
-        private bool _animateBodyMotion;
         private bool _animateTurretMotion;
         private bool _animateGunMotion;
         private float _idleDelayRemaining;
         private float _idleMotionElapsed;
         private float _spawnBounceElapsed;
-        private float _bodyYawOffset;
         private float _turretYawOffset;
         private float _gunPitchOffset;
-        private float _bodyYawTarget;
         private float _turretYawTarget;
         private float _gunPitchTarget;
-        private Quaternion _bodyMotionStartLocalRotation;
         private Quaternion _turretMotionStartLocalRotation;
         private Quaternion _gunMotionStartLocalRotation;
-        private Quaternion _bodyMotionTargetLocalRotation;
         private Quaternion _turretMotionTargetLocalRotation;
         private Quaternion _gunMotionTargetLocalRotation;
 
@@ -71,7 +63,6 @@ namespace RAV.Scripts.UI.MainMenu
 
             CaptureSpawnPointPose();
             _vehicleRoot = vehicleRoot;
-            _bodyTransform = vehicleRoot.transform;
             _turretTransform = vehicleRoot.robotHullRotation != null
                 ? vehicleRoot.robotHullRotation.transform
                 : null;
@@ -91,7 +82,6 @@ namespace RAV.Scripts.UI.MainMenu
         {
             RestoreAnimatedPose();
             _vehicleRoot = null;
-            _bodyTransform = null;
             _turretTransform = null;
             _gunTransform = null;
             _isPlaying = false;
@@ -251,7 +241,6 @@ namespace RAV.Scripts.UI.MainMenu
         {
             _isIdleMotionActive = true;
             _idleMotionElapsed = 0f;
-            _animateBodyMotion = false;
             _animateTurretMotion = false;
             _animateGunMotion = false;
 
@@ -263,17 +252,6 @@ namespace RAV.Scripts.UI.MainMenu
             }
 
             int selectedMotion = Random.Range(0, availableMotionCount);
-            if (_hasBodyPose && settings.hangarRobotIdleBodyYawDegrees > 0f)
-            {
-                if (selectedMotion == 0)
-                {
-                    ConfigureBodyMotion(settings);
-                    return;
-                }
-
-                selectedMotion--;
-            }
-
             if (HasTurretMotion(settings))
             {
                 if (selectedMotion == 0)
@@ -291,11 +269,6 @@ namespace RAV.Scripts.UI.MainMenu
         private int GetAvailableMotionCount(GameplayRuntimeSettings settings)
         {
             int count = 0;
-            if (_hasBodyPose && settings.hangarRobotIdleBodyYawDegrees > 0f)
-            {
-                count++;
-            }
-
             if (HasTurretMotion(settings))
             {
                 count++;
@@ -313,7 +286,6 @@ namespace RAV.Scripts.UI.MainMenu
         {
             return _hasTurretPose
                    && _turretTransform != null
-                   && _turretTransform != _bodyTransform
                    && settings.hangarRobotIdleTurretYawDegrees > 0f;
         }
 
@@ -333,18 +305,6 @@ namespace RAV.Scripts.UI.MainMenu
             return configuredMax > 0f
                    && (Mathf.Max(0f, weaponAim.maxPitch) > 0f
                        || Mathf.Max(0f, -weaponAim.minPitch) > 0f);
-        }
-
-        private void ConfigureBodyMotion(GameplayRuntimeSettings settings)
-        {
-            _animateBodyMotion = true;
-            _bodyMotionStartLocalRotation = _bodyTransform.localRotation;
-            _bodyYawTarget = ResolvePersistentOffset(
-                _bodyYawOffset,
-                settings.hangarRobotIdleBodyYawMinDegrees,
-                settings.hangarRobotIdleBodyYawDegrees);
-            _bodyMotionTargetLocalRotation = _bodyBaseLocalRotation
-                                             * Quaternion.Euler(0f, _bodyYawTarget, 0f);
         }
 
         private void ConfigureTurretMotion(GameplayRuntimeSettings settings)
@@ -386,14 +346,6 @@ namespace RAV.Scripts.UI.MainMenu
 
         private void ApplyRobotPose(float progress)
         {
-            if (_animateBodyMotion && _bodyTransform != null)
-            {
-                _bodyTransform.localRotation = Quaternion.Slerp(
-                    _bodyMotionStartLocalRotation,
-                    _bodyMotionTargetLocalRotation,
-                    progress);
-            }
-
             if (_animateTurretMotion && _turretTransform != null)
             {
                 _turretTransform.localRotation = Quaternion.Slerp(
@@ -413,12 +365,6 @@ namespace RAV.Scripts.UI.MainMenu
 
         private void CompleteIdleMotion()
         {
-            if (_animateBodyMotion && _bodyTransform != null)
-            {
-                _bodyTransform.localRotation = _bodyMotionTargetLocalRotation;
-                _bodyYawOffset = _bodyYawTarget;
-            }
-
             if (_animateTurretMotion && _turretTransform != null)
             {
                 _turretTransform.localRotation = _turretMotionTargetLocalRotation;
@@ -431,7 +377,6 @@ namespace RAV.Scripts.UI.MainMenu
                 _gunPitchOffset = _gunPitchTarget;
             }
 
-            _animateBodyMotion = false;
             _animateTurretMotion = false;
             _animateGunMotion = false;
         }
@@ -501,14 +446,8 @@ namespace RAV.Scripts.UI.MainMenu
 
         private void CaptureRobotPose()
         {
-            _hasBodyPose = _bodyTransform != null;
             _hasTurretPose = _turretTransform != null;
             _hasGunPose = _gunTransform != null;
-            if (_hasBodyPose)
-            {
-                _bodyBaseLocalRotation = _bodyTransform.localRotation;
-            }
-
             if (_hasTurretPose)
             {
                 _turretBaseLocalRotation = _turretTransform.localRotation;
@@ -519,10 +458,8 @@ namespace RAV.Scripts.UI.MainMenu
                 _gunBaseLocalRotation = _gunTransform.localRotation;
             }
 
-            _bodyYawOffset = 0f;
             _turretYawOffset = 0f;
             _gunPitchOffset = 0f;
-            _animateBodyMotion = false;
             _animateTurretMotion = false;
             _animateGunMotion = false;
         }
@@ -546,11 +483,6 @@ namespace RAV.Scripts.UI.MainMenu
 
         private void RestoreRobotPose()
         {
-            if (_hasBodyPose && _bodyTransform != null)
-            {
-                _bodyTransform.localRotation = _bodyBaseLocalRotation;
-            }
-
             if (_hasTurretPose && _turretTransform != null)
             {
                 _turretTransform.localRotation = _turretBaseLocalRotation;
@@ -561,10 +493,8 @@ namespace RAV.Scripts.UI.MainMenu
                 _gunTransform.localRotation = _gunBaseLocalRotation;
             }
 
-            _bodyYawOffset = 0f;
             _turretYawOffset = 0f;
             _gunPitchOffset = 0f;
-            _animateBodyMotion = false;
             _animateTurretMotion = false;
             _animateGunMotion = false;
         }

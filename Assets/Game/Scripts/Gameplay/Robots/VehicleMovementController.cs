@@ -35,6 +35,9 @@ namespace RAV.Scripts.Gameplay.Robots
 
         public float CurrentForwardSpeed => _forwardSpeed;
         public float CurrentTraverseSpeedDegPerSecond => _traverseSpeedDegPerSecond;
+        public Transform MovementTransform => controller != null ? controller.transform : transform;
+
+        private Transform VehicleRotationTransform => vehicleRoot != null ? vehicleRoot.transform : transform;
 
         private void Awake()
         {
@@ -56,6 +59,66 @@ namespace RAV.Scripts.Gameplay.Robots
         public void ApplyTerrainTreeImpactSpeedLoss()
         {
             _forwardSpeed = TerrainTreeImpactMath.ReduceSpeed(_forwardSpeed);
+        }
+
+        public bool SnapMenuVehicleToGround()
+        {
+            if (vehicleRoot == null || !vehicleRoot.IsMenu || !CanMoveController())
+            {
+                return false;
+            }
+
+            Bounds controllerBounds = controller.bounds;
+            float scale = VehicleScaleUtility.GetUniformScale(vehicleRoot.transform);
+            Vector3 rayOrigin = controllerBounds.center
+                                + Vector3.up * (Mathf.Max(controllerBounds.extents.y, scale) + scale * 0.5f);
+            float rayDistance = Mathf.Max(controllerBounds.size.y + scale * 2f, scale * 12f);
+            int groundMask = LayerMask.GetMask("Ground");
+            if (groundMask == 0)
+            {
+                groundMask = 1 << 3;
+            }
+
+            RaycastHit[] hits = Physics.RaycastAll(
+                rayOrigin,
+                Vector3.down,
+                rayDistance,
+                groundMask,
+                QueryTriggerInteraction.Ignore);
+            float closestDistance = float.MaxValue;
+            RaycastHit groundHit = default;
+            bool hasGroundHit = false;
+            for (int i = 0; i < hits.Length; i++)
+            {
+                RaycastHit hit = hits[i];
+                if (hit.collider == null
+                    || hit.collider.transform == controller.transform
+                    || hit.collider.transform.IsChildOf(vehicleRoot.transform))
+                {
+                    continue;
+                }
+
+                if (hit.distance < closestDistance)
+                {
+                    closestDistance = hit.distance;
+                    groundHit = hit;
+                    hasGroundHit = true;
+                }
+            }
+
+            if (!hasGroundHit)
+            {
+                return false;
+            }
+
+            float verticalOffset = groundHit.point.y - controllerBounds.min.y;
+            if (Mathf.Abs(verticalOffset) > 0.0001f)
+            {
+                controller.transform.position += Vector3.up * verticalOffset;
+            }
+
+            _vVel = 0f;
+            return true;
         }
 
         public void OnVehicleInitialized(VehicleInitializationContext context)
@@ -109,11 +172,13 @@ namespace RAV.Scripts.Gameplay.Robots
 
         private void OnEnable()
         {
-            if (vehicleRoot != null && vehicleRoot.IsServerInitialized)
+            if (vehicleRoot == null || vehicleRoot.IsMenu || !vehicleRoot.IsServerInitialized)
             {
-                _networkTransform ??= GetComponent<NetworkTransform>();
-                SubscribeToNetworkTicks(vehicleRoot);
+                return;
             }
+
+            _networkTransform ??= GetComponent<NetworkTransform>();
+            SubscribeToNetworkTicks(vehicleRoot);
         }
 
         private void OnDisable()
@@ -125,6 +190,16 @@ namespace RAV.Scripts.Gameplay.Robots
         private void OnDestroy()
         {
             UnsubscribeFromNetworkTicks();
+        }
+
+        private void Update()
+        {
+            if (vehicleRoot == null || !vehicleRoot.IsMenu)
+            {
+                return;
+            }
+
+            SimulateMovement(Mathf.Max(0f, Time.deltaTime));
         }
 
         private void SubscribeToNetworkTicks(VehicleRoot root)
@@ -167,8 +242,10 @@ namespace RAV.Scripts.Gameplay.Robots
 
         private void SimulateMovement(float dt)
         {
+            bool isMenuSimulation = vehicleRoot != null && vehicleRoot.IsMenu;
             if (vehicleRoot == null
-                || !vehicleRoot.IsServerInitialized
+                || (!vehicleRoot.IsServerInitialized && !isMenuSimulation)
+                || vehicleRoot.inputManager == null
                 || !CanMoveController())
             {
                 ResetMotionState();
@@ -220,9 +297,16 @@ namespace RAV.Scripts.Gameplay.Robots
                 _forwardSpeed = Mathf.Clamp(_forwardSpeed, -reverseSpeedLimit, speedLimit);
 
                 bool grounded = controller.isGrounded;
-                _vVel = grounded ? -GetGroundedSnap(settings) : _vVel - GetGravity(settings) * dt;
+                if (isMenuSimulation)
+                {
+                    _vVel = 0f;
+                }
+                else
+                {
+                    _vVel = grounded ? -GetGroundedSnap(settings) : _vVel - GetGravity(settings) * dt;
+                }
 
-                Vector3 horizontalVelocity = transform.forward * _forwardSpeed;
+                Vector3 horizontalVelocity = VehicleRotationTransform.forward * _forwardSpeed;
                 horizontalVelocity.y = 0f;
 
                 Vector3 positionBeforeMove = controller.transform.position;
@@ -273,6 +357,7 @@ namespace RAV.Scripts.Gameplay.Robots
             float traverseSpeed = _useRuntimeTraverseSpeed
                 ? _runtimeTraverseSpeedDegPerSecond
                 : GetFallbackTraverseSpeed(settings);
+            Transform rotationTransform = VehicleRotationTransform;
 
             if (_useRuntimeTraverseAcceleration)
             {
@@ -284,7 +369,7 @@ namespace RAV.Scripts.Gameplay.Robots
 
                 if (Mathf.Abs(_traverseSpeedDegPerSecond) > 0.0001f)
                 {
-                    transform.Rotate(Vector3.up * _traverseSpeedDegPerSecond * dt);
+                    rotationTransform.Rotate(Vector3.up * _traverseSpeedDegPerSecond * dt);
                 }
 
                 return;
@@ -292,7 +377,7 @@ namespace RAV.Scripts.Gameplay.Robots
 
             if (turnInput != 0f)
             {
-                transform.Rotate(Vector3.up * turnInput * traverseSpeed * dt);
+                rotationTransform.Rotate(Vector3.up * turnInput * traverseSpeed * dt);
             }
         }
 
