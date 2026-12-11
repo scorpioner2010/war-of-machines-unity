@@ -35,6 +35,7 @@ namespace RAV.Scripts.UI.MainMenu
         public Transform vehicleContainer;
         public VehicleSlotView vehicleSlotPrefab;
         public VehicleItemView vehiclePrefab;
+        [SerializeField] private HangarRobotPresentation hangarRobotPresentation;
         [SerializeField] private int unlockedVehicleSlots = 3;
 
         private VehicleRoot _vehicleRoot;
@@ -56,6 +57,11 @@ namespace RAV.Scripts.UI.MainMenu
         private void Awake()
         {
             _in = this;
+            if (hangarRobotPresentation == null)
+            {
+                hangarRobotPresentation = GetComponent<HangarRobotPresentation>();
+            }
+
             MenuManager.OnEnable += HandleMenuEnabled;
             MenuManager.OnDisable += HandleMenuDisabled;
             BattleSessionClientState.Changed += HandleBattleSessionChanged;
@@ -66,6 +72,7 @@ namespace RAV.Scripts.UI.MainMenu
             MenuManager.OnEnable -= HandleMenuEnabled;
             MenuManager.OnDisable -= HandleMenuDisabled;
             BattleSessionClientState.Changed -= HandleBattleSessionChanged;
+            hangarRobotPresentation?.Stop();
             _vehicleSelectionRequestVersion++;
             EndVehicleSelectionLoading();
             _vehicleSellRequestVersion++;
@@ -108,6 +115,7 @@ namespace RAV.Scripts.UI.MainMenu
             _wasActiveBeforeMatchmaking = visibilityTarget.activeSelf;
             _hiddenForMatchmaking = true;
             visibilityTarget.SetActive(false);
+            hangarRobotPresentation?.SetSuppressed(true);
         }
 
         private void RestoreAfterMatchmaking()
@@ -130,6 +138,8 @@ namespace RAV.Scripts.UI.MainMenu
             {
                 visibilityTarget.SetActive(shouldBeActive);
             }
+
+            hangarRobotPresentation?.SetSuppressed(false);
         }
 
         private void HandleBattleSessionChanged()
@@ -933,6 +943,7 @@ namespace RAV.Scripts.UI.MainMenu
 
             spawnedVehicleRoot.transform.position = view.spawnPosition.position;
             spawnedVehicleRoot.transform.rotation = view.spawnPosition.rotation;
+            view.hangarRobotPresentation?.Play(spawnedVehicleRoot);
         }
 
         private static int CompareByName(VehicleSlotVehicleData left, VehicleSlotVehicleData right)
@@ -1000,6 +1011,7 @@ namespace RAV.Scripts.UI.MainMenu
         private void DespawnPreviewRobot()
         {
             _spawnVersion++;
+            hangarRobotPresentation?.Stop();
 
             if (_vehicleRoot != null)
             {

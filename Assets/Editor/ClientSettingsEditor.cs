@@ -110,6 +110,36 @@ namespace Toras.Editor
                 ["projectileVisuals.muzzleFxPoolMaxInactive"] =
                     "Максимальна кількість неактивних muzzle FX у пулі. Наприклад: 32 залишає запас ефектів, але обмежує накопичення об'єктів.",
 
+                ["gameplayRuntime.hangarRobotIdleEnabled"] =
+                    "Вмикає випадкові короткі рухи вибраного робота в ангарі. Наприклад: вимкніть, щоб залишити прев'ю повністю нерухомим.",
+                ["gameplayRuntime.hangarRobotIdleDelayMinSeconds"] =
+                    "Мінімальна пауза між появою робота та початком idle-руху в секундах. Наприклад: 3 запускає рух не раніше ніж через три секунди.",
+                ["gameplayRuntime.hangarRobotIdleDelayMaxSeconds"] =
+                    "Максимальна пауза до наступного idle-руху в секундах. Наприклад: 8 дає випадковий інтервал від трьох до восьми секунд за стандартних значень.",
+                ["gameplayRuntime.hangarRobotIdleMotionDurationSeconds"] =
+                    "Тривалість одного механічного руху робота до кінцевої позиції, яка після цього утримується. Наприклад: 1.5 дає плавний поворот без різкої зупинки.",
+                ["gameplayRuntime.hangarRobotIdleBodyYawMinDegrees"] =
+                    "Мінімальна величина повороту корпусу по yaw. Наприклад: 30 гарантує помітний механічний поворот, а не дрібне тремтіння.",
+                ["gameplayRuntime.hangarRobotIdleBodyYawDegrees"] =
+                    "Максимальна величина повороту корпусу по yaw. Фінальна позиція не повертається назад. Наприклад: 90 дозволяє поворот у межах 30–90 градусів.",
+                ["gameplayRuntime.hangarRobotIdleTurretYawMinDegrees"] =
+                    "Мінімальна величина повороту башти по yaw. Наприклад: 30 гарантує помітний механічний рух башти.",
+                ["gameplayRuntime.hangarRobotIdleTurretYawDegrees"] =
+                    "Максимальна величина повороту башти по yaw. Фінальна позиція не повертається назад. Наприклад: 90 дозволяє поворот у межах 30–90 градусів.",
+                ["gameplayRuntime.hangarRobotIdleGunPitchMinDegrees"] =
+                    "Мінімальна величина нахилу гармати по pitch перед обмеженням конкретної техніки. Наприклад: 5 прибирає ледве помітні рухи.",
+                ["gameplayRuntime.hangarRobotIdleGunPitchDegrees"] =
+                    "Максимальна величина нахилу гармати по pitch, додатково обмежена minPitch/maxPitch робота. Фінальна позиція не повертається назад.",
+                ["gameplayRuntime.hangarRobotSpawnBounceEnabled"] =
+                    "Вмикає короткий bounce точки SpawnPoint під час появи вибраного робота. Наприклад: вимкніть, якщо потрібен миттєвий статичний spawn.",
+                ["gameplayRuntime.hangarRobotSpawnBounceDurationSeconds"] =
+                    "Тривалість bounce SpawnPoint у секундах із точним поверненням до початкової позиції. Наприклад: 1 створює коротке приземлення.",
+                ["gameplayRuntime.hangarRobotSpawnBounceOscillations"] =
+                    "Кількість коливань пружини SpawnPoint за час bounce. Наприклад: 2 дає два помітні відскоки перед зупинкою.",
+                ["gameplayRuntime.hangarRobotSpawnBounceDamping"] =
+                    "Сила затухання пружини SpawnPoint. Більше значення швидше зменшує амплітуду коливань.",
+                ["gameplayRuntime.hangarRobotSpawnBounceHeight"] =
+                    "Максимальна локальна висота підйому SpawnPoint під час bounce. Наприклад: 0.12 дає легке покачування без помітного стрибка.",
                 ["gameplayRuntime.alliedHpColor"] =
                     "Колір world-space смуги HP своєї машини та союзників. Наприклад: синій відрізняє дружні машини від червоних ворогів.",
                 ["gameplayRuntime.enemyHpColor"] =

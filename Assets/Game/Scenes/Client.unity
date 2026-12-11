@@ -996,6 +996,7 @@ GameObject:
   m_Component:
   - component: {fileID: 33324100}
   - component: {fileID: 33324099}
+  - component: {fileID: 33324102}
   - component: {fileID: 33324101}
   m_Layer: 0
   m_Name: RobotViewGenerator
@@ -1026,7 +1027,21 @@ MonoBehaviour:
     type: 3}
   vehiclePrefab: {fileID: 4827346729331712741, guid: e49faeea3f8871845a9eddbfb320924e,
     type: 3}
+  hangarRobotPresentation: {fileID: 33324102}
   unlockedVehicleSlots: 3
+--- !u!114 &33324102
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 33324098}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b6f9e2c1d4a84e86b3c7e1a9f2d5c608, type: 3}
+  m_Name: ''
+  m_EditorClassIdentifier: ''
+  spawnPoint: {fileID: 1919268548}
 --- !u!4 &33324100
 Transform:
   m_ObjectHideFlags: 0
@@ -62323,6 +62338,21 @@ MonoBehaviour:
     worldHpBarMaxDistanceScale: 6
     worldHpBarCanvasFadeStartDistance: 5
     worldHpBarCanvasFullyTransparentDistance: 3
+    hangarRobotIdleEnabled: 1
+    hangarRobotIdleDelayMinSeconds: 3
+    hangarRobotIdleDelayMaxSeconds: 8
+    hangarRobotIdleMotionDurationSeconds: 1.5
+    hangarRobotIdleBodyYawMinDegrees: 30
+    hangarRobotIdleBodyYawDegrees: 90
+    hangarRobotIdleTurretYawMinDegrees: 30
+    hangarRobotIdleTurretYawDegrees: 90
+    hangarRobotIdleGunPitchMinDegrees: 5
+    hangarRobotIdleGunPitchDegrees: 15
+    hangarRobotSpawnBounceEnabled: 1
+    hangarRobotSpawnBounceDurationSeconds: 1
+    hangarRobotSpawnBounceOscillations: 2
+    hangarRobotSpawnBounceDamping: 1.5
+    hangarRobotSpawnBounceHeight: 0.12
     mapAllyIconColor: {r: 0.1, g: 0.35, b: 1, a: 1}
     mapEnemyIconColor: {r: 1, g: 0.08, b: 0.04, a: 1}
     mapDestroyedIconColor: {r: 0, g: 0, b: 0, a: 1}

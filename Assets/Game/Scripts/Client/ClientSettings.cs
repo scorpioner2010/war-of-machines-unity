@@ -126,6 +126,38 @@ namespace RAV.Scripts.Client
         [Tooltip("Distance from the gameplay camera at which NameCanvas becomes fully transparent.")]
         public float worldHpBarCanvasFullyTransparentDistance = 3f;
 
+        [Header("Hangar Robot Preview")]
+        [Tooltip("Enable occasional idle motion for the selected robot preview in the hangar.")]
+        public bool hangarRobotIdleEnabled = true;
+        [Min(0f), Tooltip("Minimum delay before a selected hangar robot starts an idle motion.")]
+        public float hangarRobotIdleDelayMinSeconds = 3f;
+        [Min(0f), Tooltip("Maximum delay before a selected hangar robot starts an idle motion.")]
+        public float hangarRobotIdleDelayMaxSeconds = 8f;
+        [Min(0.01f), Tooltip("Duration of one mechanical hangar robot motion before its final pose is held.")]
+        public float hangarRobotIdleMotionDurationSeconds = 1.5f;
+        [Min(0f), Tooltip("Minimum local yaw magnitude for a body motion. The final body angle is kept after the motion.")]
+        public float hangarRobotIdleBodyYawMinDegrees = 30f;
+        [Min(0f), Tooltip("Maximum local yaw magnitude for a body motion. The final body angle is kept after the motion.")]
+        public float hangarRobotIdleBodyYawDegrees = 90f;
+        [Min(0f), Tooltip("Minimum local yaw magnitude for a turret motion. The final turret angle is kept after the motion.")]
+        public float hangarRobotIdleTurretYawMinDegrees = 30f;
+        [Min(0f), Tooltip("Maximum local yaw magnitude for a turret motion. The final turret angle is kept after the motion.")]
+        public float hangarRobotIdleTurretYawDegrees = 90f;
+        [Min(0f), Tooltip("Minimum local pitch magnitude for a gun motion before the weapon limits are applied.")]
+        public float hangarRobotIdleGunPitchMinDegrees = 5f;
+        [Min(0f), Tooltip("Maximum local pitch magnitude for a gun motion, clamped to the robot weapon limits.")]
+        public float hangarRobotIdleGunPitchDegrees = 15f;
+        [Tooltip("Enable the short bounce played by the hangar SpawnPoint when a robot preview appears.")]
+        public bool hangarRobotSpawnBounceEnabled = true;
+        [Min(0.01f), Tooltip("Duration of the hangar SpawnPoint bounce before it returns to its authored position.")]
+        public float hangarRobotSpawnBounceDurationSeconds = 1f;
+        [Min(0.01f), Tooltip("Number of spring oscillations during the hangar SpawnPoint bounce.")]
+        public float hangarRobotSpawnBounceOscillations = 2f;
+        [Min(0.01f), Tooltip("Damping strength applied to the hangar SpawnPoint spring oscillation.")]
+        public float hangarRobotSpawnBounceDamping = 1.5f;
+        [Min(0f), Tooltip("Local upward distance of the hangar SpawnPoint bounce.")]
+        public float hangarRobotSpawnBounceHeight = 0.12f;
+
         [Header("Map")]
         [Tooltip("Ally icon color on the minimap and full map.")]
         public Color mapAllyIconColor = new Color(0.1f, 0.35f, 1f, 1f);
@@ -335,6 +367,79 @@ namespace RAV.Scripts.Client
                     worldHpBarCanvasFadeStartDistance - 0.01f);
             }
 
+            hangarRobotIdleDelayMinSeconds = ClampFinite(
+                hangarRobotIdleDelayMinSeconds,
+                0f,
+                Default.hangarRobotIdleDelayMinSeconds);
+            hangarRobotIdleDelayMaxSeconds = ClampFinite(
+                hangarRobotIdleDelayMaxSeconds,
+                0f,
+                Default.hangarRobotIdleDelayMaxSeconds);
+            if (hangarRobotIdleDelayMaxSeconds < hangarRobotIdleDelayMinSeconds)
+            {
+                hangarRobotIdleDelayMaxSeconds = hangarRobotIdleDelayMinSeconds;
+            }
+
+            hangarRobotIdleMotionDurationSeconds = ClampFinite(
+                hangarRobotIdleMotionDurationSeconds,
+                0.01f,
+                Default.hangarRobotIdleMotionDurationSeconds);
+            hangarRobotIdleBodyYawMinDegrees = ClampFinite(
+                hangarRobotIdleBodyYawMinDegrees,
+                0f,
+                Default.hangarRobotIdleBodyYawMinDegrees);
+            hangarRobotIdleBodyYawDegrees = ClampFinite(
+                hangarRobotIdleBodyYawDegrees,
+                0f,
+                Default.hangarRobotIdleBodyYawDegrees);
+            if (hangarRobotIdleBodyYawDegrees < hangarRobotIdleBodyYawMinDegrees)
+            {
+                hangarRobotIdleBodyYawDegrees = hangarRobotIdleBodyYawMinDegrees;
+            }
+
+            hangarRobotIdleTurretYawMinDegrees = ClampFinite(
+                hangarRobotIdleTurretYawMinDegrees,
+                0f,
+                Default.hangarRobotIdleTurretYawMinDegrees);
+            hangarRobotIdleTurretYawDegrees = ClampFinite(
+                hangarRobotIdleTurretYawDegrees,
+                0f,
+                Default.hangarRobotIdleTurretYawDegrees);
+            if (hangarRobotIdleTurretYawDegrees < hangarRobotIdleTurretYawMinDegrees)
+            {
+                hangarRobotIdleTurretYawDegrees = hangarRobotIdleTurretYawMinDegrees;
+            }
+
+            hangarRobotIdleGunPitchMinDegrees = ClampFinite(
+                hangarRobotIdleGunPitchMinDegrees,
+                0f,
+                Default.hangarRobotIdleGunPitchMinDegrees);
+            hangarRobotIdleGunPitchDegrees = ClampFinite(
+                hangarRobotIdleGunPitchDegrees,
+                0f,
+                Default.hangarRobotIdleGunPitchDegrees);
+            if (hangarRobotIdleGunPitchDegrees < hangarRobotIdleGunPitchMinDegrees)
+            {
+                hangarRobotIdleGunPitchDegrees = hangarRobotIdleGunPitchMinDegrees;
+            }
+
+            hangarRobotSpawnBounceDurationSeconds = ClampFinite(
+                hangarRobotSpawnBounceDurationSeconds,
+                0.01f,
+                Default.hangarRobotSpawnBounceDurationSeconds);
+            hangarRobotSpawnBounceOscillations = ClampFinite(
+                hangarRobotSpawnBounceOscillations,
+                0.01f,
+                Default.hangarRobotSpawnBounceOscillations);
+            hangarRobotSpawnBounceDamping = ClampFinite(
+                hangarRobotSpawnBounceDamping,
+                0.01f,
+                Default.hangarRobotSpawnBounceDamping);
+            hangarRobotSpawnBounceHeight = ClampFinite(
+                hangarRobotSpawnBounceHeight,
+                0f,
+                Default.hangarRobotSpawnBounceHeight);
+
             mapAllyIconColor = ClampColor(mapAllyIconColor, Default.mapAllyIconColor);
             mapEnemyIconColor = ClampColor(mapEnemyIconColor, Default.mapEnemyIconColor);
             mapDestroyedIconColor = ClampColor(mapDestroyedIconColor, Default.mapDestroyedIconColor);
@@ -439,6 +544,21 @@ namespace RAV.Scripts.Client
             worldHpBarMaxDistanceScale = source.worldHpBarMaxDistanceScale;
             worldHpBarCanvasFadeStartDistance = source.worldHpBarCanvasFadeStartDistance;
             worldHpBarCanvasFullyTransparentDistance = source.worldHpBarCanvasFullyTransparentDistance;
+            hangarRobotIdleEnabled = source.hangarRobotIdleEnabled;
+            hangarRobotIdleDelayMinSeconds = source.hangarRobotIdleDelayMinSeconds;
+            hangarRobotIdleDelayMaxSeconds = source.hangarRobotIdleDelayMaxSeconds;
+            hangarRobotIdleMotionDurationSeconds = source.hangarRobotIdleMotionDurationSeconds;
+            hangarRobotIdleBodyYawMinDegrees = source.hangarRobotIdleBodyYawMinDegrees;
+            hangarRobotIdleBodyYawDegrees = source.hangarRobotIdleBodyYawDegrees;
+            hangarRobotIdleTurretYawMinDegrees = source.hangarRobotIdleTurretYawMinDegrees;
+            hangarRobotIdleTurretYawDegrees = source.hangarRobotIdleTurretYawDegrees;
+            hangarRobotIdleGunPitchMinDegrees = source.hangarRobotIdleGunPitchMinDegrees;
+            hangarRobotIdleGunPitchDegrees = source.hangarRobotIdleGunPitchDegrees;
+            hangarRobotSpawnBounceEnabled = source.hangarRobotSpawnBounceEnabled;
+            hangarRobotSpawnBounceDurationSeconds = source.hangarRobotSpawnBounceDurationSeconds;
+            hangarRobotSpawnBounceOscillations = source.hangarRobotSpawnBounceOscillations;
+            hangarRobotSpawnBounceDamping = source.hangarRobotSpawnBounceDamping;
+            hangarRobotSpawnBounceHeight = source.hangarRobotSpawnBounceHeight;
             mapAllyIconColor = source.mapAllyIconColor;
             mapEnemyIconColor = source.mapEnemyIconColor;
             mapDestroyedIconColor = source.mapDestroyedIconColor;
