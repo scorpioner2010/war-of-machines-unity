@@ -818,12 +818,12 @@ MonoBehaviour:
   maximumChassisVerticalSpeed: 8
   maximumChassisVerticalSpeedChange: 3
   chassisVerticalSpeedTransfer: 0.8
-  maxUpwardOffset: 0.02
-  maxDownwardOffset: 0.02
-  springStrength: 25
-  damping: 8
-  maxVerticalSpeed: 0.35
-  endStopRebound: 0.15
+  maxUpwardOffset: 0.03
+  maxDownwardOffset: 0.03
+  springStrength: 16
+  damping: 9
+  maxVerticalSpeed: 0.25
+  endStopRebound: 0.1
   maximumSimulationStep: 0.05
 --- !u!1 &1119079915145266960
 GameObject:

@@ -2,7 +2,7 @@
 
 ## Ownership
 
-- `BattleCountdownController` owns the client countdown lifecycle and starts it from the scene-loading-hidden event.
+- `BattleCountdownController` owns the client countdown lifecycle. The scene-loading-hidden event only begins its readiness wait; the countdown starts after the network-spawned `BattleCountdownAuthority` exists.
 - `BattleCountdownView` owns only the animated number presentation.
 - `BattleCountdownGate` owns movement/firing lock state. It keeps a local client state and per-room server states.
 - `BattleCountdownGate` treats the editor-only `ClientVehicleTestMode` as an explicit bypass for both client and server lock queries, so a stale countdown state cannot block test movement or firing; normal match locks remain unchanged.
@@ -14,6 +14,6 @@
 
 ## Timing
 
-For local API sessions, the loading screen is hidden first, then the client gate waits `0.5` seconds before displaying `1`. The `1` number is displayed for one second and plays `UI_Battle_Countdown` once. The gate releases after that tick finishes; these values come from `LocalGameSettings`. Remote sessions keep the `Client` scene fallback of `countdownSeconds` `10`.
+For local API sessions, the loading screen is hidden first, then the client waits for the network authority created after every real player reports that the gameplay scene is loaded. Bots are excluded from this readiness barrier. Only after that authority exists does the client gate wait `0.5` seconds before displaying `1`. The `1` number is displayed for one second and plays `UI_Battle_Countdown` once. The gate releases after that tick finishes; these values come from `LocalGameSettings`. Remote sessions keep the `Client` scene fallback of `countdownSeconds` `10`.
 
-The server initializes the synchronized match timer to its full configured duration, then holds it there while the room countdown gate is active. It begins decrementing only after `BattleCountdownAuthority` receives completion from every connected real player and releases the room gate; time spent in the pre-battle countdown does not consume match time.
+The server waits for every real player to report the gameplay scene as loaded before spawning battle vehicles and the synchronized timer; bots do not block this step. It initializes the timer to its full configured duration, then holds it there while the room countdown gate is active. The timer begins decrementing only after `BattleCountdownAuthority` receives completion from every connected real player and releases the room gate; time spent in the pre-battle countdown does not consume match time.

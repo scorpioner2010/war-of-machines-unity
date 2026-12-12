@@ -7424,3 +7424,43 @@ The persistent task journal workflow is installed. Future tasks must start with 
 - Limitation: the project has multiple Unity editor processes and this pass did not enter Play Mode for a final gameplay screenshot; normal runtime now consumes the saved child and only falls back to generation if the serialized visual is missing. Existing unrelated compiler warnings remain.
 - Result: the red dashed terrain-following border is now an editable, scene-saved presentation object rather than a runtime-only visual. Status: COMPLETED. Completed: 2026-12-11 (Asia/Manila).
 - Post-validation: `git diff --check` exits successfully; it reports only Unity-serialized empty `m_Name:` fields in the changed scene YAML, not source-code whitespace.
+
+## 2026-12-13 — Зробити стабільну версію поточною в main — IN_PROGRESS
+- User request: Поточну стабільну версію гри, до якої користувач відкотився після невдалих змін, зробити останньою версією гілки `main`.
+- Scope: Безпечно визначити поточний commit і гілку, знайти цільовий стабільний commit, перевірити робоче дерево та стан локальної/віддаленої `main`; не втрачати незбережені зміни й не переписувати історію без підтвердження точного target.
+- Acceptance: Стабільний commit явно ідентифікований; `main` оновлена до нього локально та, якщо це однозначно й безпечно, на remote; результат перевірений через `git log`, `git status` і remote ref.
+- Start: 2026-12-13 (Asia/Manila). Status: IN_PROGRESS.
+- Initial state: Поточна гілка, commit, clean/dirty state і точний стабільний target ще не перевірені.
+- Next: Оглянути Git state, reflog/log і refs, після чого погодити або виконати безпечне оновлення `main`.
+- Discovery: Поточна гілка `stable-build` вказує на `b942da148e8db45d71b85238986d6050c42685b6` (`fix map anf angare`), а `main`/`origin/main` вказують на `f0d5b0a4`; стабільний target є предком `main` і перед ним стоять чотири пізніші коміти.
+- Discovery: Робоче дерево має три незакомічені зміни (`MapBorderDashes.asset`, terrain LFS pointer і `TASK.md`). Їх не можна втрачати або непомітно включати в branch move; оновлення ref `main` можна виконати без checkout і без зміни робочого дерева.
+- Decision: Перемістити локальний `main` на `b942da14`, потім синхронізувати `origin/main` через `--force-with-lease`, оскільки remote `main` містить чотири коміти, які користувач просить замінити стабільною версією. `stable-build` і незакомічені зміни залишити недоторканими.
+- Next: Оновити local/remote `main` і перевірити refs, ancestry, робоче дерево та відсутність втрати незакомічених файлів.
+- Implementation: Локальний `main` переміщено на `b942da148e8db45d71b85238986d6050c42685b6`; `stable-build` залишено без змін.
+- Implementation: `origin/main` оновлено через `git push --force-with-lease`; remote підтвердив forced update з `f0d5b0a4a` на `b942da148e8`.
+- Validation: `git rev-parse main` і `git rev-parse origin/main` повертають однаковий `b942da148e8db45d71b85238986d6050c42685b6`; `git log` показує стабільний commit як HEAD `main`; ancestry перевірено.
+- Validation: Незакомічені зміни в `MapBorderDashes.asset`, terrain LFS pointer і `TASK.md` залишилися в робочому дереві та не були втрачені.
+- Result: Останньою версією локальної та remote гілки `main` тепер є стабільний commit `b942da14` (`fix map anf angare`); чотири пізніші проблемні коміти більше не входять у `main`.
+- Limitation: Робоча гілка залишилася `stable-build`; незакомічені зміни навмисно не включені до commit і не відкинуті.
+- Status: COMPLETED. Completed: 2026-12-13 (Asia/Manila).
+
+## 2026-12-13 — Налаштувати sway башти та очікування гравців перед стартом — COMPLETED
+- User request: Збільшити амплітуду й плавність качання башти після масштабування роботів; змінити countdown так, щоб він починався лише після завантаження всіх реальних гравців, не очікуючи ботів. Загальний аудит слабких скриптів виконувати окремою наступною задачею після цих двох.
+- Scope: Знайти існуючих owners turret sway і pre-game countdown/loading readiness, не створювати паралельні writers, зберегти network authority та bot behavior, змінити лише необхідні параметри/умови й додати regression coverage.
+- Acceptance: Башта хитається з більшою амплітудою та плавнішим переходом без різких стрибків; countdown не стартує, доки кожен human player не готовий/завантажений у карту, але bots не блокують старт; старий gameplay/network flow не регресує.
+- Start: 2026-12-13 (Asia/Manila). Status: IN_PROGRESS.
+- Initial state: Поточні owners, serialized sway parameters і точка запуску countdown ще не перевірені.
+- Next: Знайти фактичні поля/писачів sway і readiness/countdown flow, зафіксувати baseline та визначити мінімальні зміни.
+- Discovery: Robot root scale `3` was introduced by `2a487fea`, while turret/body presentation parameters stayed at their October values. `VehicleBodyVerticalSpringController` is the single Body/turret position writer on all eight registered prefabs; its current values are `maxUpwardOffset/maxDownwardOffset=0.02`, `springStrength=25`, `damping=8`, `maxVerticalSpeed=0.35`, `endStopRebound=0.15`.
+- Discovery: Iron Alliance also uses the root `VehicleBodySwayController`; its serialized tuning is `accelerationPitchDegrees=15`, `maxPitchDegrees=4`, `springStrength=100`, `damping=3`, which is strongly under-damped and has a transient target above its clamp. The change will stay presentation-only and will not touch movement/network owners.
+- Discovery: `GameplaySpawner` already marks each human scene-loaded and calls `SpawnBattleVehiclesAsync` only when `ServerRoom.AreAllRealPlayersLoaded()` is true; that method skips bots. The client countdown currently starts earlier from `SceneLoadingHidden`, before the network timer/`BattleCountdownAuthority` is spawned.
+- Decision: Tune existing serialized presentation parameters conservatively for larger, critically damped motion; make `BattleCountdownController` wait for the existing `BattleCountdownAuthority` before starting its local countdown. Do not add a parallel readiness system or change the server scene-load handshake.
+- Next: Apply the focused prefab/controller/test/documentation changes, then build and run countdown, prefab, gameplay, and network regressions.
+- Implementation: Updated the eight registered robot prefabs only in their local presentation tuning. Vertical turret spring values are now `0.03/0.03` offset, strength `16`, damping `9`, speed `0.25`, rebound `0.1`; IA root sway uses `6/4/6` degrees, spring `36`, damping `12`, and speed `35`.
+- Implementation: Kept the existing `ServerRoom.AreAllRealPlayersLoaded()` and `GameplaySpawner` scene-loaded handshake unchanged. `BattleCountdownController` now waits for the existing network-spawned `BattleCountdownAuthority`, which is created only after all real players report loaded; bots remain excluded.
+- Regression coverage: Added tests that verify the client countdown does not begin without network authority and that `ServerRoom` waits for every real player while ignoring bots.
+- Validation: `dotnet build Assembly-CSharp.csproj --no-restore --nologo --verbosity:minimal /p:UseSharedCompilation=false` passed with 0 errors; `dotnet build RAV.PlayMode.Tests.csproj --no-restore --nologo --verbosity:minimal /p:UseSharedCompilation=false` passed with 0 errors; `git diff --check` passed; serialized tuning validation passed for all 8 registered robot prefabs.
+- Validation: Unity PlayMode `VehicleTestCatalogPlayModeTests` passed 7/7, `BotAiRegressionPlayModeTests` passed 15/15, `MatchPopulationPlayModeTests` passed 1/1, and `RobotViewMatchmakingPlayModeTests` passed 2/2.
+- Documentation: Updated `docs/codex-game/robot-control.md` and `docs/codex-game/battle-countdown.md` with the ownership boundaries and current serialized tuning/readiness flow.
+- Limitation: No manual two-client visual multiplayer session was run in this batch-only pass; the later full script audit remains a separate task and was intentionally not started.
+- Result: Turret/body sway is larger and damped for the 3x robot scale without touching movement/network state, and the gameplay countdown is gated by all real players’ scene readiness. Status: COMPLETED. Completed: 2026-12-13 (Asia/Manila).

@@ -240,6 +240,108 @@ namespace RAV.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator BattleCountdownWaitsForNetworkAuthorityBeforeStarting()
+        {
+            Type controllerType = Type.GetType(
+                "RAV.Scripts.Gameplay.Battle.BattleCountdownController, Assembly-CSharp");
+            Type authorityType = Type.GetType(
+                "RAV.Scripts.Gameplay.Battle.BattleCountdownAuthority, Assembly-CSharp");
+            Type gateType = Type.GetType(
+                "RAV.Scripts.Gameplay.Battle.BattleCountdownGate, Assembly-CSharp");
+            Assert.IsNotNull(controllerType);
+            Assert.IsNotNull(authorityType);
+            Assert.IsNotNull(gateType);
+
+            FieldInfo currentClientField = authorityType.GetField(
+                "_currentClient",
+                BindingFlags.NonPublic | BindingFlags.Static);
+            MethodInfo waitForAuthority = controllerType.GetMethod(
+                "WaitForCountdownAuthority",
+                BindingFlags.NonPublic | BindingFlags.Instance);
+            MethodInfo endClient = gateType.GetMethod("EndClient");
+            PropertyInfo isBlocked = gateType.GetProperty("IsClientMovementAndFiringBlocked");
+            Assert.IsNotNull(currentClientField);
+            Assert.IsNotNull(waitForAuthority);
+            Assert.IsNotNull(endClient);
+            Assert.IsNotNull(isBlocked);
+
+            object previousAuthority = currentClientField.GetValue(null);
+            GameObject controllerObject = new GameObject("BattleCountdownAuthorityWaitRegression");
+            GameObject authorityObject = null;
+            endClient.Invoke(null, null);
+            currentClientField.SetValue(null, null);
+
+            try
+            {
+                Component controller = controllerObject.AddComponent(controllerType);
+                IEnumerator waitRoutine = (IEnumerator)waitForAuthority.Invoke(controller, null);
+                Assert.IsTrue(waitRoutine.MoveNext());
+                Assert.IsFalse((bool)isBlocked.GetValue(null));
+
+                authorityObject = new GameObject("BattleCountdownAuthorityReadyRegression");
+                Component authority = authorityObject.AddComponent(authorityType);
+                currentClientField.SetValue(null, authority);
+                Assert.IsFalse(waitRoutine.MoveNext());
+
+                yield return null;
+                Assert.IsTrue((bool)isBlocked.GetValue(null));
+            }
+            finally
+            {
+                currentClientField.SetValue(null, previousAuthority);
+                endClient.Invoke(null, null);
+                UnityEngine.Object.Destroy(controllerObject);
+                if (authorityObject != null)
+                {
+                    UnityEngine.Object.Destroy(authorityObject);
+                }
+            }
+
+            yield return null;
+        }
+
+        [Test]
+        public void ServerRoomWaitsForEveryRealPlayerButIgnoresBots()
+        {
+            Type roomType = Type.GetType(
+                "RAV.Scripts.Networking.Lobby.ServerRoom, Assembly-CSharp");
+            Type playerType = Type.GetType(
+                "RAV.Scripts.Networking.Lobby.Player, Assembly-CSharp");
+            Assert.IsNotNull(roomType);
+            Assert.IsNotNull(playerType);
+
+            GameObject roomObject = new GameObject("ServerRoomReadinessRegression");
+            try
+            {
+                Component room = roomObject.AddComponent(roomType);
+                IList players = (IList)roomType.GetField("players").GetValue(room);
+                object loadedPlayer = Activator.CreateInstance(playerType);
+                object loadingPlayer = Activator.CreateInstance(playerType);
+                object bot = Activator.CreateInstance(playerType);
+                playerType.GetField("isBot").SetValue(loadedPlayer, false);
+                playerType.GetField("randomPlayerConnected").SetValue(loadedPlayer, true);
+                playerType.GetField("isBot").SetValue(loadingPlayer, false);
+                playerType.GetField("randomPlayerConnected").SetValue(loadingPlayer, false);
+                playerType.GetField("isBot").SetValue(bot, true);
+                playerType.GetField("randomPlayerConnected").SetValue(bot, false);
+                players.Add(loadedPlayer);
+                players.Add(loadingPlayer);
+                players.Add(bot);
+
+                MethodInfo areAllLoaded = roomType.GetMethod("AreAllRealPlayersLoaded");
+                Assert.IsNotNull(areAllLoaded);
+                Assert.IsFalse((bool)areAllLoaded.Invoke(room, null));
+
+                playerType.GetField("randomPlayerConnected").SetValue(loadingPlayer, true);
+                Assert.IsTrue((bool)areAllLoaded.Invoke(room, null));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(roomObject);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator OfflineMenuDataKeepsSelectionAndDistinctVehicleStats()
         {
             GameObject testObject = new GameObject("OfflineMenuDataRegressionController");

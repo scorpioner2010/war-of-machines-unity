@@ -48,6 +48,26 @@ namespace RAV.Scripts.Gameplay.Battle
             }
 
             _sceneCountdownStarted = true;
+            _countdownRoutine = StartCoroutine(WaitForCountdownAuthority());
+        }
+
+        private IEnumerator WaitForCountdownAuthority()
+        {
+            while (isActiveAndEnabled
+                   && !ClientVehicleTestMode.IsEnabled
+                   && BattleCountdownAuthority.CurrentClient == null)
+            {
+                yield return null;
+            }
+
+            if (!isActiveAndEnabled
+                || ClientVehicleTestMode.IsEnabled
+                || BattleCountdownAuthority.CurrentClient == null)
+            {
+                _countdownRoutine = null;
+                yield break;
+            }
+
             _countdownRoutine = StartCoroutine(RunCountdown());
         }
 

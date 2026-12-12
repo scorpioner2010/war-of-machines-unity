@@ -860,12 +860,12 @@ MonoBehaviour:
   maximumChassisVerticalSpeed: 8
   maximumChassisVerticalSpeedChange: 3
   chassisVerticalSpeedTransfer: 0.8
-  maxUpwardOffset: 0.02
-  maxDownwardOffset: 0.02
-  springStrength: 25
-  damping: 8
-  maxVerticalSpeed: 0.35
-  endStopRebound: 0.15
+  maxUpwardOffset: 0.03
+  maxDownwardOffset: 0.03
+  springStrength: 16
+  damping: 9
+  maxVerticalSpeed: 0.25
+  endStopRebound: 0.1
   maximumSimulationStep: 0.05
 --- !u!1 &1007538495778513688
 GameObject:
@@ -3143,9 +3143,9 @@ MonoBehaviour:
   inputDeadZone: 0.01
   accelerationInputResponse: 4
   brakingInputResponse: 8
-  accelerationPitchDegrees: 15
-  brakingPitchDegrees: 3
-  maxPitchDegrees: 4
+  accelerationPitchDegrees: 6
+  brakingPitchDegrees: 4
+  maxPitchDegrees: 6
   terrainAngularSpeedDeadZone: 5
   terrainPitchDegreesPerAngularSpeed: 0.025
   terrainRollDegreesPerAngularSpeed: 0.025
@@ -3153,9 +3153,9 @@ MonoBehaviour:
   maxTerrainPitchDegrees: 2
   maxTerrainRollDegrees: 2
   maxRollSpeedDegrees: 90
-  springStrength: 100
-  damping: 3
-  maxPitchSpeedDegrees: 50
+  springStrength: 36
+  damping: 12
+  maxPitchSpeedDegrees: 35
   maximumSimulationStep: 0.05
 --- !u!114 &-900100000000001002
 MonoBehaviour:
