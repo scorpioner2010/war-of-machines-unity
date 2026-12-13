@@ -19,6 +19,8 @@ Current owner scripts:
   - Small edge value object with destination node and cost.
 - `Assets/Game/Scripts/AI/WaypointGraph/BotNavigator.cs`
   - Consumes runtime graph and pathfinder for bot movement.
+- `Assets/Game/Scripts/Networking/Lobby/MatchSceneOffsetService.cs`
+  - Owns additive battle-scene root translation for concurrent match slots and notifies each loaded `WaypointGraphRuntime` of the same world offset.
 
 Generation vs runtime:
 - `WaypointPointSpawner` is the map/scene authoring side.
@@ -33,6 +35,13 @@ Runtime graph flow:
 3. `VehicleBotBrain.StartBrain` calls `WaypointGraphRuntime.FindOrCreateForScene(root.gameObject.scene)`.
 4. `BotNavigator` uses the graph and `WaypointAStarPathfinder` to choose and follow a path.
 5. For explicit transform or position targets, the graph path routes the bot to the nearest graph node first; after the path is exhausted, `BotNavigator` keeps the explicit target active and drives the final segment directly to the requested target position instead of switching back to random wander.
+
+Scene-slot offset contract:
+- `WaypointPointSpawner` serialized points are authored in the map's world coordinate space, not as local positions under its Transform.
+- `MatchSceneOffsetService` moves the scene roots and passes the identical translation to every `WaypointGraphRuntime` in that scene.
+- `WaypointGraphRuntime` keeps the runtime offset separate from serialized authoring data, so a map loaded into a non-zero slot uses navigation targets that remain aligned with its terrain and colliders.
+- `Map.unity` is a runtime-translated battle scene, so its serialized objects and prefab static overrides must not use Unity static batching. `MatchSceneOffsetService` also clears static state from runtime-generated map objects before translation and calls `Physics.SyncTransforms` after all roots move.
+- The scene-offset owner is responsible for moving map presentation, terrain, colliders, boundary, and graph notification together. `WaypointGraphRuntime` owns only its coordinate correction; it must not move scene objects or boundary presentation itself.
 
 Bot path-progress safeguards:
 - `BotNavigator` resets progress/stuck timers when a transform target, position target, or movement-suppression state changes, so a newly issued combat command starts with a clean progress window.

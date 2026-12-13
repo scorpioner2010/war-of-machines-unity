@@ -222,6 +222,29 @@ namespace RAV.Scripts.Networking.Lobby
             return count;
         }
 
+        public int ConnectedRealPlayersCount()
+        {
+            int count = 0;
+            for (int i = 0; i < players.Count; i++)
+            {
+                Player player = players[i];
+                if (player != null
+                    && !player.isBot
+                    && !player.leftBattle
+                    && player.Connection != null)
+                {
+                    count++;
+                }
+            }
+
+            return count;
+        }
+
+        public bool HasConnectedRealPlayers()
+        {
+            return ConnectedRealPlayersCount() > 0;
+        }
+
         public bool MarkMatchmakingPresentationReady(NetworkConnection connection)
         {
             if (!isInGame || connection == null)

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using RAV.Scripts.Gameplay.Robots;
 
 namespace RAV.Scripts.Gameplay.TerrainTrees
@@ -102,6 +103,8 @@ namespace RAV.Scripts.Gameplay.TerrainTrees
         private readonly Dictionary<string, TerrainLookup> _lookupsByDataName =
             new Dictionary<string, TerrainLookup>(StringComparer.Ordinal);
         private readonly List<PendingImpact> _pendingImpacts = new List<PendingImpact>();
+        private readonly List<TerrainLookup> _staleLookups = new List<TerrainLookup>();
+        private readonly List<Terrain> _staleTerrainKeys = new List<Terrain>();
 
         public static bool TryApplyServerImpact(
             ControllerColliderHit hit,
@@ -122,6 +125,11 @@ namespace RAV.Scripts.Gameplay.TerrainTrees
 
             TerrainTreeImpactManager manager = GetOrCreate();
             TerrainLookup lookup = manager.GetOrCreateLookup(terrain);
+            if (lookup == null)
+            {
+                return false;
+            }
+
             if (!lookup.TryFindTreeIndex(hit.point, out int treeIndex))
             {
                 return false;
@@ -186,11 +194,52 @@ namespace RAV.Scripts.Gameplay.TerrainTrees
             _instance = this;
         }
 
+        private void OnEnable()
+        {
+            SceneManager.sceneUnloaded += HandleSceneUnloaded;
+        }
+
+        private void OnDisable()
+        {
+            SceneManager.sceneUnloaded -= HandleSceneUnloaded;
+        }
+
         private void OnDestroy()
         {
+            _terrainLookups.Clear();
+            _lookupsByDataName.Clear();
+            _pendingImpacts.Clear();
+
             if (_instance == this)
             {
                 _instance = null;
+            }
+        }
+
+        private void HandleSceneUnloaded(Scene scene)
+        {
+            _staleLookups.Clear();
+            foreach (KeyValuePair<Terrain, TerrainLookup> pair in _terrainLookups)
+            {
+                Terrain terrain = pair.Key;
+                if (terrain == null
+                    || !terrain.gameObject.scene.IsValid()
+                    || terrain.gameObject.scene.handle == scene.handle)
+                {
+                    _staleLookups.Add(pair.Value);
+                }
+            }
+
+            for (int index = 0; index < _staleLookups.Count; index++)
+            {
+                RemoveLookup(_staleLookups[index]);
+            }
+
+            bool removedStaleLookup = _staleLookups.Count > 0;
+            _staleLookups.Clear();
+            if (removedStaleLookup)
+            {
+                _pendingImpacts.Clear();
             }
         }
 
@@ -230,8 +279,9 @@ namespace RAV.Scripts.Gameplay.TerrainTrees
         private bool TryApplyImpactByKey(string terrainDataName, int treeIndex, Vector3 fallDirection)
         {
             TerrainLookup lookup = GetLookupByDataName(terrainDataName);
-            if (lookup == null)
+            if (lookup == null || !lookup.IsValid)
             {
+                RemoveLookup(lookup);
                 return false;
             }
 
@@ -246,7 +296,7 @@ namespace RAV.Scripts.Gameplay.TerrainTrees
             out TerrainTreeImpact impact)
         {
             impact = default;
-            if (lookup == null || !lookup.TryMarkFallen(treeIndex))
+            if (lookup == null || !lookup.IsValid || !lookup.TryMarkFallen(treeIndex))
             {
                 return false;
             }
@@ -350,7 +400,14 @@ namespace RAV.Scripts.Gameplay.TerrainTrees
         {
             if (_lookupsByDataName.TryGetValue(terrainDataName, out TerrainLookup cachedLookup))
             {
-                return cachedLookup;
+                if (cachedLookup != null
+                    && cachedLookup.IsValid
+                    && cachedLookup.TerrainData.name == terrainDataName)
+                {
+                    return cachedLookup;
+                }
+
+                RemoveLookup(cachedLookup);
             }
 
             Terrain[] terrains = Terrain.activeTerrains;
@@ -370,15 +427,65 @@ namespace RAV.Scripts.Gameplay.TerrainTrees
 
         private TerrainLookup GetOrCreateLookup(Terrain terrain)
         {
+            if (terrain == null || terrain.terrainData == null)
+            {
+                return null;
+            }
+
             if (_terrainLookups.TryGetValue(terrain, out TerrainLookup lookup))
             {
-                return lookup;
+                if (lookup != null && lookup.IsValid)
+                {
+                    return lookup;
+                }
+
+                RemoveLookup(lookup);
             }
 
             lookup = new TerrainLookup(terrain, TreeCellSize);
             _terrainLookups.Add(terrain, lookup);
             _lookupsByDataName[terrain.terrainData.name] = lookup;
             return lookup;
+        }
+
+        private void RemoveLookup(TerrainLookup lookup)
+        {
+            if (lookup == null)
+            {
+                return;
+            }
+
+            Terrain terrain = lookup.Terrain;
+            if (terrain != null)
+            {
+                _terrainLookups.Remove(terrain);
+            }
+            else
+            {
+                _staleTerrainKeys.Clear();
+                foreach (KeyValuePair<Terrain, TerrainLookup> pair in _terrainLookups)
+                {
+                    if (ReferenceEquals(pair.Value, lookup))
+                    {
+                        _staleTerrainKeys.Add(pair.Key);
+                    }
+                }
+
+                for (int index = 0; index < _staleTerrainKeys.Count; index++)
+                {
+                    _terrainLookups.Remove(_staleTerrainKeys[index]);
+                }
+
+                _staleTerrainKeys.Clear();
+            }
+
+            string dataName = lookup.TerrainData != null ? lookup.TerrainData.name : string.Empty;
+            if (!string.IsNullOrEmpty(dataName)
+                && _lookupsByDataName.TryGetValue(dataName, out TerrainLookup cachedLookup)
+                && ReferenceEquals(cachedLookup, lookup))
+            {
+                _lookupsByDataName.Remove(dataName);
+            }
         }
 
         private readonly struct PendingImpact
@@ -426,10 +533,20 @@ namespace RAV.Scripts.Gameplay.TerrainTrees
             public Terrain Terrain { get; }
             public TerrainData TerrainData { get; }
             public TreeInstance[] TreeInstances { get; }
+            public bool IsValid => Terrain != null
+                                   && TerrainData != null
+                                   && Terrain.gameObject != null
+                                   && Terrain.gameObject.scene.IsValid()
+                                   && Terrain.gameObject.scene.isLoaded;
 
             public bool TryFindTreeIndex(Vector3 worldPoint, out int treeIndex)
             {
                 treeIndex = -1;
+                if (!IsValid)
+                {
+                    return false;
+                }
+
                 Vector3 localPoint = Terrain.transform.InverseTransformPoint(worldPoint);
                 Vector2Int centerCell = ToCell(localPoint.x, localPoint.z);
                 float nearestDistance = float.MaxValue;
@@ -490,12 +607,22 @@ namespace RAV.Scripts.Gameplay.TerrainTrees
 
             public Vector3 GetWorldPosition(int treeIndex)
             {
+                if (!IsValid || treeIndex < 0 || treeIndex >= TreeInstances.Length)
+                {
+                    return Vector3.zero;
+                }
+
                 Vector3 localPosition = Vector3.Scale(TreeInstances[treeIndex].position, TerrainData.size);
                 return Terrain.transform.TransformPoint(localPosition);
             }
 
             public Quaternion GetWorldRotation(TreeInstance treeInstance)
             {
+                if (!IsValid)
+                {
+                    return Quaternion.identity;
+                }
+
                 return Terrain.transform.rotation
                     * Quaternion.Euler(0f, treeInstance.rotation * TreeRotationRadiansToDegrees, 0f);
             }

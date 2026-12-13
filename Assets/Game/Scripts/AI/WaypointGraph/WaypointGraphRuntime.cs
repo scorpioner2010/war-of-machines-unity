@@ -13,6 +13,7 @@ namespace RAV.Scripts.AI.WaypointGraph
 
         private readonly List<Vector3> _positions = new List<Vector3>(256);
         private readonly List<List<WaypointGraphEdge>> _neighbors = new List<List<WaypointGraphEdge>>(256);
+        private Vector3 _worldOffset;
         private int _edgeCount;
         private bool _isBuilt;
 
@@ -89,7 +90,7 @@ namespace RAV.Scripts.AI.WaypointGraph
                     continue;
                 }
 
-                _positions.Add(pointPosition);
+                _positions.Add(pointPosition + _worldOffset);
                 _neighbors.Add(new List<WaypointGraphEdge>(6));
             }
 
@@ -163,6 +164,20 @@ namespace RAV.Scripts.AI.WaypointGraph
             }
 
             return _neighbors[nodeId];
+        }
+
+        public void ApplyWorldOffset(Vector3 offset)
+        {
+            if (offset.sqrMagnitude <= 0.000001f)
+            {
+                return;
+            }
+
+            _worldOffset += offset;
+            for (int i = 0; i < _positions.Count; i++)
+            {
+                _positions[i] += offset;
+            }
         }
 
         public Vector3 GetNodePosition(int nodeId)

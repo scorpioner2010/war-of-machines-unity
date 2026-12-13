@@ -137,7 +137,10 @@ namespace RAV.Scripts.Networking.Lobby
 
                     if (serverRoom.isInGame)
                     {
-                        HandlePlayerLeave(serverRoom, player);
+                        if (HandlePlayerLeave(serverRoom, player))
+                        {
+                            CleanupAbandonedMatch(serverRoom);
+                        }
                         continue;
                     }
 
@@ -482,9 +485,13 @@ namespace RAV.Scripts.Networking.Lobby
                     {
                         if (serverRoom.isInGame)
                         {
-                            HandlePlayerLeave(serverRoom, player);
+                            bool abandonedMatch = HandlePlayerLeave(serverRoom, player);
                             SendBattleSessionSnapshot(sender);
                             UnloadRoomSceneForConnection(sender, serverRoom);
+                            if (abandonedMatch)
+                            {
+                                CleanupAbandonedMatch(serverRoom);
+                            }
                             GameplayRuntimeDiagnostics.RecordServer(
                                 "battle_disconnect_request_completed",
                                 "client_id", sender != null ? sender.ClientId : -1,
@@ -640,12 +647,12 @@ namespace RAV.Scripts.Networking.Lobby
         }
 
         [Server]
-        private void HandlePlayerLeave(ServerRoom serverRoom, Player player)
+        private bool HandlePlayerLeave(ServerRoom serverRoom, Player player)
         {
             if (serverRoom == null)
             {
                 GameplayRuntimeDiagnostics.RecordServer("battle_player_leave_ignored", "reason", "room_missing");
-                return;
+                return false;
             }
 
             if (player == null)
@@ -654,7 +661,7 @@ namespace RAV.Scripts.Networking.Lobby
                     "battle_player_leave_ignored",
                     "reason", "player_missing",
                     "room_id", serverRoom.roomId);
-                return;
+                return false;
             }
 
             if (player.leftBattle)
@@ -666,7 +673,7 @@ namespace RAV.Scripts.Networking.Lobby
                     "user_id", player.userId,
                     "vehicle_id", player.activeVehicleId,
                     "room_finished", serverRoom.isGameFinished);
-                return;
+                return ShouldCleanupAbandonedMatch(serverRoom);
             }
 
             int connectionId = player.Connection != null ? player.Connection.ClientId : -1;
@@ -696,14 +703,15 @@ namespace RAV.Scripts.Networking.Lobby
                 player.playerRoot.inputManager.SetControlsBlocked(true);
             }
 
+            player.Connection = null;
+            bool abandonedMatch = ShouldCleanupAbandonedMatch(serverRoom);
             bool botStarted = false;
-            if (!serverRoom.isGameFinished && vehicleAlive && player.playerRoot.botBrain != null)
+            if (!abandonedMatch && !serverRoom.isGameFinished && vehicleAlive && player.playerRoot.botBrain != null)
             {
                 player.playerRoot.botBrain.StartBrain(player.playerRoot, serverRoom);
                 botStarted = true;
             }
 
-            player.Connection = null;
             GameplayRuntimeDiagnostics.RecordServer(
                 "battle_player_left_without_finishing",
                 "room_id", serverRoom.roomId,
@@ -714,6 +722,7 @@ namespace RAV.Scripts.Networking.Lobby
                 "vehicle_alive", vehicleAlive,
                 "session_marked_left", sessionMarkedLeft,
                 "bot_started", botStarted,
+                "abandoned_match", abandonedMatch,
                 "room_finished", serverRoom.isGameFinished,
                 "match_end_submitted", serverRoom.matchEndSubmitted,
                 "match_rewards_sent", serverRoom.matchRewardsSent,
@@ -721,6 +730,87 @@ namespace RAV.Scripts.Networking.Lobby
                 "room_real_players", serverRoom.RealPlayersCount(),
                 "battle_session_vehicle_still_tracked", serverRoom.BattleSession.TryGetVehicleId(player.userId, out int trackedVehicleId),
                 "tracked_vehicle_id", trackedVehicleId);
+            return abandonedMatch;
+        }
+
+        private static bool ShouldCleanupAbandonedMatch(ServerRoom serverRoom)
+        {
+            return serverRoom != null
+                && serverRoom.isInGame
+                && !serverRoom.isGameFinished
+                && !serverRoom.matchEndSubmitted
+                && !serverRoom.HasConnectedRealPlayers();
+        }
+
+        [Server]
+        private void CleanupAbandonedMatch(ServerRoom serverRoom)
+        {
+            if (!ShouldCleanupAbandonedMatch(serverRoom))
+            {
+                return;
+            }
+
+            string roomId = serverRoom.roomId;
+            int matchId = serverRoom.matchId;
+            int vehicleCount = 0;
+            HashSet<NetworkObject> despawnedObjects = new HashSet<NetworkObject>();
+            List<Player> roomPlayers = serverRoom.GetPlayers();
+
+            GameplayRuntimeDiagnostics.RecordServer(
+                "abandoned_match_cleanup_started",
+                "room_id", roomId,
+                "match_id", matchId,
+                "room_players", roomPlayers.Count,
+                "connected_real_players", serverRoom.ConnectedRealPlayersCount(),
+                "active_vehicle_count_before", VehicleRoot.ActiveVehicleCount);
+
+            serverRoom.isGameFinished = true;
+            serverRoom.Visibility.Stop();
+            BattleCountdownGate.EndServer(roomId);
+
+            for (int i = 0; i < roomPlayers.Count; i++)
+            {
+                Player player = roomPlayers[i];
+                NetworkObject networkObject = player != null && player.playerRoot != null
+                    ? player.playerRoot.networkObject
+                    : null;
+                if (networkObject == null || !networkObject.IsSpawned || !despawnedObjects.Add(networkObject))
+                {
+                    continue;
+                }
+
+                ServerManager.Despawn(networkObject);
+                vehicleCount++;
+                if (player != null)
+                {
+                    player.playerRoot = null;
+                }
+            }
+
+            if (serverRoom.gameplayTimer != null)
+            {
+                NetworkObject timerObject = serverRoom.gameplayTimer.networkObject;
+                if (timerObject != null && timerObject.IsSpawned && despawnedObjects.Add(timerObject))
+                {
+                    ServerManager.Despawn(timerObject);
+                }
+
+                serverRoom.gameplayTimer = null;
+            }
+
+            SceneUnloadData sceneUnloadData = CreateRoomSceneUnloadData(serverRoom);
+            if (sceneUnloadData != null)
+            {
+                SceneManager.UnloadConnectionScenes(sceneUnloadData);
+            }
+
+            LobbyRooms.RemoveRoom(serverRoom);
+            GameplayRuntimeDiagnostics.RecordServer(
+                "abandoned_match_cleanup_completed",
+                "room_id", roomId,
+                "match_id", matchId,
+                "vehicle_count", vehicleCount,
+                "active_vehicle_count_after", VehicleRoot.ActiveVehicleCount);
         }
 
         private bool IsValidScene(UEScene scene)
