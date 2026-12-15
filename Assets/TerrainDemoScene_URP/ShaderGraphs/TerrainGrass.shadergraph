@@ -115,6 +115,9 @@
             "m_Id": "3048f621f56d4ee2af37be25cedb771c"
         },
         {
+            "m_Id": "a1e5f1f6c4c24df0a1ce9f0d2ea0be5"
+        },
+        {
             "m_Id": "5d2e2a8176254aa5983ee9af2ff7468c"
         },
         {
@@ -1406,6 +1409,34 @@
                     "m_Id": "9d2881055e464e80bff63660ea41c8da"
                 },
                 "m_SlotId": 3
+            },
+            "m_InputSlot": {
+                "m_Node": {
+                    "m_Id": "a1e5f1f6c4c24df0a1ce9f0d2ea0be5"
+                },
+                "m_SlotId": 1
+            }
+        },
+        {
+            "m_OutputSlot": {
+                "m_Node": {
+                    "m_Id": "9fe58952246040668853c4f6d52b08cd"
+                },
+                "m_SlotId": 0
+            },
+            "m_InputSlot": {
+                "m_Node": {
+                    "m_Id": "a1e5f1f6c4c24df0a1ce9f0d2ea0be5"
+                },
+                "m_SlotId": 0
+            }
+        },
+        {
+            "m_OutputSlot": {
+                "m_Node": {
+                    "m_Id": "a1e5f1f6c4c24df0a1ce9f0d2ea0be5"
+                },
+                "m_SlotId": 1
             },
             "m_InputSlot": {
                 "m_Node": {
@@ -3434,6 +3465,122 @@
         "x": 0.0,
         "y": 1.0
     }
+}
+
+{
+    "m_SGVersion": 1,
+    "m_Type": "UnityEditor.ShaderGraph.CustomFunctionNode",
+    "m_ObjectId": "a1e5f1f6c4c24df0a1ce9f0d2ea0be5",
+    "m_Group": {
+        "m_Id": ""
+    },
+    "m_Name": "RAV_ApplyTerrainGrassInteraction (Custom Function)",
+    "m_DrawState": {
+        "m_Expanded": true,
+        "m_Position": {
+            "serializedVersion": "2",
+            "x": 1650.0,
+            "y": -1134.0,
+            "width": 280.0,
+            "height": 120.0
+        }
+    },
+    "m_Slots": [
+        {
+            "m_Id": "a1f9f1f6c4c24df0a1ce9f0d2ea0be5"
+        },
+        {
+            "m_Id": "c3a0f1f6c4c24df0a1ce9f0d2ea0be5"
+        },
+        {
+            "m_Id": "b2a0f1f6c4c24df0a1ce9f0d2ea0be5"
+        }
+    ],
+    "synonyms": [
+        "code",
+        "HLSL"
+    ],
+    "m_Precision": 0,
+    "m_PreviewExpanded": false,
+    "m_DismissedVersion": 0,
+    "m_PreviewMode": 0,
+    "m_CustomColors": {
+        "m_SerializableColors": []
+    },
+    "m_SourceType": 0,
+    "m_FunctionName": "RAV_ApplyTerrainGrassInteraction",
+    "m_FunctionSource": "7c6c1d1e0c8c40e78d7d37cf9c8d1d52",
+    "m_FunctionSourceUsePragmas": true,
+    "m_FunctionBody": "Enter function body here..."
+}
+
+{
+    "m_SGVersion": 0,
+    "m_Type": "UnityEditor.ShaderGraph.Vector3MaterialSlot",
+    "m_ObjectId": "a1f9f1f6c4c24df0a1ce9f0d2ea0be5",
+    "m_Id": 0,
+    "m_DisplayName": "Position",
+    "m_SlotType": 0,
+    "m_Hidden": false,
+    "m_ShaderOutputName": "Position",
+    "m_StageCapability": 1,
+    "m_Value": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+    },
+    "m_DefaultValue": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+    },
+    "m_Labels": []
+}
+
+{
+    "m_SGVersion": 0,
+    "m_Type": "UnityEditor.ShaderGraph.Vector3MaterialSlot",
+    "m_ObjectId": "c3a0f1f6c4c24df0a1ce9f0d2ea0be5",
+    "m_Id": 1,
+    "m_DisplayName": "Final Position",
+    "m_SlotType": 0,
+    "m_Hidden": false,
+    "m_ShaderOutputName": "FinalPosition",
+    "m_StageCapability": 1,
+    "m_Value": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+    },
+    "m_DefaultValue": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+    },
+    "m_Labels": []
+}
+
+{
+    "m_SGVersion": 0,
+    "m_Type": "UnityEditor.ShaderGraph.Vector3MaterialSlot",
+    "m_ObjectId": "b2a0f1f6c4c24df0a1ce9f0d2ea0be5",
+    "m_Id": 1,
+    "m_DisplayName": "Out",
+    "m_SlotType": 1,
+    "m_Hidden": false,
+    "m_ShaderOutputName": "Out",
+    "m_StageCapability": 1,
+    "m_Value": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+    },
+    "m_DefaultValue": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+    },
+    "m_Labels": []
 }
 
 {
@@ -13383,4 +13530,3 @@
         "w": 0.0
     }
 }
-

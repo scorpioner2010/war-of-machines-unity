@@ -15,7 +15,8 @@ TagManager:
   - Armor
   - Chassis
   - Obstacle
-  - 
+  - RobotGroundSensor
+  - GrassInteraction
   - 
   - 
   - 

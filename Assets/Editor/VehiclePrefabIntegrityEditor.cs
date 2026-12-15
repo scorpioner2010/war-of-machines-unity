@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using FishNet.Object;
 using RAV.Scripts.AI.WaypointGraph;
+using RAV.Scripts.Gameplay.Grass;
 using RAV.Scripts.Gameplay.Robots;
 using RAV.Scripts.Gameplay.Robots.t1;
 using RAV.Scripts.Gameplay.Robots.t2;
@@ -388,10 +389,138 @@ namespace RAV.Scripts.Editor
             changed |= RepairMovementController(entry, root.objectMover, root, repair, report);
             changed |= RepairBotNavigator(entry, root.botBrain, root, repair, report);
             changed |= RepairRig(entry, root, repair, report);
+            changed |= RepairGroundContactPhysics(entry, root, repair, report);
+            changed |= RepairGroundContactGrassInteraction(entry, root, repair, report);
             changed |= RepairIaWheelContracts(entry, root, repair, report);
             changed |= RepairRootAwareLinks(entry, root, repair, report);
             changed |= RepairMissingMeshReferences(entry, root, repair, report);
             return changed;
+        }
+
+        private static bool RepairGroundContactPhysics(
+            RegisteredPrefab entry,
+            VehicleRoot root,
+            bool repair,
+            IntegrityReport report)
+        {
+            bool changed = false;
+            Transform[] transforms = root.GetComponentsInChildren<Transform>(true);
+            for (int i = 0; i < transforms.Length; i++)
+            {
+                Transform contact = transforms[i];
+                if (!IsGroundContactTransform(contact))
+                {
+                    continue;
+                }
+
+                MeshCollider meshCollider = contact.GetComponent<MeshCollider>();
+                if (meshCollider != null)
+                {
+                    string description = $"Robot '{entry.Code}' {GetHierarchyPath(contact)} GroundContact MeshCollider";
+                    if (!repair)
+                    {
+                        report.AddRepairable(description);
+                    }
+                    else
+                    {
+                        UnityEngine.Object.DestroyImmediate(meshCollider);
+                        report.AddAppliedRepair(description);
+                        changed = true;
+                    }
+                }
+
+                Rigidbody rigidbody = contact.GetComponent<Rigidbody>();
+                if (rigidbody != null)
+                {
+                    string description = $"Robot '{entry.Code}' {GetHierarchyPath(contact)} GroundContact Rigidbody";
+                    if (!repair)
+                    {
+                        report.AddRepairable(description);
+                    }
+                    else
+                    {
+                        UnityEngine.Object.DestroyImmediate(rigidbody);
+                        report.AddAppliedRepair(description);
+                        changed = true;
+                    }
+                }
+            }
+
+            return changed;
+        }
+
+        private static bool RepairGroundContactGrassInteraction(
+            RegisteredPrefab entry,
+            VehicleRoot root,
+            bool repair,
+            IntegrityReport report)
+        {
+            List<BoxCollider> contacts = new List<BoxCollider>();
+            BoxCollider[] colliders = root.GetComponentsInChildren<BoxCollider>(true);
+            for (int i = 0; i < colliders.Length; i++)
+            {
+                BoxCollider collider = colliders[i];
+                if (collider != null && IsGroundContactTransform(collider.transform))
+                {
+                    contacts.Add(collider);
+                }
+            }
+
+            GroundContactGrassInteraction interaction = root.GetComponent<GroundContactGrassInteraction>();
+            if (interaction == null)
+            {
+                string description = $"Robot '{entry.Code}' {nameof(GroundContactGrassInteraction)}";
+                if (!repair)
+                {
+                    report.AddRepairable(description);
+                    return false;
+                }
+
+                interaction = root.gameObject.AddComponent<GroundContactGrassInteraction>();
+                report.AddAppliedRepair(description);
+            }
+
+            SerializedObject serializedObject = new SerializedObject(interaction);
+            SerializedProperty contactsProperty = serializedObject.FindProperty("groundContacts");
+            if (contactsProperty == null)
+            {
+                return interaction != null;
+            }
+
+            bool matches = contactsProperty.arraySize == contacts.Count;
+            if (matches)
+            {
+                for (int i = 0; i < contacts.Count; i++)
+                {
+                    if (contactsProperty.GetArrayElementAtIndex(i).objectReferenceValue != contacts[i])
+                    {
+                        matches = false;
+                        break;
+                    }
+                }
+            }
+
+            if (matches)
+            {
+                return interaction != null;
+            }
+
+            string arrayDescription = $"Robot '{entry.Code}' {nameof(GroundContactGrassInteraction)}.groundContacts";
+            if (!repair)
+            {
+                report.AddRepairable(arrayDescription);
+                return false;
+            }
+
+            contactsProperty.arraySize = contacts.Count;
+            for (int i = 0; i < contacts.Count; i++)
+            {
+                contactsProperty.GetArrayElementAtIndex(i).objectReferenceValue = contacts[i];
+            }
+
+            serializedObject.ApplyModifiedPropertiesWithoutUndo();
+            report.AddAppliedRepair(arrayDescription);
+            return true;
         }
 
         private static bool RepairIaWheelContracts(
@@ -916,6 +1045,11 @@ namespace RAV.Scripts.Editor
                 return false;
             }
 
+            if (IsGroundContactTransform(renderer.transform))
+            {
+                return false;
+            }
+
             if (root.vehicleHUD != null
                 && (renderer.transform == root.vehicleHUD.transform || renderer.transform.IsChildOf(root.vehicleHUD.transform)))
             {
@@ -923,6 +1057,22 @@ namespace RAV.Scripts.Editor
             }
 
             return root.armorController == null || !IsArmorRenderer(root.armorController, renderer);
+        }
+
+        private static bool IsGroundContactTransform(Transform transform)
+        {
+            while (transform != null)
+            {
+                if (transform.name.Equals("GroundContact", StringComparison.OrdinalIgnoreCase)
+                    || transform.name.StartsWith("GroundContact_", StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+
+                transform = transform.parent;
+            }
+
+            return false;
         }
 
         private static bool IsArmorRenderer(VehicleArmorController armorController, Renderer renderer)

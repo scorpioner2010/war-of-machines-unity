@@ -23,5 +23,26 @@ EditorBuildSettings:
   - enabled: 0
     path: Assets/Game/Scenes/VehicleTest.unity
     guid: c9da53d63bfbb8144bc898828ee85910
+  - enabled: 1
+    path: Assets/Game/Tests/Scenes/GrassInteraction/01_Legacy_Debug/TerrainGrassInteractionDebugScene.unity
+    guid: 3867a66233a5d8e479da805cd988bc8b
+  - enabled: 1
+    path: Assets/Game/Tests/Scenes/GrassInteraction/01_Legacy_Debug/TerrainGrassSingleBladeTestScene.unity
+    guid: 7deba8fdd9377664280881e34512bcd3
+  - enabled: 1
+    path: Assets/Game/Tests/Scenes/GrassInteraction/02_Independent_Variants/01_RenderTexture_GPU/TerrainGrassRenderTextureTestScene.unity
+    guid: 5f82076f8bf73f944972ec178cfa10f6
+  - enabled: 1
+    path: Assets/Game/Tests/Scenes/GrassInteraction/02_Independent_Variants/02_ComputeField_GPU/TerrainGrassComputeFieldTestScene.unity
+    guid: 974b2877380620c4a8b37de61cf2eebe
+  - enabled: 1
+    path: Assets/Game/Tests/Scenes/GrassInteraction/02_Independent_Variants/03_StructuredBuffer_GPU/TerrainGrassStructuredBufferTestScene.unity
+    guid: d028bb6be5f6c4b438486c39db24ccf5
+  - enabled: 1
+    path: Assets/Game/Tests/Scenes/GrassInteraction/02_Independent_Variants/04_CpuGrid_Burst/TerrainGrassCpuGridTestScene.unity
+    guid: 383d725ee0e015b4e962f0d6fa3d0e38
+  - enabled: 1
+    path: Assets/Game/Tests/Scenes/GrassInteraction/02_Independent_Variants/05_PerBladePhysics_Comparison/TerrainGrassPerBladePhysicsTestScene.unity
+    guid: ec8ab06e8f9778f4593e827fc424f3a5
   m_configObjects: {}
   m_UseUCBPForAssetBundles: 0

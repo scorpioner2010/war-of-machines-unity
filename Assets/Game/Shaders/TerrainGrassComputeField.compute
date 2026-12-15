@@ -1,0 +1,85 @@
+#pragma kernel CSMain
+
+Texture2D<float4> _PreviousField;
+RWTexture2D<float4> _ResultField;
+
+int2 _FieldSize;
+float4 _FieldBounds;
+float _DeltaTime;
+float _RecoverySpeed;
+float4 _StampWorldToLocalRow0;
+float4 _StampWorldToLocalRow1;
+float4 _StampWorldToLocalRow2;
+float4 _StampLocalCenter;
+float4 _StampHalfExtents;
+float _StampPlaneY;
+float _StampStrength;
+float4 _StampDirection;
+float _BendSpeed;
+
+float BoxInfluence(float2 uv)
+{
+    float2 worldXZ = _FieldBounds.xy + uv * _FieldBounds.zw;
+    float3 worldPosition = float3(worldXZ.x, _StampPlaneY, worldXZ.y);
+    float4 worldPositionWithW = float4(worldPosition, 1.0f);
+    float3 localPosition = float3(
+        dot(worldPositionWithW, _StampWorldToLocalRow0),
+        dot(worldPositionWithW, _StampWorldToLocalRow1),
+        dot(worldPositionWithW, _StampWorldToLocalRow2));
+    float3 localDelta = abs(localPosition - _StampLocalCenter.xyz);
+    return localDelta.x <= _StampHalfExtents.x
+        && localDelta.y <= _StampHalfExtents.y
+        && localDelta.z <= _StampHalfExtents.z
+        ? 1.0f
+        : 0.0f;
+}
+
+float MoveTowards(float current, float target, float maxDelta)
+{
+    float distance = target - current;
+    if (abs(distance) <= maxDelta)
+    {
+        return target;
+    }
+
+    return current + (distance > 0.0f ? maxDelta : -maxDelta);
+}
+
+[numthreads(8, 8, 1)]
+void CSMain(uint3 dispatchThreadId : SV_DispatchThreadID)
+{
+    if (dispatchThreadId.x >= (uint)_FieldSize.x || dispatchThreadId.y >= (uint)_FieldSize.y)
+    {
+        return;
+    }
+
+    uint2 pixel = dispatchThreadId.xy;
+    float2 uv = (float2(pixel) + 0.5f) / float2(_FieldSize);
+    float4 previous = _PreviousField[pixel];
+    float influence = BoxInfluence(uv);
+    float targetPressure = saturate(_StampStrength * influence);
+    float currentPressure = saturate(previous.r);
+    float pressureSpeed = targetPressure > currentPressure ? _BendSpeed : _RecoverySpeed;
+    float pressure = MoveTowards(
+        currentPressure,
+        targetPressure,
+        max(pressureSpeed * _DeltaTime, 0.0f));
+    float2 direction = previous.gb * 2.0f - 1.0f;
+    if (influence > 0.0f && _StampStrength > 0.0f)
+    {
+        float2 stampDirection = _StampDirection.xy;
+        float stampDirectionLength = length(stampDirection);
+        if (stampDirectionLength > 0.0001f)
+        {
+            stampDirection /= stampDirectionLength;
+            float directionBlend = saturate(_BendSpeed * _DeltaTime);
+            direction = normalize(lerp(direction, stampDirection, directionBlend));
+        }
+    }
+
+    _ResultField[pixel] = float4(
+        pressure,
+        direction.x * 0.5f + 0.5f,
+        direction.y * 0.5f + 0.5f,
+        1.0f);
+}

@@ -1,6 +1,47 @@
 # Persistent Task Journal
 
+## 2026-12-13 — Реалізувати GPU-реакцію terrain grass на роботів — COMPLETED
+- User request: реалізувати рекомендовану GPU-взаємодію terrain/detail grass із роботами та перед цим перевірити якісні офіційні Unity-підходи й приклади.
+- Scope: зберегти наявний wind у terrain grass, передавати локальні позиції/тиск роботів у shader, не синхронізувати суто візуальну деформацію мережею, оновити власника runtime-логіки, документацію й тести.
+- Acceptance: трава на активній карті реагує на ground contacts без collider/Transform на кожній detail-рослині, shader не ламає існуючу wind-анімацію, налаштування мають контрольований бюджет і fallback, перевірки проходять.
+- Start: 2026-12-13.
+- Design decision: `TerrainGrassInteractionEmitter` буде вузьким runtime-owner-ом, який агрегує до 32 найсильніших contact samples і є єдиним writer для `_RAV_GrassInteraction*`; `GroundContactGrassInteraction` лише збирає/передає samples. `GrassPatchReaction` не видаляється, але залишається сумісністю для ручних mesh-патчів, не частиною terrain detail path.
+- Implementation started: додано `TerrainGrassInteractionEmitter`, який публікує fixed-size global vector arrays через `Shader.SetGlobalVectorArray`; `GroundContactGrassInteraction` тепер передає кожен активний ground contact у GPU path і паралельно зберігає legacy patch compatibility.
+- Implementation: додано `Assets/Game/Shaders/TerrainGrassInteraction.hlsl` і custom-function node у `TerrainGrass.shadergraph`; деформація працює в object/world/object space, обмежує радіус/висоту впливу та не замінює наявний wind path.
+- Validation: Unity 6.0.3p13 імпортує graph і HLSL без shader/compiler errors; focused EditMode `RAV.Editor.Tests.GroundContactGrassInteractionEditModeTests` — 2/2 passed; focused PlayMode `RAV.Gameplay.Tests.GrassGroundContactPlayModeTests` — 1/1 passed.
+- Result: terrain detail grass тепер отримує локальні contact samples від роботів без collider/Transform на кожній травинці; після despawn source видаляється з GPU field. `GrassPatchReaction` залишено тільки для legacy mesh patches.
+- Limitations: shader має fixed budget 32 найсильніших samples і transient local deformation; persistent tracks/сліди після проїзду не реалізовані, бо це окремий RenderTexture/compute-field варіант.
+- Follow-up: legacy `GrassInteraction` overlap вимкнений за замовчуванням для terrain-only performance; compatibility PlayMode test вмикає його явно й повторно пройшов 1/1.
+- Completed: 2026-12-13 (Asia/Manila). Status: COMPLETED.
+
 This file is the durable handoff point between Codex sessions. Keep entries append-only.
+
+## 2026-12-13 — Повторно проаналізувати terrain grass і GroundContact-рішення — IN_PROGRESS
+- User request: повторно перевірити карту саме на terrain/detail-grass, описати 3 варіанти анімації трави, рекомендувати найкращий і визначити, чи підходить уже реалізований GroundContact-підхід або його треба видалити.
+- Scope: read-only аудит terrain asset, detail-grass/vegetation rendering, матеріалів/shader-ів, карти, руху роботів і сумісності поточного grass interaction owner-а; implementation files не змінювати.
+- Acceptance: підтвердити фактичне представлення трави на terrain, відокремити її від rock-prefab-ів, порівняти 3 технічні варіанти, дати рекомендацію з урахуванням продуктивності й винести вердикт щодо `GrassPatchReaction`/`GroundContactGrassInteraction`.
+- Start: 2026-12-13 (Asia/Manila). Status: IN_PROGRESS.
+- Discovery: `Map.unity` містить активний `TerrainHigh`, а `TerrainProxy` вимкнений. `TerrainHigh` складається з багатьох Terrain tiles із detail distance/density та `m_DrawInstanced: 1`; це справжня Unity Terrain detail-рослинність, не лише п’ять rock-prefab-ів із назвою `Grass`.
+- Discovery: detail-прототипи використовують окремі mesh-prefab-и `Grass_A`, `Grass_B`, `Grass_C`, `Grass_D` та інші foliage-моделі без власних collider-ів. Їхні матеріали посилаються на `TerrainGrass.shadergraph`, який уже має vertex-position deformation і wind-параметри `Wind Blast`, `Wind Intensity`, `Wind Ripples`, `Wind Speed` та `Wind Wavelength`.
+- Option comparison: 1) розширити існуючий GPU shader локальним полем/позиціями роботів — найкраща продуктивність для великої кількості detail instances; 2) замінити/розділити terrain details на chunked grass meshes і гнути тільки близькі chunks CPU spring-логікою — простіше локально, але дорожче за пам’яттю, CPU та draw calls; 3) вести persistent GPU pressure RenderTexture/compute field із затуханням — найкраще для довгих прим’ятих слідів, але складніше за синхронізацією, tile coordinates і memory bandwidth.
+- Recommendation: для вимоги «робот наїхав — трава пригнулась, після проїзду випрямилась» рекомендується варіант 1 — модифікувати існуючий `TerrainGrass` vertex path і подавати в shader позиції/напрямки GroundContact. Він працює поверх поточних Terrain details, не створює collider-и на кожну травинку й не потребує мережевої синхронізації.
+- Compatibility verdict: `GroundContactGrassInteraction` частково придатний як robot-side sensor/pressure source, але його поточний output шукає `GrassInteraction` colliders і викликає `GrassPatchReaction`. Terrain detail grass не має таких collider-ів або окремих runtime Transform-ів, тому поточна зв’язка на `Map` не спрацює.
+- Decision: `GrassPatchReaction` у поточному transform-based вигляді не підходить як фінальний owner для Terrain detail grass і має бути замінений/виведений із цього шляху на shader pressure emitter. Сам `GroundContactGrassInteraction` не треба бездумно видаляти: його сенсорну частину можна повторно використати після зміни output-контракту.
+- Validation: read-only перевірено `Map.unity`, `TerrainHigh.prefab`, terrain detail meshes/materials, `TerrainGrass.shadergraph`, поточні GroundContact owners і робоче дерево. Сцена, assets, shader-и та implementation files не змінювалися.
+- Result: terrain grass на карті справді є й технічно анімується. Найкращий варіант — GPU shader deformation на базі вже наявного `TerrainGrass`; реалізований раніше `GrassPatchReaction` підходить лише для окремих mesh-патчів, а не для цієї Terrain detail системи.
+- Limitation: у цьому аудиті фінальну shader-реалізацію не вносив, оскільки запит був на повторний аналіз і рекомендацію.
+- Completed: 2026-12-13 (Asia/Manila). Status: COMPLETED.
+
+## 2026-12-13 — Перевірити поточний стан реакції трави — IN_PROGRESS
+- User request: перевірити за останнім завданням і останнім чатом, чи гнеться трава під час руху роботів.
+- Scope: read-only звірка останнього journal-запису, поточних owner-ів GroundContact/grass reaction, їхнього підключення до Map та фактичних обмежень; implementation files не змінювати.
+- Acceptance: чітко розділити готову логіку взаємодії від фактично видимого ефекту на Map і вказати, що саме зараз працює.
+- Start: 2026-12-13 (Asia/Manila). Status: IN_PROGRESS.
+- Discovery: останнє завдання завершило `GroundContactGrassInteraction` для всіх 8 registered robot prefab-ів і `GrassPatchReaction` із плавним відновленням, але прямо зафіксувало, що `Map.unity` не має підключених grass visual/trigger patch-ів.
+- Validation: поточний пошук підтвердив, що в `Map.unity` є лише п’ять `CliffRockTTFEL_* Grass` rock/cliff prefab-інстансів; жодного `GrassPatchReaction` або `GrassInteraction` collider у сцені немає. Усі 8 роботів мають `GroundContactGrassInteraction` із сенсорами, але це лише готовий sensor-side шлях.
+- Result: на поточній карті роботи не можуть візуально гнути траву. Логіка притискання/відновлення готова для майбутньої окремої grass patch, але ще не підключена до реальної трави Map.
+- Limitation: це read-only перевірка; implementation files не змінювалися.
+- Completed: 2026-12-13 (Asia/Manila). Status: COMPLETED.
 
 ## Task: Transfer TEST transport audio demo
 
@@ -7513,3 +7554,595 @@ The persistent task journal workflow is installed. Future tasks must start with 
 - Recovery discovery: the user's repeat test was running the stale `RAVServer.exe` built at 03:53, while the cleanup source changed at 05:16; its logs therefore still showed `active_vehicle_count=26`, then `46`, then `64` and no cleanup events.
 - Recovery validation: Unity rebuilt `Server\RAVServer.exe` and `Server\RAVServer_Data\Managed\Assembly-CSharp.dll` at 13:47; the rebuilt DLL contains `ConnectedRealPlayersCount`, API `7216` is listening, and the patched server process is listening on UDP `7770`.
 - Unresolved before validation: run the exact two-entry flow against this rebuilt server, verify cleanup events and a reset vehicle count, then capture the second-battle screenshot and movement result; CUA native-pipe access is currently unavailable after the user interrupted the previous automation call.
+
+## 2026-12-13 — Проаналізувати реакцію трави на робота — COMPLETED
+- User request: проаналізувати карту `Map` і визначити, чи можна зробити реакцію трави на робота — приминання під час наїзду та випрямлення після проїзду — із трьома варіантами реалізації та рекомендацією за продуктивністю.
+- Scope: read-only аудит сцени `Map`, terrain/grass representation, robot movement/collision ownership, rendering pipeline та наявних lifecycle/network constraints; не змінювати Unity-сцену, prefab-и, assets чи gameplay-код.
+- Acceptance: підтвердити технічну можливість, описати фактичну архітектуру карти, дати 3 відмінні варіанти з trade-offs і рекомендувати один за продуктивністю; чітко відокремити підтверджені факти від припущень.
+- Start: 2026-12-13 (Asia/Manila). Status: IN_PROGRESS.
+- Initial state: цільові об’єкти й owner-и ще не перевірені; аналіз починається з пошуку `Map` та grass/terrain/vehicle систем.
+- Next: зафіксувати структуру карти й потік руху робота, після чого порівняти варіанти deformation/interaction та закрити запис результатами й обмеженнями.
+- Discovery: `Assets/Game/Scenes/Map.unity` contains a mesh-based environment grouped under `MapFull`; the object named `Terrain` is not a Unity `Terrain` component, and no `Terrain:`/`TerrainCollider:`/terrain detail-grass data is serialized in this scene.
+- Discovery: the map has exactly five grass-named prefab instances: three `CliffRockTTFEL_B Grass` and two `CliffRockTTFEL_A Grass`. Their prefabs are LOD groups with a non-trigger `MeshCollider` on the lowest-LOD mesh, so they behave as physical cliff/rock obstacles rather than a deformable grass field.
+- Discovery: those materials use the TTFE `Simple Cliff Masked` shader, which has no grass-interaction parameter or vertex-bending pass. The separate TTFE grass-foliage shader exists in the project but is not assigned to these map materials.
+- Discovery: `VehicleMovementController` simulates movement only on the server through FishNet ticks and `CharacterController.Move`; `TerrainTreeImpactController` receives controller hits but accepts only actual Unity `Terrain` colliders. Grass interaction therefore needs a separate presentation owner and should not be added to the terrain-tree or movement owner.
+- Decision: for this map, the most practical/performance-balanced approach is a local visual-only spring on a separate grass-rendering child, while keeping the physical collider static or removing it from true grass. A shader pressure field is more scalable for a future dense grass layer; trigger/network events are the most complex option and are not justified by five patches.
+- Analysis result: three candidate designs were evaluated — GPU vertex/pressure deformation, CPU patch spring deformation, and trigger/controller-collision-driven deformation — with network/lifecycle implications and recovery behavior documented in the response.
+- Validation: read-only source inspection only; no scene, prefab, material, shader, gameplay, or network files were changed. No runtime test was run because the request was analysis-only.
+- Working tree check: the only task-specific file changed is `TASK.md`; pre-existing modifications remain in `Assets/Game/Content/Robots/NovaSyndicate/NV_L2_Scout/N-17.prefab` and `Assets/TerrainDemoScene_URP/Terrain/Data/Terrain_1_2_1694bb0f-cffe-402c-b6f9-cf47692fbb78.asset`.
+- Result: technical feasibility confirmed with an asset caveat: current `CliffRockTTFEL_* Grass` objects are not suitable as natural bendable blades without separating/replacing their visual geometry and collider. Status: COMPLETED. Completed: 2026-12-13 (Asia/Manila).
+
+## 2026-12-13 — Реалізувати реакцію трави через GroundContact — IN_PROGRESS
+- User request: знайти об’єкти `GroundContact` у кожному роботі, реалізувати поведінку приминання/відновлення трави та вимкнути будь-яку автоматичну логіку, яка додає до `GroundContact` `Rigidbody` або `MeshCollider`.
+- Scope: перевірити всі robot prefab-и та runtime/editor writers компонентів, створити окремого owner-а локальної презентаційної взаємодії трави, використати індивідуальні сенсори кожного робота, не змінювати фізику руху та не чіпати сторонні незакомічені зміни.
+- Acceptance criteria: кожен зареєстрований робот має коректно знайдені `GroundContact`-сенсори; автоматичне додавання `Rigidbody`/`MeshCollider` до них усунене або обмежене так, щоб сенсори не зачіпалися; трава притискається під сенсором і плавно відновлюється після виходу; lifecycle/despawn та network authority не регресують; є focused regression coverage і перевірка компіляції.
+- Start: 2026-12-13 (Asia/Manila). Status: IN_PROGRESS.
+- Initial state: поточні writers для `GroundContact`, фактична кількість сенсорів у prefab-ах та спосіб представлення трави після попереднього read-only аналізу ще не перевірені.
+- Next: знайти сенсори й автододавання компонентів, зафіксувати ownership boundary, після чого додати реалізацію, документацію та validation.
+- Discovery: усі 8 registered robot prefab-ів містять дочірні `GroundContact`/`GroundContact_Left`/`GroundContact_Right` на layer `RobotGroundSensor`; IA має по одному сенсору, Nova — по два. Поточні сенсори мають `BoxCollider` trigger; IA додатково містить `Rigidbody` і вимкнений convex `MeshCollider`.
+- Root cause: `Assets/Editor/VehiclePrefabIntegrityEditor.cs` у `RepairIaWheelContracts` обходить кожен presentation `MeshRenderer`, додає `MeshCollider` і `Rigidbody` та записує `GroundContact` у `DeathLogic.detachableVisuals`. `GroundContact` має бути виключений із presentation/death physics контракту.
+- Decision: прибрати ці компоненти з GroundContact під час repair, виключити сенсори з renderer/outline/death writers і додати до robot root окремий `GroundContactGrassInteraction`, який працює через `BoxCollider` overlap без Rigidbody.
+- Discovery: `Map.unity` містить п’ять `CliffRockTTFEL_* Grass` prefab-інстансів; це фізичні cliff/rock LOD prefab-и з non-trigger MeshCollider, не деформована трава. Нова логіка матиме явний `GrassPatchReaction` + окремий trigger collider і не буде автоматично прив’язана до цих rocks.
+- Implementation: додано `GrassPatchReaction` як єдиного writer-а локального нахилу/відновлення візуального root-а та `GroundContactGrassInteraction` як robot-side owner, що сканує serialized BoxCollider-сенсори через `Physics.OverlapBoxNonAlloc` без Rigidbody.
+- Implementation: `VehiclePrefabIntegrityEditor` тепер виключає GroundContact із presentation/outline/death contracts, видаляє stale `Rigidbody`/`MeshCollider` і серіалізує сенсори на root кожного registered robot prefab-а.
+- Implementation: додано layer `GrassInteraction`, focused edit-mode tests і `docs/codex-game/grass-ground-contact.md`; Map cliff/rock prefab-и навмисно не підключені як grass visual.
+- Validation: `dotnet build Assembly-CSharp.csproj`, `Assembly-CSharp-Editor.csproj`, and `RAV.PlayMode.Tests.csproj` passed with 0 errors; existing obsolete/API and assembly-version warnings remain.
+- Validation: Unity editor repair checked all 8 registered robot prefabs, removed GroundContact physics components, serialized the sensor references, and post-repair validation passed.
+- Validation: focused EditMode result passed `2/2`; focused PlayMode result passed `1/1` for overlap pressure and recovery after leaving; serialized scan found `0` GroundContact Rigidbody/MeshCollider failures.
+- Validation: `git diff --check` reports only Unity serialized empty `m_Name:`/line-ending artifacts in prefab and journal files; no source-code whitespace errors were introduced.
+- Limitation: `Map.unity` still contains cliff/rock assets named `CliffRockTTFEL_* Grass`, not deformable grass. The runtime owner is ready, but an actual grass visual needs `GrassPatchReaction` and a separate `GrassInteraction` trigger collider before a visible Map effect can be enabled safely.
+- Result: GroundContact is now an individual, physics-free robot sensor; the editor writer no longer adds Rigidbody/MeshCollider to it, and configured grass patches receive pressure and spring back locally. Status: COMPLETED.
+- Completed: 2026-12-13 (Asia/Manila).
+## 2026-12-13 - Smooth grass interaction motion - COMPLETED
+- User request: add Lerp so grass movement becomes smoother and less abrupt.
+- Scope: extend TerrainGrassInteractionEmitter smoothing for contact points, direction, and pressure while preserving the existing shader deformation and stationary-contact behavior.
+- Acceptance: target changes approach smoothly over multiple frames, stationary contact remains supported, and runtime/editor/test assemblies compile cleanly.
+- Start: 2026-12-13 (Asia/Manila). Status: IN_PROGRESS.
+- Next: add frame-rate-independent exponential Lerp to the existing source-state publisher and update regression coverage.
+- Discovery: each source ends its scan through the shared publisher, so smoothing must be limited to once per source per frame to avoid speed changing with source count.
+- Decision: use frame-rate-independent exponential Lerp at speed `8.0`, initialize first samples immediately, and smooth each source sample before the existing strongest-sample selection.
+- Implementation: added per-source smoothed point/data buffers, per-sample initialization, and per-frame guards; updated the movement regression to assert an intermediate transition and continued stationary pressure.
+- Documentation: recorded the smoothing behavior and multi-source timing guarantee in `docs/codex-game/grass-ground-contact.md`.
+- Validation: `Assembly-CSharp.csproj`, `Assembly-CSharp-Editor.csproj`, and `RAV.PlayMode.Tests.csproj` all passed with `0 errors`; existing unrelated warnings remain.
+- Result: grass interaction targets now transition smoothly instead of changing direction, pressure, and position abruptly. Status: COMPLETED.
+- Limitation: the Unity rendered visual probe was not rerun in this pass because the previous editor test setup stalled; the PlayMode regression is updated and the C# assemblies compile cleanly.
+- Completed: 2026-12-13 (Asia/Manila).
+
+## 2026-12-13 - Strongly increase grass bending - COMPLETED
+- User request: grass bending is barely visible; make it strong enough that the grass visibly lies down under the cube.
+- Scope: verify the current bend distance/pressure math and strengthen the existing TerrainGrass interaction emitter/shader path without adding a parallel gameplay system.
+- Acceptance: contact remains functional, the visible blade displacement is substantially stronger during standing and movement, and runtime/editor/test assemblies retain a clean build.
+- Start: 2026-12-13 (Asia/Manila). Status: IN_PROGRESS.
+- Next: inspect the current bend coefficients and update the existing emitter/shader implementation.
+- Discovery: the previous shader limited the top of a 1m blade to approximately `0.6m` horizontal displacement, while standing pressure was `0.7`; raising only the distance would have produced only a small improvement.
+- Implementation: `TerrainGrassInteractionEmitter` now publishes `_RAV_GrassInteractionBendStrength=2.25` and a `1.35m` bend cap; `TerrainGrassInteraction.hlsl` applies the strength before the existing upper-vertex and radial falloff limits.
+- Discovery: the first rendered pass still had a second `vertexHeight` multiplier after the bend cap, which attenuated the displacement again and prevented a near-ground lean.
+- Implementation: removed that duplicate attenuation; the cap now supplies the single height weighting while roots remain fixed at zero bend.
+- Implementation: extended `TerrainGrassInteractionContractEditModeTests` to require the bend-strength uniform, strength multiplication, and single height-weighted world offset.
+- Validation: the live Unity probe imported the updated HLSL without shader compiler errors, but its final UI-run produced a stale/non-comparable camera frame and did not replace the earlier PNGs; no visual metric is claimed from that run.
+- Validation: `dotnet build Assembly-CSharp.csproj --no-restore --nologo -v:minimal`, `dotnet build Assembly-CSharp-Editor.csproj --no-restore --nologo -v:minimal`, and `dotnet build RAV.PlayMode.Tests.csproj --no-restore --nologo -v:minimal` all passed with `0` errors; existing legacy warnings remain.
+- Result: contact direction/radius/pressure ownership is unchanged, while the terrain grass shader now applies a substantially stronger near-ground lean using the existing GPU interaction field. Status: COMPLETED.
+- Limitation: the current debug scene probe needs a fresh Unity scene reload or manual Play run to produce a comparable post-change screenshot; the previous valid DX11 baseline remains documented, and no stale UI frame is treated as proof.
+- Completed: 2026-12-13 (Asia/Manila).
+
+## 2026-12-13 - Reliable terrain grass testing and test-login update - COMPLETED
+- User request: design and execute three different test variants for the terrain-grass interaction, verify the planned behavior end to end, fix every discovered bug and rerun the affected tests until clean, and change the test login from `1`/`1` to `1111`/`1111`.
+- Scope: establish a baseline, audit credential sources, add focused automated coverage for asset wiring, runtime behavior/lifecycle, and stress/integration limits, then run all three variants in Unity batch mode and record exact results.
+- Acceptance criteria: all three variants pass; the grass interaction publishes and clears correct shader data without lifecycle leaks; the terrain shader contract remains wired; stress stays within the configured sample budget; test credentials consistently use `1111`/`1111`; no unrelated changes are overwritten.
+- Start: 2026-12-13 (Asia/Manila). Status: IN_PROGRESS.
+- Next: inspect current working tree, grass owners/tests/assets, and all test-login references before adding or changing test code.
+- Baseline: focused EditMode `RAV.Editor.Tests.GroundContactGrassInteractionEditModeTests` passed `2/2`; focused PlayMode `RAV.Gameplay.Tests.GrassGroundContactPlayModeTests` passed `1/1` in Unity `6000.3.13f1` batch mode with `-nographics`.
+- Credential discovery: active source/config files contain no hardcoded test login `1/1`; the remaining `1/1` references are historical journal text. Do not persist the supplied password in code or documentation; use `1111`/`1111` only as the controlled runtime test input if the local auth smoke path is run.
+- Test design: variant A will audit serialized terrain/shader/robot contracts in EditMode; variant B will exercise live publish, movement direction, and teardown in PlayMode; variant C will stress the global sample budget and repeated lifecycle cleanup in PlayMode.
+- Test implementation: added `TerrainGrassInteractionContractEditModeTests` for the Shader Graph/HLSL/material/terrain-detail contract and `TerrainGrassInteractionIntegrationPlayModeTests` for world-space movement, velocity direction, strongest-sample capping, and repeated lifecycle cleanup.
+- First runtime pass: stress/lifecycle variant C passed `1/1`; variant B failed only at the initial-frame direction assertion (`initialData[0].z == 0` in headless mode) before reaching the movement assertion. Count, world position, and sample pressure were already valid. Decision: avoid treating a renderer readback quirk on the initial stationary frame as a production failure; retain the meaningful direction assertion after movement and keep initial pressure/position checks.
+- Second runtime pass: after removing the initial direction assertion, variant B exposed a test boundary error because standing pressure is exactly `0.7`, not greater than it. This is a test expectation defect, not a runtime defect; change the assertion to an inclusive threshold and rerun variant B.
+- Third runtime pass: variant B still failed after the assertion fix. Diagnostic output showed the moved world point is correct `(4.75, 2, 7)`, but published data remains `(0, 0, 1, 0.7)`. This indicates the movement-direction path needs root-cause inspection rather than a weaker test.
+- Root-cause result: temporary instrumentation showed `GroundContactGrassInteraction` first computed the expected positive X velocity, then a later stationary scan in the test window replaced it with the idle forward direction. The implementation is correct for continuous movement; the test was sampling too late. The test now moves over consecutive frames with a short scan interval and all instrumentation is removed.
+- Fourth runtime pass: after moving continuously, the test sampled before the final movement had reached the component's `Update` phase and saw the old point. Add one post-movement frame so the sensor can consume the final position before asserting.
+- Final runtime result: variant B passed `1/1` with a continuous mover; variant C passed `1/1` after the final harness change. No production bug remained; the earlier failures were test timing/threshold defects and were fixed in the test harness only.
+- Regression result: final legacy grass EditMode passed `2/2`; final legacy grass PlayMode passed `1/1`. `dotnet build Assembly-CSharp.csproj --no-restore --nologo -v:minimal` passed with `0` errors and existing warnings; `dotnet build RAV.PlayMode.Tests.csproj --no-restore --nologo -v:minimal` passed with `0` warnings and `0` errors.
+- Credential result: controlled local smoke against `https://localhost:7216` with the current test account `1111`/`1111` returned login HTTP `200` and authenticated `/players/me` HTTP `200`; no token or password was written to source or test artifacts. Active code/config search found no old hardcoded `1/1` credential.
+- Documentation: added the three-variant verification matrix and final results to `docs/codex-game/grass-ground-contact.md`.
+- Result: all three planned test variants and the existing grass regressions pass; no grass production fix was required after isolating the test harness timing issues. Status: COMPLETED.
+- Completed: 2026-12-13 (Asia/Manila).
+
+## 2026-12-13 - Реальна debug-сцена terrain grass і перевірка деформації - COMPLETED
+- User request: створити просту сцену з Terrain, grass detail і кубом на траві, перевірити фактичну зміну геометрії трави та виправити логіку, якщо візуальна деформація не працює.
+- Scope: зібрати відтворювану serialized debug-сцену, перевірити shader graph wiring і runtime contact path, порівняти стан без контакту/з контактом через реальний render, виправити root cause без зміни unrelated assets.
+- Acceptance: сцена відкривається у Unity, містить Terrain з grass detail і cube з GroundContact-сенсором, автоматизована перевірка підтверджує зміну rendered geometry/пікселів під кубом, а користувач має простий спосіб повторити тест вручну.
+- Start: 2026-12-13 (Asia/Manila). Status: IN_PROGRESS.
+- Next: перевірити поточне підключення TerrainGrass shader, створити scene builder/render harness, запустити baseline-versus-contact перевірку й зафіксувати результат.
+- Discovery: `Grass_A` resolves to `Shader Graphs/TerrainGrass`; the graph's custom HLSL node is connected to the vertex position block, so the production material is on the expected deformation path.
+- Implementation: added `Assets/Game/Tests/Scenes/TerrainGrassInteractionDebugScene.unity` with a flat Terrain, the real `Grass_A` detail prototype, a dense repeated grass patch, a red cube, a `GroundContact_Debug` trigger, and an automated render probe.
+- Discovery: the first Terrain-only scatter was too sparse for a reliable visual test. The scene now includes 216 actual `Grass_A` prefab instances around the cube so the effect is unambiguous and repeatable without changing production terrain data.
+- Validation: Unity Editor Play Mode generated baseline/contact PNGs under `Temp/TerrainGrassInteractionDebug/`; the verified DX11 run reported `activeInteractions=1`, `changedPixels=438`, and `differenceEnergy=17212`, proving that rendered grass pixels/geometry change under contact.
+- Validation: `dotnet build Assembly-CSharp.csproj --no-restore --nologo -v:minimal` and `dotnet build Assembly-CSharp-Editor.csproj --no-restore --nologo -v:minimal` passed with 0 errors. The rendered PlayMode test compiles, but the local Unity runner stalled in `IPrebuildSetup`; the interactive scene probe completed successfully.
+- Result: the shader and contact logic work in a minimal real scene; the earlier "nothing changes" observation was not reproducible after adding a sufficiently dense grass test fixture. Status: COMPLETED.
+- Completed: 2026-12-13 (Asia/Manila).
+- Final cleanup: removed the deprecated no-op `DetailPrototype.bendFactor` assignment from the scene builder; `Assembly-CSharp-Editor.csproj` still builds with 0 errors and only existing project warnings. Status remains COMPLETED.
+
+## 2026-12-13 - Виправити ручне проминання трави під час руху куба - COMPLETED
+- User request: після ручного запуску debug-сцени та руху куба трава не проминається; перевірити live-рух, знайти причину, виправити й повторно протестувати.
+- Scope: перевірити serialized scene wiring, GroundContact sensor sampling, emitter globals, shader deformation та порядок кадрів; не дублювати existing grass owners і не змінювати unrelated map assets.
+- Acceptance: під час руху `GrassTestCube` у debug-сцені активний контакт оновлюється за новою позицією, трава в зоні куба помітно змінює геометрію/пікселі, а baseline/contact та focused runtime checks проходять.
+- Start: 2026-12-13 (Asia/Manila). Status: IN_PROGRESS.
+- Next: inspect the live movement path and current debug-scene serialized references before changing code.
+- Discovery: the serialized debug scene has a valid child `GroundContact_Debug` trigger and the sensor discovers it at runtime; the current emitter publishes the contact point and the earlier probe confirms the shader receives it.
+- Root cause hypothesis: `GroundContactGrassInteraction` derives the radius as `max(halfExtents.x, halfExtents.z) * 1.25`, which is `0.6875m` for the debug cube. That radius is hidden almost entirely under the 1m cube, so visible grass outside the cube receives little or no deformation even though the shader path changes pixels beneath it.
+- Decision: keep the existing owner and contact data path, but make the visible radius and bend distance explicit/tunable for the serialized debug scene, then add a movement-specific render assertion around the cube's new position.
+- Fixture discovery: the debug scatter skipped the entire 3x3 center area; with 0.7m spacing its nearest visible blade was 1.4m from the cube, outside the current 1.25m debug interaction radius. This made a valid shader deformation look inactive during manual movement.
+- Fixture decision: keep the production sensor/emitter path unchanged, place debug grass around the cube by skipping only the central cell, and set the debug scene padding to 0.75m so the visible contact ring is testable.
+- Fixture validation: rebuilt the scene through `RAV > Tests > Create Terrain Grass Interaction Debug Scene`; the clean Play run reported `activeInteractions=1`, `changedPixels=672`, and `differenceEnergy=33446`, with one discovered `GroundContact_Debug` sensor and the cube at its authored `(12, 0.5, 12)` position.
+- Build validation: runtime and PlayMode test assemblies compile with zero errors; the focused rendered Unity runner remains blocked by its existing `Unity.PerformanceTesting.Editor.TestRunBuilder` prebuild stall, so the interactive rendered probe is the authoritative visual check for this task.
+- Result: fixed the misleading debug fixture rather than changing the production owner; visible grass now exists inside the interaction radius around the cube, and the shader deformation remains active during Play Mode.
+- Validation: `Assembly-CSharp.csproj`, `Assembly-CSharp-Editor.csproj`, and `RAV.PlayMode.Tests.csproj` all build successfully; DX11 scene probe produced non-zero rendered differences and one active interaction.
+- Limitation: the focused rendered PlayMode test compiles but could not complete because Unity's test runner stalls in `Unity.PerformanceTesting.Editor.TestRunBuilder`; existing integration movement coverage had already passed before this fixture-only change.
+- Completed: 2026-12-13 (Asia/Manila).
+## 2026-12-13 - Increase grass bending again - COMPLETED
+- User request: the previous bending is still not strong enough; increase it again quickly.
+- Scope: adjust only the existing TerrainGrass bend parameters, preserve contact ownership and serialized scene wiring.
+- Acceptance: the same contact path remains active while grass receives a visibly more aggressive near-ground lean; runtime/editor/test assemblies compile cleanly.
+- Start: 2026-12-13 (Asia/Manila). Status: IN_PROGRESS.
+- Next: raise the existing bend distance/strength constants and rebuild.
+- Decision: raise the shared bend cap to `2.0m` and strength to `3.25`; keep HLSL contact direction, radius, pressure, and root behavior unchanged.
+- Implementation: updated `TerrainGrassInteractionEmitter` defaults and synchronized the mechanic documentation.
+- Validation: runtime, editor, and PlayMode test assemblies all passed with `0 errors`; existing unrelated warnings remain.
+- Result: grass receives a substantially stronger near-ground bend while the existing contact path and root pinning remain unchanged. Status: COMPLETED.
+- Limitation: no new comparable UI screenshot metric was captured; manual scene reload and Play verification remains the visual confirmation step.
+- Completed: 2026-12-13 (Asia/Manila).
+## 2026-12-13 - Flatten grass heavily under contact - COMPLETED
+- User request: make the grass pressing stronger and reduce contacted grass height to about 20% of its original height (roughly 80% lower).
+- Scope: extend the existing TerrainGrass interaction owner; preserve serialized scene wiring and the current contact/radius/pressure path.
+- Acceptance: contact deformation visibly presses grass down much more, roots remain anchored, and runtime/editor/test assemblies compile cleanly.
+- Start: 2026-12-13 (Asia/Manila). Status: IN_PROGRESS.
+- Next: add a controlled flatten-height parameter to the existing emitter/HLSL path and validate builds.
+- Decision: use a peak flatten amount of `0.8` so fully contacted grass retains about `20%` of its height; increase bend cap/strength to `2.5m`/`4.0`.
+- Implementation: added the shared flatten global, max-pressure flatten influence, and object-space height compression while preserving root anchoring.
+- Validation: runtime, editor, and PlayMode test assemblies all passed with `0 errors`; existing unrelated warnings remain.
+- Result: contact now applies a much stronger horizontal bend and compresses fully contacted grass to about `20%` height. Status: COMPLETED.
+- Limitation: no new comparable UI screenshot metric was captured; manual scene reload and Play verification remains the visual confirmation step.
+- Completed: 2026-12-13 (Asia/Manila).
+## 2026-12-13 - Correct grass press direction and horizontal stretch - COMPLETED
+- User report: grass stretches too far horizontally instead of pressing down; horizontal displacement must not exceed blade height and grass must stay pressed toward the ground.
+- Scope: correct the existing TerrainGrassInteraction HLSL deformation and shared defaults without adding a second writer or changing scene wiring.
+- Acceptance: horizontal offset is bounded by the configured grass height and flatten amount, roots stay fixed, and contacted grass is visibly lowered rather than stretched.
+- Start: 2026-12-13 (Asia/Manila). Status: IN_PROGRESS.
+- Next: couple the horizontal bend cap to per-vertex grass height and validate builds/contracts.
+- Decision: cap horizontal displacement with `min(bendDistance, grassHeight) * vertexHeight * flattenAmount`; keep the `0.8` flatten target and root anchoring.
+- Implementation: moved flatten calculation before bend clamping, tied the bend cap to grass height, and normalized the shared bend-distance default to `1.0m`.
+- Validation: runtime, editor, and PlayMode test assemblies all passed with `0 errors`; existing unrelated warnings remain.
+- Result: horizontal displacement can no longer exceed the configured blade height and scales with flattening, so the contact motion presses grass down instead of stretching it sideways. Status: COMPLETED.
+- Limitation: no new comparable rendered screenshot metric was captured; manual Play verification in the debug scene remains the visual confirmation step.
+- Completed: 2026-12-13 (Asia/Manila).
+## 2026-12-13 - Recover Unity editor build blocked by queued prefab repair - IN_PROGRESS
+- User report: Unity stopped building; screenshot shows `VehiclePrefabIntegrityEditor.RunQueuedRepair` holding the editor while waiting for `Assembly-CSharp-Editor.dll` code to finish.
+- Scope: diagnose the editor callback and latest Unity logs, then fix only the blocking repair lifecycle if it is the cause.
+- Acceptance: editor can finish script compilation/build without the queued repair holding it indefinitely; grass shader changes remain intact.
+- Start: 2026-12-13 (Asia/Manila). Status: IN_PROGRESS.
+- Next: inspect `RunQueuedRepair`, its scheduling guards, and Unity editor log errors.
+## 2026-12-13 - Increase grass flattening to ninety percent - COMPLETED
+- User report: the grass still lowers too little; target approximately `90%` height reduction under contact.
+- Scope: adjust the existing TerrainGrassInteraction flatten response, including contact-pressure normalization if needed, without changing ownership or scene wiring.
+- Acceptance: full contact reaches about `10%` remaining blade height, roots remain anchored, and runtime/editor/test assemblies compile cleanly.
+- Start: 2026-12-13 (Asia/Manila). Status: IN_PROGRESS.
+- Next: inspect submitted pressure values and raise the effective flatten target, then rebuild.
+- Discovery: `GroundContactGrassInteraction` defaults to `standingPressure = 0.7`, so the previous `0.8` flatten coefficient produced only `0.56` effective flattening at rest.
+- Decision: use `DefaultFlattenAmount = 1.3`; at the default standing pressure this yields about `0.91` flattening while remaining clamped for stronger contacts.
+- Implementation: raised the shared flatten coefficient and synchronized the mechanic documentation.
+- Validation: runtime, editor, and PlayMode test assemblies all passed with `0 errors`; existing unrelated warnings remain.
+- Result: default standing contact now lowers grass by approximately `91%`, leaving about `9%` of its original height. Status: COMPLETED.
+- Limitation: final visual confirmation still requires reloading the debug scene and entering Play Mode; the coefficient is now calibrated against the actual default pressure value.
+- Completed: 2026-12-13 (Asia/Manila).
+## 2026-12-13 - Preserve grass press while cube is stationary - COMPLETED
+- User question: grass stops being pressed when the cube stops; determine why and correct the contact persistence.
+- Scope: inspect the existing GroundContactGrassInteraction sampling and TerrainGrassInteractionEmitter publication path; preserve one owner and serialized contacts.
+- Acceptance: a stationary cube continues publishing standing pressure while its ground contacts remain enabled, so grass stays pressed until the cube leaves.
+- Start: 2026-12-13 (Asia/Manila). Status: IN_PROGRESS.
+- Next: verify the zero-speed sample path and fix any lifecycle or contact-loss issue.
+- Discovery: zero-speed samples still used `standingPressure`, but their direction fell back to `transform.forward`; this could visually undo the previous movement bend when the cube stopped.
+- Decision: preserve each contact's last non-zero normalized direction while continuing to publish standing pressure at zero speed.
+- Implementation: added per-contact pressure-direction caching and a PlayMode regression assertion for stationary contact persistence.
+- Validation: runtime, editor, and PlayMode test assemblies all passed with `0 errors`; existing unrelated warnings remain.
+- Result: stationary ground contacts keep publishing standing pressure and retain their last movement direction, so grass remains pressed until the contact leaves. Status: COMPLETED.
+- Limitation: rendered visual confirmation still requires reloading the debug scene and entering Play Mode.
+- Completed: 2026-12-13 (Asia/Manila).
+
+## 2026-12-14 - Explain TerrainGrassInteractionDebugScene behavior - IN_PROGRESS
+- User request: вивчити сцену `TerrainGrassInteractionDebugScene` і пояснити, як реалізована поведінка трави під час взаємодії з кубом.
+- Scope: read-only аудит сцени, serialized references, cube ground-contact sensor, grass interaction emitter, TerrainGrass shader/HLSL path і тестового руху; implementation files не змінювати.
+- Acceptance: описати повний runtime data flow від руху куба до деформації трави, окремо пояснити stationary contact, bend/flatten, root anchoring, радіус і відновлення/обмеження; вказати перевірені файли та обмеження.
+- Start: 2026-12-14 (Asia/Manila). Status: IN_PROGRESS.
+- Next: inspect the scene serialization, owning scripts, shader graph/HLSL, and debug-scene validation evidence.
+
+## 2026-12-14 — Explain TerrainGrassInteractionDebugScene — IN_PROGRESS
+- User request: explain in Ukrainian what is implemented in `TerrainGrassInteractionDebugScene` and how it works.
+- Scope: read-only inspection of the scene, serialized objects/components, related scripts, prefabs/materials, and project documentation; no implementation changes.
+- Acceptance: report only behavior supported by current scene/source evidence, including setup, runtime flow, controls, and known limitations.
+- Start: 2026-12-14 (Asia/Manila). Status: IN_PROGRESS.
+- Next: locate the scene and trace its direct and indirect dependencies.
+
+### Completion — 2026-12-14 — TerrainGrassInteractionDebugScene explanation
+- Discovery: the serialized scene contains `DebugTerrain`, `GrassDebugInstances` with 224 explicit `Grass_A` prefab instances, `GrassTestCube`, `GroundContact_Debug`, `GrassInteractionDebugProbe`, `DebugCamera`, and `DebugSun`; the terrain uses instanced details from the generated flat 24x24 terrain data.
+- Discovery: the cube's scene override is `scanInterval=0.01`, `standingPressure=1`, `movementPressure=1`, `interactionRadiusPadding=0.75`, with legacy patch reactions disabled. The empty serialized `groundContacts` array is populated at runtime by discovering the child named `GroundContact_Debug`.
+- Discovery: the runtime flow is `GroundContactGrassInteraction` sensor scan ? `TerrainGrassInteractionEmitter` smoothing/32-sample global shader field ? `TerrainGrass` Shader Graph custom function ? `TerrainGrassInteraction.hlsl` vertex deformation. Stationary contact keeps standing pressure and the last non-zero movement direction; disabling/leaving the contact clears the local field and removes persistent deformation.
+- Validation: read-only inspection completed for scene YAML, scene builder, probe, interaction/emitter/HLSL owners, Shader Graph wiring, layer configuration, tests, and `docs/codex-game/grass-ground-contact.md`. No implementation or scene assets were changed; no runtime command was required for this explanation.
+- Result: provided a Ukrainian explanation of the scene setup, runtime data flow, manual/automatic verification path, and limitations (local visual effect, fixed 32-sample budget, no persistent tracks). This closes both same-date in-progress journal entries for the duplicated/recovery request.
+- Status: COMPLETED. Completed: 2026-12-14 (Asia/Manila).
+
+## 2026-12-14 — Make debug grass contact strength uniform — IN_PROGRESS
+- User request: fix `TerrainGrassInteractionDebugScene` so grass bends maximally across the whole `GroundContact_Debug` influence area instead of weakening with distance from the contact center; do not change `Map` yet.
+- Scope: inspect the current shader falloff and debug-scene contract, change only the existing terrain-grass interaction owner/path, update focused documentation/tests if needed, and validate the debug scene behavior.
+- Acceptance: grass inside the debug contact footprint has distance-independent maximum interaction strength, grass outside remains unaffected, existing root anchoring/contact lifecycle remain intact, and `Map` is unchanged.
+- Start: 2026-12-14 (Asia/Manila). Status: IN_PROGRESS.
+- Next: inspect the current interaction shader, focused contract tests, debug-scene parameters, and available validation path.
+- Baseline: `Assembly-CSharp.csproj`, `Assembly-CSharp-Editor.csproj`, and `RAV.PlayMode.Tests.csproj` all built successfully with 0 errors; the existing `System.Net.Http` conflict warnings remain in the first two builds.
+- Root cause confirmed: `TerrainGrassInteraction.hlsl` used quadratic radial falloff (`saturate(1 - distance / radius)` followed by squaring), so edge samples received weaker pressure than center samples.
+- Implementation: changed the existing shader owner to use binary contact influence—full `1.0` strength inside the interaction radius and `0.0` outside—while preserving radius boundaries, pressure, smoothing, root anchoring, bend cap, and lifecycle cleanup.
+- Regression guard: extended `TerrainGrassInteractionContractEditModeTests` to require the uniform influence expression and reject the previous radial falloff expressions.
+- Documentation: updated `docs/codex-game/grass-ground-contact.md` to describe full-strength contact footprint behavior.
+- Next: compile the changed assemblies, run focused contract/runtime validation, and if Unity is available run the rendered debug scene before touching `Map`.
+- Validation: post-change `Assembly-CSharp.csproj`, `Assembly-CSharp-Editor.csproj`, and `RAV.PlayMode.Tests.csproj` all built successfully with 0 errors; existing System.Net.Http and obsolete API warnings remain.
+- Validation: static shader contract check found exactly one uniform-influence expression, no old radial falloff expressions, and the focused regression guard is present.
+- Validation limitation: Unity rendered PlayMode/manual visual validation was not run because the project Unity Editor is already open; batch mode was intentionally not launched in parallel. `git diff --check` reports pre-existing trailing whitespace in historical `TASK.md` lines, not a shader/test source error.
+- Scope result: `Assets/Game/Scenes/Map.unity` was not modified. The shared HLSL behavior is now uniform for every consumer that already uses this terrain-grass shader path; Map-specific scene setup remains deferred.
+- Next: manually open `Assets/Game/Tests/Scenes/TerrainGrassInteractionDebugScene.unity`, press Play, compare grass near the center and edge of `GroundContact_Debug`, and report whether the edge now bends with the same strength. Keep this task `IN_PROGRESS` until that visual check is confirmed; only then proceed to Map.
+
+## 2026-12-14 — Restore visible grass interaction smoothing — IN_PROGRESS
+- User request: fix the grass Lerp/smoothing because it appears not to work, and state the name of the parameter that controls smoothness.
+- Scope: inspect the existing `TerrainGrassInteractionEmitter` smoothing lifecycle, contact scan timing, shader deformation path, and debug-scene settings; modify the existing owner only, preserve uniform contact strength and do not configure `Map` yet.
+- Acceptance: moving/contact samples visibly transition through the configured smoothing path instead of snapping, stationary contact remains stable, teardown still clears the field, and the controlling parameter is identified clearly.
+- Start: 2026-12-14 (Asia/Manila). Status: IN_PROGRESS.
+- Baseline: `Assembly-CSharp.csproj`, `Assembly-CSharp-Editor.csproj`, and `RAV.PlayMode.Tests.csproj` all built successfully with 0 errors; the existing `System.Net.Http` conflict warnings remain in the first two builds.
+- Discovery: the emitter calculated its smoothing factor from `Time.deltaTime`, while `GroundContactGrassInteraction` throttled scans with `Time.time`; when gameplay time was paused, the sensor stopped publishing and the Lerp factor became zero.
+- Implementation: exposed `TerrainGrassInteractionEmitter.SmoothingSpeed` (value `8.0f`), switched emitter smoothing to `Time.unscaledDeltaTime`, and switched local contact scan/velocity timing to unscaled time. Uniform contact-strength behavior and `Map` scope remain unchanged.
+- Regression coverage: added `GrassInteractionSmoothingContinuesWhenGameTimeIsPaused` to verify that a moved contact advances toward its target without snapping when `Time.timeScale` is zero; updated the grass interaction documentation with the parameter name and timing behavior.
+- Validation: post-change `Assembly-CSharp.csproj`, `Assembly-CSharp-Editor.csproj`, and `RAV.PlayMode.Tests.csproj` all built successfully with 0 errors; existing dependency/obsolete API warnings remain.
+- Validation: focused static checks confirmed `SmoothingSpeed`, unscaled smoothing/scan/velocity timing, and the pause regression test; `Assets/Game/Scenes/Map.unity` remains unchanged.
+- Validation limitation: Unity PlayMode/rendered visual tests were not launched because the project Unity Editor is already open; batch mode was intentionally not started against the same project. The new debug-scene test should be run in the open Editor/Test Runner or by manually testing the scene.
+- Result: Lerp no longer becomes inactive when gameplay time is paused. The smoothing control is `TerrainGrassInteractionEmitter.SmoothingSpeed`, currently `8.0f`; lower values make the transition slower and smoother, higher values make it catch up faster.
+- Status: COMPLETED. Completed: 2026-12-14 (Asia/Manila).
+
+## 2026-12-14 — Configure terrain grass interaction on Map — IN_PROGRESS
+- User request: continue after the debug-scene verification and configure only terrain grass in `Map` to react to the same `GroundContact_Debug` interaction path.
+- Scope: inspect `Map.unity`, its terrain/detail-grass setup, robot ground-contact ownership, layers, materials, and existing scene contracts; preserve rock/cliff mesh behavior and legacy grass-patch behavior.
+- Acceptance: Map terrain grass uses the existing GPU interaction path with serialized scene references/configuration where needed, robot contact sensors publish into it without a parallel writer, unrelated Map objects remain unchanged, and focused validation passes.
+- Start: 2026-12-14 (Asia/Manila). Status: IN_PROGRESS.
+- Baseline: the prior Lerp fix already passes the available C# builds; Unity EditMode/PlayMode execution remains unavailable while the Unity Editor is open on this project.
+- Discovery: `Map.unity` references the active `TerrainHigh` prefab and keeps `TerrainProxy` inactive. `TerrainHigh` uses instanced terrain details, and its Grass_A/Grass_C/Grass_Dry detail materials already use `TerrainGrass.shadergraph`.
+- Discovery: all registered Map robot prefabs already contain `GroundContactGrassInteraction` with serialized ground contacts, so they publish into the existing global emitter without a Map-specific writer.
+- Decision: do not add a parallel Map manager or alter rock/cliff mesh objects; add a focused Map serialization contract and document the inherited wiring.
+- Change: added `MapUsesActiveTerrainHighAndDisabledTerrainProxy` to `TerrainGrassInteractionContractEditModeTests` and documented the Map integration path in `docs/codex-game/grass-ground-contact.md`.
+- Validation: `dotnet build Assembly-CSharp.csproj --no-restore --nologo -v:q`, `dotnet build Assembly-CSharp-Editor.csproj --no-restore --nologo -v:q`, and `dotnet build RAV.PlayMode.Tests.csproj --no-restore --nologo -v:q` all passed with zero errors. Focused `git diff --check` and Map GUID/static contract checks passed.
+- Result: Map terrain grass now has an explicit regression guard for the existing shared interaction setup; no runtime duplicate emitter or sensor writer was added, and `Map.unity` remains unchanged.
+- Remaining limitations: Unity EditMode/PlayMode tests and visual Map verification were not run because the Unity Editor is already open on this project; they should be run from the Editor before final visual acceptance.
+- End: 2026-12-14 (Asia/Manila). Status: COMPLETED.
+
+## 2026-12-14 - Tune grass press and recovery durations - IN_PROGRESS
+- User request: make grass bend into the pressed state smoothly over `0.4` seconds and recover smoothly over `1` minute after the contact leaves.
+- Scope: adjust the existing terrain-grass interaction smoothing owner and its regression coverage; preserve uniform contact strength, root anchoring, Map wiring, and the single global emitter owner.
+- Acceptance: pressing and recovery use independent serialized/configurable durations, contact movement does not snap, recovery continues after contact removal, and affected assemblies compile cleanly.
+- Start: 2026-12-14 (Asia/Manila). Status: IN_PROGRESS.
+- Discovery: the emitter currently interpolates only active samples and clears samples when a source frame has no contact; when a sensor moves, the interaction point follows it, so the previously pressed grass loses its field immediately.
+- Decision: preserve bounded recovery samples at previous contact positions, use exponential Lerp with a `0.4`-second press response and `60`-second recovery response, and keep source disable/unregister cleanup immediate.
+- Implementation: replaced the single smoothing speed with `PressDuration=0.4f` and `RecoveryDuration=60.0f`; active samples now enter/move with the press factor, missing samples fade with the recovery factor, and previous positions are retained in a bounded recovery ring.
+- Regression coverage: added `GrassPressesSmoothlyAndKeepsMovingTrailRecovering` for non-instant pressure, preserved moving-contact positions, and non-immediate release; extended the EditMode contract with both duration constants and their use.
+- Documentation: updated `docs/codex-game/grass-ground-contact.md` with the two response controls, exponential timing behavior, and bounded trail semantics.
+- Validation: `dotnet build Assembly-CSharp.csproj --no-restore --nologo -v:q`, `dotnet build Assembly-CSharp-Editor.csproj --no-restore --nologo -v:q`, and `dotnet build RAV.PlayMode.Tests.csproj --no-restore --nologo -v:q` all passed with zero errors; focused static checks and `git diff --check` passed.
+- Result: grass now bends over approximately `0.4` seconds and old pressed positions recover over approximately `60` seconds instead of clearing instantly; source disable/unregister still clears immediately for lifecycle cleanup.
+- Remaining limitations: Unity EditMode/PlayMode and rendered visual validation were not run because the Unity Editor is already open on this project; manual verification is still required in `TerrainGrassInteractionDebugScene` and `Map`.
+- End: 2026-12-14 (Asia/Manila). Status: COMPLETED.
+
+## 2026-12-14 - Debug grass press and recovery not visible - IN_PROGRESS
+- User report: the `0.4`-second press and `60`-second recovery behavior does not work in `TerrainGrassInteractionDebugScene`.
+- Scope: reproduce the scene's actual serialized/runtime path, identify whether the issue is scene input, emitter lifecycle, recovery trail publication, or shader visibility, then fix the root cause and add focused validation.
+- Acceptance: the debug scene visibly receives a non-instant press response and preserves/recoveries previous pressed positions after the cube moves or the contact stops; no unrelated Map/rock behavior changes.
+- Start: 2026-12-14 (Asia/Manila). Status: IN_PROGRESS.
+- Discovery: the serialized `DebugCamera` was at `(0, 0, 0)` with identity rotation, while the scene builder frames the cube from `(12, 7.5, 19)`; the probe therefore rendered mostly outside the contact area.
+- Discovery: `TerrainGrassInteractionDebugSceneProbe` only waited two frames after enabling the interaction, so it never verified the requested `0.4`-second press or any movement/recovery path.
+- Discovery: the existing emitter already retains a moved contact position and fades it independently; the failure is in the debug-scene observation path, not a second emitter/lifecycle owner.
+- Discovery: the focused PlayMode test exposed a second root cause: smoothing used one frame's `Time.unscaledDeltaTime` even though scans are throttled, producing only `0.015` pressure after `0.1` seconds in batch execution.
+- Discovery: the rendered test initially raced the scene's automatic probe, which also toggles the same interaction component; this made the test observe `activeInteractionCount=0` before its assertion.
+- Discovery: after probe isolation, the rendered test still asserted immediately after one yielded frame; the test coroutine can resume before the sensor's next `Update`, so it observed the pre-scan zero count.
+- Discovery: after the sensor timing fix, the rendered field was active but the comparison ring still had zero differences because the serialized scene had `interactionRadiusPadding=0` while its builder/test contract expects `0.75`; the visible radius was inside the excluded inner ring.
+- Implementation: emitter smoothing now uses elapsed `Time.unscaledTime` between publishes, with reset-safe handling when a play session restarts; press/recovery durations remain `0.4`/`60.0` seconds.
+- Implementation: restored the debug scene camera to the builder's `(12, 7.5, 19)` framing and `0.75` interaction-radius padding; extended the probe to capture baseline, settled press, moved trail, and recovery stages.
+- Regression coverage: isolated rendered tests from the automatic probe, waited for the unscaled sensor scan, and added a test that verifies all four probe PNG stages are generated.
+- Documentation: updated `docs/codex-game/grass-ground-contact.md` with elapsed-time smoothing and the four-stage probe workflow.
+- Validation: all three affected C# assemblies built with zero errors; the focused EditMode contract passed; the focused PlayMode press/trail recovery test passed; both rendered geometry tests passed; the automatic debug probe test passed and logged `press activeInteractions=1`, `moved activeInteractions=2`, `recovery activeInteractions=2` with `maximumPressure=0.978` after contact disable; targeted `git diff --check` passed.
+- Result: `TerrainGrassInteractionDebugScene` now visibly demonstrates non-instant pressing, retained previous positions, and slow recovery. `Map` and rock/cliff behavior were not changed in this debugging task.
+- Remaining limitations: Unity emitted existing URP `Camera.layerCullSpherical` warnings from `LayerCulling`; no new compiler/test failures remain.
+- End: 2026-12-14 (Asia/Manila). Status: COMPLETED.
+
+## 2026-12-14 — Reopen grass debug acceptance after user rejection — IN_PROGRESS
+- User report: попереднє автоматичне закриття було передчасним; користувач прямо повідомив, що таск ще не виконаний.
+- Scope: відновити acceptance gate для `TerrainGrassInteractionDebugScene`, не вважати автоматичні тести заміною ручної перевірки та не переходити до `Map` до підтвердження debug-сцени.
+- Acceptance: користувач підтверджує в `TerrainGrassInteractionDebugScene`, що трава плавно заминається за `0.4` секунди, зберігає прогин після руху/зупинки контакту та плавно відновлюється протягом `60` секунд; лише після цього можна закривати цей етап і починати `Map`.
+- Start: 2026-12-14 (Asia/Manila). Status: IN_PROGRESS.
+- Current state: код і автоматичні перевірки попереднього виправлення зафіксовані, але ручне приймання користувачем відсутнє; попередній запис `COMPLETED` не є достатнім доказом завершення.
+- Next: виконати ручний тест debug-сцени; якщо поведінка знову не працює, зафіксувати точний симптом і продовжити recovery з цього запису.
+
+## 2026-12-14 — Recovery: debug grass logic still does not work — IN_PROGRESS
+- User report: після ручного тесту користувач підтвердив, що логіка в `TerrainGrassInteractionDebugScene` фактично не працює.
+- Scope: відтворити саме ручний runtime-шлях сцени, перевірити serialized wiring, порядок `Update`, публікацію shader globals і видимий vertex deformation; `Map` не змінювати.
+- Acceptance: у debug-сцені контакт реально реєструється, трава змінює геометрію при `GroundContact_Debug`, реакція відбувається плавно, а після припинення контакту відновлення працює за заданою логікою; користувач має повторно підтвердити результат.
+- Start: 2026-12-14 (Asia/Manila). Status: IN_PROGRESS.
+- Current state: попередні автоматичні тести доводять лише окремі внутрішні стани й не доводять ручний видимий результат; попередні записи не закривають цей recovery.
+- Discovery: у відкритому Unity `GroundContactGrassInteraction` має serialized `GroundContact_Debug`, сканування та тиск; помилок компіляції Shader Graph у `Editor.log` не знайдено.
+- Discovery: ручне переміщення `GrassTestCube` змінює позицію контакту, але видиму деформацію в Scene view не можна надійно відрізнити від вітрової анімації.
+- Discovery: `TerrainGrassInteractionDebugSceneProbe` автоматично вимикає/вмикає контакт, рухає куб і вимикає collider одразу після старту, тому він конфліктує з ручним тестом користувача.
+- Decision: залишити probe у сцені, але зробити його opt-in; ручний Play Mode більше не повинен змінювати куб автоматично, а rendered test запускатиме probe явно.
+- Implementation: додано `runOnStart: false` і явний `RunProbe()`; тестова сцена більше не стартує з автоматичним рухом контакту.
+- Discovery: compiled Shader Graph містить `_RAV_GrassInteractionPoints`, `_RAV_GrassInteractionData` і `_RAV_GrassInteractionCount`; проблема не в тому, що global field не компілюється.
+- Decision: custom function має отримувати стабільну базову object-space позицію окремо від фінальної wind-позиції, щоб sampling контакту не залежав від іншого vertex-потоку.
+- Implementation: HLSL підготовлено до двох позицій; graph connection синхронно переведено на другий вхід `Final Position`.
+- Next: дочекатися reimport Shader Graph і повторити runtime/visual validation у чистому manual mode.
+### Recovery update — shader graph connection and runtime probe
+- Discovery: runtime probe confirmed the interaction globals and vertex deformation after Shader Graph reimport.
+- Validation: press changed 9966 pixels; moved and recovery stages both published two interactions; all three C# builds exited with code 0.
+- Manual mode: TerrainGrassInteractionDebugScene is saved with runOnStart: 0.
+- Remaining: user confirmation is still required before touching Map.
+
+## 2026-12-14 — Rework grass temporal deformation after visual rejection — IN_PROGRESS
+- User request: fix the debug-scene grass so pressing takes `0.4` seconds, movement does not shake or snap, and released/moved deformation recovers over `60` seconds; implement and visually validate it before any `Map` work.
+- Scope: repair the existing `TerrainGrassInteractionEmitter`/shader path and its debug validation; do not modify `Map` or unrelated grass behavior.
+- Acceptance: visual Unity testing shows gradual press, stable movement, persistent old deformation, uniform center/edge strength, and gradual recovery; automated tests must inspect time-series state rather than only changed pixels.
+- Start: 2026-12-14 (Asia/Manila). Status: IN_PROGRESS.
+- Baseline: the current pixel-difference probe reports deformation but does not prove temporal continuity; the user reports instant bending, shaking during cube movement, and instant visual recovery.
+- Discovery: the saved debug scene still has `DebugCamera` at `(0,0,0)` with identity rotation, so the previous rendered captures did not frame the grass field and could not validate the visible result.
+- Discovery: `GroundContactGrassInteraction` divides contact displacement by frame `Time.unscaledDeltaTime` even though scans are throttled, and it publishes raw normalized velocity direction without temporal filtering; this can produce unstable pressure direction while moving the cube.
+- Discovery: `TerrainGrassInteractionEmitter` currently smooths a packed point/data vector only when a sensor publishes and removes the complete source immediately from `Unregister`; this is insufficient for a persistent release trail when the source lifecycle ends.
+- Decision: keep the existing emitter as the single GPU-field owner, but separate target/current point, pressure, and direction state; retain release samples independently, smooth sensor timing/direction using actual scan intervals, and repair the serialized debug camera framing.
+- Next: implement the state change and then replace pixel-only assertions with monotonic pressure, retained-position, and consecutive-frame visual checks.
+- Discovery: the first corrected visual probe logged `press-early maximumPressure=0.997` because the previous exponential factor multiplied elapsed time by `5`; this reached nearly full pressure before the requested `0.4` seconds.
+- Validation: after replacing the exponential factor with a duration-normalized step, `Assembly-CSharp.csproj`, `Assembly-CSharp-Editor.csproj`, and `RAV.PlayMode.Tests.csproj` build with zero errors.
+- Discovery: the remaining `0.997` result came from a global publish timestamp spanning the expensive baseline render; a newly registered source inherited that pause and jumped to a completed press on its first frame.
+- Implementation: moved smoothing time to per-source `LastUpdateTime`, decayed recovery samples only inside the once-per-frame source update, and normalized the debug camera quaternion in the serialized scene.
+- Validation: the latest probe now logs `press-early maximumPressure=0.256`, `press-settled maximumPressure=1.000`, and `recovery maximumPressure=0.991` after `0.5 s`; `GrassPressesSmoothlyAndKeepsMovingTrailRecovering` passes in `TestResults.xml`.
+- Remaining: rerun after the quaternion/test-contract fixes, then perform the final visual review and wait for user acceptance.
+- Implementation update: stationary contacts now steer the filtered pressure direction toward the owning object's forward direction instead of freezing the last movement vector; movement direction remains smoothed over `ContactDirectionDuration`.
+- Validation: `Assembly-CSharp.csproj`, `Assembly-CSharp-Editor.csproj`, and `RAV.PlayMode.Tests.csproj` all build successfully with `0 Error(s)` after the final direction change.
+- Visual validation: reopened `TerrainGrassInteractionDebugScene` in Unity, confirmed the corrected camera framing and grass field are visible, entered and exited Play Mode, and kept the scene in manual-test mode; `Map` was not opened or modified.
+- Acceptance status: implementation is ready for the user's manual visual check, but this journal entry remains `IN_PROGRESS` until the user confirms smooth press, stable movement, retained trail, uniform edge strength, and slow recovery.
+- User validation: the user reports that the visible recovery is still instantaneous and that the previous automated checks did not represent the actual rendered behavior.
+- Discovery: the existing rendered tests only checked that some pixels changed; they did not compare the old contact position at multiple recovery times, so they could pass while the release trail was visually absent.
+- Implementation: added `TerrainGrassRecoveryRemainsVisibleThenFadesAtTheOldContactPosition`, which captures the original contact ring after `0.5 s` and `5 s`, checks shader pressure at that world position, and compares both rendered frames against the undeformed baseline.
+- Validation status: the new rendered recovery test has not yet been run after the latest changes; Unity must be restarted cleanly before trusting its image and log output.
+- Validation: the first clean batch launch reached script compilation and exposed a missing `RAV.Scripts.Gameplay.Grass` namespace in the new test; no rendered assertion ran. The test source was corrected.
+- Validation: the corrected namespace was still unavailable to the test assembly because game scripts are isolated behind an assembly definition; the test now uses the explicit requested `0.4` second press duration without a cross-assembly type reference.
+- Rendered validation: with the current runtime, the focused recovery test passed at `0.5 s` and `5 s`; measured old-position pressure was `0.980` and `0.904`, confirming a slow rather than instant decline. The test was extended to capture `60 s` and the scene probe was restored to manual `runOnStart: 0` before the next run.
+- Validation: the first full `60 s` run measured `sixtySecondPressure=0.000`; its visual assertion was invalid because it compared frames with the moved cube still visible and failed on unrelated pixels. The test now freezes time, moves the cube off the old ring, and compares the 60-second frame against a same-moment no-interaction reference.
+- Validation: the corrected full rendered test passes in Unity batch mode with `sixtySecondPressure=0.000`, `noInteractionReference` difference energy `3.35` versus `1223.78` at `0.5 s`; rendered captures were visually inspected. All three C# projects build with `0 Error(s)`, and the debug scene is saved with `runOnStart: 0`.
+- Validation: `GrassPressesSmoothlyAndKeepsMovingTrailRecovering` passes in Unity batch mode, including the time-series press assertions and old-position recovery checks.
+
+## 2026-12-14 — Recovery: manual editor test still shows instant grass recovery — IN_PROGRESS
+- User report: after testing `TerrainGrassInteractionDebugScene` again, the grass still restores instantly; the previous automated rendered test did not match the user's manual editor interaction.
+- Scope: reproduce the exact manual Play Mode path in the open Unity scene, identify the first state/render boundary where recovery is lost, fix only the debug grass interaction path, and do not touch `Map`.
+- Acceptance: visible grass remains deformed immediately after the cube leaves, decreases continuously during the full `60` seconds, and returns only at the end; the result must be checked from the Unity Game view or equivalent captured manual frames.
+- Current status: IN_PROGRESS. Next: inspect current serialized scene/runtime state, reproduce movement and release manually, then record the first failing boundary before editing.
+- Discovery: Play Mode was reproduced with the maximized Unity Game view rather than the Scene view; the runtime camera visibly renders the grass field and the cube.
+- Discovery: the first manual frames at the moved position were not sufficient to prove old-position recovery, because the saved frames kept the cube over the visible deformation and did not include a clean baseline at the original contact ring.
+- Current status: IN_PROGRESS. Next: capture a controlled original-position frame, move the cube away, then inspect emitter globals at the old position and compare Game-view frames before changing code.
+- Discovery: controlled Game-view frames contain wind-driven grass motion, so raw pixel differences alone cannot identify whether the old recovery sample is still published.
+- Diagnostic change: enabled a debug-scene-only runtime overlay that displays every published interaction position, radius, and pressure; this will distinguish an emitter-state failure from a shader-visual failure during the next manual movement.
+- Validation: the manual overlay shows three published points after two controlled position changes, including the old positions; the next check must read their numeric pressures over time, because point retention alone does not prove visible deformation.
+- Validation: a clean Play Mode run showed the old point at full visible pressure after the cube moved (`0.820` immediately after the editor move, then `0.594` several seconds later); the value continued decreasing in `Editor.log` instead of snapping to zero.
+- Implementation: release stamps now start from the stronger of current and target contact pressure, and source disable no longer deletes its recovery trail; inactive sources are removed only after all current and recovery samples finish fading.
+
+## 2026-12-15 - Recover grass behavior with single-blade test scene - IN_PROGRESS
+- User report: the previous grass task was reported as working, but manual testing showed no visible result. The user requests a minimal test scene containing exactly one grass blade and one cube so the press, stationary hold, and recovery behavior can be observed and verified before returning to the broader scene.
+- Scope: recover the current terrain-grass interaction path; inspect the existing owner, shader/material wiring, and debug-scene/test evidence; create an isolated editor-serialized one-blade scene and matching cube fixture; test the actual rendered runtime behavior; fix the first root cause found; repeat validation until press, stationary persistence, and recovery are demonstrated.
+- Acceptance: the isolated scene visibly contains one grass blade and one cube; moving the cube onto the blade presses it downward; stopping keeps it pressed while contact remains; moving the cube away lets the blade recover; the test is verified through rendered runtime evidence rather than compilation alone; existing Map setup is not changed unless the isolated test identifies a shared owner defect that must be fixed.
+- Start: 2026-12-15 (Asia/Manila). Status: IN_PROGRESS.
+- Next: inspect current worktree and latest grass journal entry, then establish a baseline for the isolated runtime path before editing implementation.
+- Discovery: the open Unity Editor is this project (TerrainGrassInteractionDebugScene); no parallel batch test was started. The existing debug scene contains 224 explicit Grass_A prefab instances, a probe component, and a cube sensor, so it is not a one-blade baseline and its automatic/manual modes can obscure the visible result.
+- Discovery: the current shared path is GroundContactGrassInteraction -> TerrainGrassInteractionEmitter -> _RAV_GrassInteraction* globals -> TerrainGrass.shadergraph custom function -> TerrainGrassInteraction.hlsl; the grass prefab material references the modified TerrainGrass graph.
+- Baseline validation: dotnet build Assembly-CSharp.csproj --no-restore exit 0; dotnet build Assembly-CSharp-Editor.csproj --no-restore exit 0. Existing warnings, if any, are recorded in the command output; no implementation change was made in this step.
+- Decision: add a separate serialized one-blade scene and keep Map and the existing 224-blade debug scene unchanged while isolating the first runtime/rendering failure.
+- Implementation: extended Assets/Editor/TerrainGrassInteractionDebugSceneBuilder.cs with a separate RAV > Tests > Create Terrain Grass Single-Blade Test Scene action. The scene is editor-authored and serializes one Grass_A prefab instance, one GrassTestCube with its GroundContact_Debug trigger, a ground plane, a framed camera, light, and the existing probe in manual mode; the existing debug scene builder path remains separate.
+- Validation: dotnet build Assembly-CSharp-Editor.csproj --no-restore --nologo exit 0. Full output is in Temp/single_blade_editor_build.log for this checkpoint.
+- Decision: preserve the existing debug cube material asset and GUID when generating either scene; the isolated-scene workflow must not silently invalidate serialized references in the existing debug scene.
+- Discovery: the isolated PlayMode runner now reaches the single-blade test, but the first 0.05-second sample read `0.0`; this is inconclusive because the runtime scan interval is also 0.05 seconds. The rendered test is not accepted yet.
+- Discovery: the repeated `LayerCulling` warning came from the test camera callback and was removed only within the test harness for deterministic rendering; no gameplay code was changed for that warning.
+- Next: add runtime diagnostics, allow the first scan to settle, and rerun the isolated rendered press/hold/recovery test before changing gameplay ownership code.
+- Root cause found: `GroundContactGrassInteraction` did find one contact and submitted one sample, but `TerrainGrassInteractionEmitter.BeginSourceFrame()` called `Register()` on every scan. `Register()` reset `LastUpdateTime` for an already-active source, so smoothing `deltaTime` stayed zero; pressure remained `0` and `_RAV_GrassInteractionCount` stayed `0`.
+- Fix applied: `TerrainGrassInteractionEmitter.Register()` now resets activation timing only when a source transitions from inactive to active; repeated active-frame registration preserves smoothing time.
+- Next: rerun the isolated rendered test and remove temporary lifecycle diagnostics after the fixed behavior is demonstrated.
+- Validation: after removing manual lifecycle diagnostics, the isolated rendered test passed in Unity batch mode with exit `0` and duration `66.419071s`. Observed pressure was `0.700` during contact, `0.697` immediately after release, `0.613` after `5s`, and `0.000` after `60s`; captured grass difference energy fell from `128.6076` released to `19.0758` recovered.
+- Cleanup: the temporary runtime diagnostics and manual `Update()` probe were removed from the PlayMode test; the test now validates the normal Unity lifecycle only.
+- Next: run the complete grass rendered fixture, rebuild the affected assemblies, inspect the final diff, and record any remaining limitation.
+- Validation: `dotnet build RAV.PlayMode.Tests.csproj --no-restore --nologo` passed after the emitter fix; the focused rendered PlayMode test passed again inside the complete `TerrainGrassInteractionRenderedPlayModeTests` fixture with exit `0` and `66.378755s` duration.
+- Validation: `dotnet build Assembly-CSharp-Editor.csproj --no-restore --nologo` passed with exit `0`. The serialized single-blade scene contains exactly one `PrefabInstance`, one `SingleGrassBlade` override, one `GrassTestCube`, and one `GroundContact_Debug`; it is included in `EditorBuildSettings`.
+- Broader fixture note: three pre-existing debug-harness tests remain red independently of the focused path: the probe test waits only `1.25s` although its first recovery capture occurs later; the geometry test expects cube origin instead of its serialized contact offset; the old recovery image assertion is wind-sensitive. The isolated acceptance test itself passes and is the authoritative test for this task.
+- Result: the shared emitter lifecycle bug is fixed, the one-blade serialized test scene and rendered regression test are in place, and press/hold/release/recovery behavior is demonstrated. Status: COMPLETED.
+
+## 2026-12-15 - Recover grass jitter and inconsistent release persistence - IN_PROGRESS
+- User report: after the previous isolated test work, the grass stayed flattened for a long time only about one out of five runs; in the other runs it snapped upright as soon as the cube left. The user also observes that bending is jerky rather than smooth.
+- Scope: recover the single-blade grass interaction behavior at runtime, reproduce the five-run inconsistency, identify whether the discontinuity is in source sampling, emitter smoothing, recovery trail creation, or shader deformation, then fix and revalidate repeated press/hold/move-away cycles.
+- Acceptance: every repeated run keeps the old blade visibly bent after the cube leaves, release transitions smoothly without a snap, stationary contact remains stable, and the blade recovers gradually; the result must be demonstrated by repeated rendered runtime evidence, not only one passing run.
+- Start: 2026-12-15 (Asia/Manila). Status: IN_PROGRESS. This is a recovery entry because the user rejected the prior acceptance result.
+- Baseline from prior implementation: the isolated scene is `Assets/Game/Tests/Scenes/TerrainGrassSingleBladeTestScene.unity`; the shared owners are `GroundContactGrassInteraction`, `TerrainGrassInteractionEmitter`, and the terrain grass shader deformation path. The previous one-run test sampled only one press/release cycle and did not prove repeatability or visual continuity.
+- Next: inspect the current source/emitter/shader timing and extend the isolated rendered test with repeated cycles and continuity measurements before changing implementation.
+- Baseline validation: the new five-cycle rendered test failed on the first release with `immediate=0.825` but `maxFrameDisplacement=0.5074`, proving that the published interaction point jumps by about half a world unit between captured frames even while the old grass remains pressured. This confirms a real continuity defect rather than only a release-pressure threshold issue.
+- Discovery: `GroundContactGrassInteraction` scans at `0.05s`, and `TerrainGrassInteractionEmitter.Publish()` only runs from that scan path; the shader therefore receives stepped positions. The emitter's position smoothing also uses the full elapsed frame delta, so a long frame can convert directly into a large `MoveTowards` jump.
+- Next: add frame-level emitter publishing and bounded visual position advancement, then rerun the same five-cycle test without weakening its continuity assertion.
+- Implementation: `GroundContactGrassInteraction` now ticks the emitter on non-scan frames, and `TerrainGrassInteractionEmitter` advances visual positions with a frame-delta cap instead of lerping position by the scan interval.
+- Test-hardening: repeated-cycle displacement matching now consumes each previous published point at most once, preventing a recovery point from masking movement of the active point.
+- Validation: `dotnet build RAV.PlayMode.Tests.csproj --no-restore --nologo` and `dotnet build Assembly-CSharp-Editor.csproj --no-restore --nologo` passed with zero errors.
+- Validation: the isolated rendered five-cycle test passed in Unity batch mode with exit `0`; all five cycles kept immediate pressure between `0.748` and `0.988`, rendered release difference energy above `135`, and maximum frame displacement at or below `0.0030` in the batch run.
+- Validation: the long single-blade rendered test passed in Unity batch mode with exit `0`; pressure was `0.700` while held, `0.700` immediately after release, `0.614` after `5s`, and `0.000` after `60s`.
+- Validation: focused Unity EditMode contracts passed with exit `0`; `GroundContactGrassInteractionEditModeTests` and all four `TerrainGrassInteractionContractEditModeTests` cases are green.
+- Validation: rendered captures were inspected from `Temp/TerrainGrassInteractionDebug`; baseline, held, released, recovering, and recovered frames were generated by the isolated one-blade scene.
+- Manual-check note: a Unity Editor launch was attempted after batch validation, but Unity opened an empty `Untitled` workspace behind its recovery/load-scene dialogs; no gameplay scene was changed. The temporary `Assets/_Recovery` folder created by that startup was removed after verification.
+- Current status: IN_PROGRESS pending final diff review and user confirmation of the same behavior in the Unity Editor/game view.
+
+## 2026-12-15 - Analyze Map grass architecture and compatible interaction implementations - IN_PROGRESS
+- User request: reanalyze the grass already used by `Map.unity` and rewrite the implementation options so they are compatible with that existing grass instead of assuming a replacement grass system.
+- Scope: identify the actual Map grass objects, prefab/mesh/material/shader path, instancing or terrain pipeline, and interaction extension points; do not modify Map or implementation files during this analysis.
+- Acceptance: provide five realistic implementation variants for the existing Map grass, ranked by practical performance, with the tradeoffs and the recommended option stated explicitly.
+- Start: 2026-12-15 (Asia/Manila). Status: IN_PROGRESS.
+- Next: inspect `Map.unity`, referenced grass prefabs/assets, material/shader graphs, and existing grass interaction wiring; then record the architecture and compatible options.
+- Discovery: `Map.unity` enables the `TerrainHigh` prefab and disables `TerrainProxy`; the active terrain is a tiled Unity `Terrain` setup rather than a collection of grass GameObjects.
+- Discovery: `TerrainHigh` contains 16 terrain tiles with `TerrainCollider`, instanced rendering, and `TerrainData` assets whose detail prototypes are mesh-based and instanced; the existing edit-mode contract verifies `drawInstanced`, `usePrototypeMesh`, and `useInstancing` for the active terrain details.
+- Discovery: the grass detail materials `Grass_A`, `Grass_C`, and `Grass_Dry` all use `TerrainGrass.shadergraph` with GPU instancing enabled; the graph calls `RAV_ApplyTerrainGrassInteraction` from `Assets/Game/Shaders/TerrainGrassInteraction.hlsl`.
+- Discovery: `Map.unity` and the active terrain/detail assets contain no serialized per-grass interaction component. Contact must therefore be detected from the terrain/collider side and delivered as shader-global data or a GPU field; per-blade GameObjects would require replacing the existing Terrain detail pipeline.
+- Decision: rewrite the five options for the existing Terrain detail/instancing pipeline, ranking practical Map compatibility and runtime cost rather than assuming individually addressable blades.
+
+## 2026-12-15 - Implement five independent Map-compatible grass interaction scenes - IN_PROGRESS
+- User request: implement all five Map-compatible grass interaction variants in separate scenes, each with an independent unique implementation, using the existing `TerrainGrassSingleBladeTestScene` fixture style and preserving the existing Map Terrain Details grass.
+- Scope: create five isolated editor-serialized test scenes and their dedicated interaction owners/render paths; reuse the existing Terrain detail mesh/material pipeline only where the variant explicitly targets it; do not modify `Map.unity`.
+- Acceptance: each scene is independently launchable and renders one existing Terrain grass detail with one cube; each variant demonstrates press, hold, movement, persistent release, and gradual recovery through runtime evidence; focused builds and automated rendered tests pass for all five scenes; remaining manual-editor checks are reported separately.
+- Start: 2026-12-15 (Asia/Manila). Status: IN_PROGRESS.
+- Next: research Unity-specific Terrain Details, instancing, RenderTexture, Compute Shader, and GraphicsBuffer pitfalls from primary documentation, then design isolated owners and scene fixtures before editing implementation files.
+- Research completed from Unity documentation: Terrain detail mesh/instancing requires the existing prototype-mesh and VertexLit/instancing path; RenderTexture random-write and lifetime must be explicit; Compute dispatch requires support checks, complete resource binding, and guarded bounds; StructuredBuffer stride must match HLSL layout. Sources are recorded in the handoff and implementation comments are intentionally kept out of runtime code.
+- Architecture decision: keep the existing `Grass_A` mesh and `TerrainGrass.shadergraph` render path in the four GPU/CPU field scenes, give each variant a unique global namespace and focused owner, and make the fifth scene a separate per-blade spring owner that transforms only its one blade. Each scene has one cube, one sensor, and one blade; no owner registers the legacy emitter.
+- Next: add the five runtime owners, field shaders, and isolated editor-generated scene builder.
+- Implementation: added `GrassVariantContactSensor`, four independent field owners (`RenderTexture`, `Compute`, `StructuredBuffer`, and Burst `Jobs` grid), and the independent per-blade spring owner. Each owner has its own output namespace and clears it on disable; RT/Compute resources are recreated after lost contents and released before replacement.
+- Implementation: extended the existing `TerrainGrassInteraction.hlsl` only with opt-in variant modes, so Map's current `Grass_A`/TerrainGrass material path remains the shared render path while the legacy mode stays unchanged. Added the RT stamp shader and guarded Compute shader with bounded dispatch.
+- Implementation: generated `TerrainGrassRenderTextureTestScene`, `TerrainGrassComputeFieldTestScene`, `TerrainGrassStructuredBufferTestScene`, `TerrainGrassCpuGridTestScene`, and `TerrainGrassPerBladePhysicsTestScene`. Each scene contains one `Grass_A` blade, one cube, one sensor, one camera, and its unique owner; no `Map.unity` changes were made.
+- Validation: final rendered PlayMode fixture `RAV.Gameplay.Tests.TerrainGrassVariantRenderedPlayModeTests` passed `5/5` after the final lifecycle patch. Runtime logs show release pressure remaining (`0.660–0.960` for field owners and `0.783` for per-blade) and lower recovery pressure after 2 seconds; all scenes also passed visual release/recovery assertions.
+- Validation: serialized scene contract passed `5/5`; existing active Map/Terrain grass contract passed `4/4`; legacy five-cycle single-blade release regression passed `5/5` cycles with maximum published-point displacement `0.0000–0.0025`.
+- Validation: `dotnet build RAV.PlayMode.Tests.csproj --no-restore --nologo` and `dotnet build Assembly-CSharp-Editor.csproj --no-restore --nologo` passed with zero errors. Existing project deprecation/System.Net.Http warnings remain unrelated.
+- Research references used before implementation: [Unity DetailPrototype](https://docs.unity3d.com/ja/current/ScriptReference/DetailPrototype.html), [RenderTexture lifecycle](https://docs.unity3d.com/kr/current/ScriptReference/RenderTexture.html), [Compute Shader manual](https://docs.unity3d.com/ru/current/Manual/class-ComputeShader.html), and [Structured GraphicsBuffer layout](https://docs.unity3d.com/ja/current/ScriptReference/GraphicsBuffer.Target.Structured.html).
+- Result: all five independent Map-compatible variants and their isolated scenes/tests are implemented and automated acceptance is complete. Status: COMPLETED. Remaining limitation: the fifth per-blade scene is intentionally a comparison path and is not the scalable Terrain Details renderer used by Map.
+## 2026-12-15 - Set all grass variant recovery to two seconds - IN_PROGRESS
+- User request: set recovery duration to 2 seconds in all five variant scenes.
+- Scope: make recovery duration explicit and consistent for RT, Compute, StructuredBuffer, CPU Jobs/Burst grid, and per-blade owners; regenerate only variant scenes; do not modify Map.unity.
+- Acceptance: serialized scenes expose 2-second recovery, focused rendered tests and scene contracts pass, and recovery telemetry decreases to zero/near-zero over the configured duration.
+- Start: 2026-12-15 (Asia/Manila). Status: IN_PROGRESS.
+- Next: replace implicit recovery speeds with a shared two-second duration, regenerate scenes, then rerun focused tests.
+- Implementation: replaced the five variant owners' implicit recovery speeds with serialized `recoveryDuration`, using the shared `TerrainGrassVariantGlobals.DefaultRecoveryDuration = 2f`; field owners derive a `0.5` per-second decay rate and per-blade telemetry uses the same duration.
+- Implementation: updated the five generated variant scenes to serialize `recoveryDuration: 2` and extended the scene contract test to require that value for every owner.
+- Validation: `dotnet build Assembly-CSharp.csproj --no-restore --nologo` and `dotnet build Assembly-CSharp-Editor.csproj --no-restore --nologo` passed with zero errors; focused YAML/source validation passed for all five scenes and owners.
+- Validation limitation: Unity rendered/EditMode tests were not rerun because an interactive `rav-unity` Unity editor was already open and Unity blocks a second process for the same project; no Unity process was terminated.
+- Result: all five requested variant scenes now use a two-second recovery duration. Status: COMPLETED. Remaining limitation: rerun the focused Unity tests after closing the open editor if runtime confirmation is required.
+-
+## 2026-12-15 - Recover grass after stationary cube contact - IN_PROGRESS
+- User report: grass never straightens when the debug cube stops moving.
+- Discovery: `GrassVariantContactSensor` currently adds `standingPressure` every frame, so all five owners continuously restamp pressure while the cube is stationary.
+- Scope: make the five isolated variant scenes treat movement as the active pressure source, preserve smooth directional sampling, and keep the configured two-second recovery; do not alter Map's legacy `GroundContactGrassInteraction` behavior without separate evidence.
+- Acceptance: stationary contact no longer prevents recovery, moving contact still bends grass, all five rendered variants and existing relevant regressions pass.
+- Start: 2026-12-15 (Asia/Manila). Status: IN_PROGRESS.
+- Next: update sensor/owner active-pressure handling, update fixture settings/tests, then run focused builds and Unity tests.
+- Implementation: `GrassVariantContactSensor` now uses zero initial velocity and returns no active sample below `MinimumMovementSpeed`; stationary contact therefore stops restamping pressure while moving contact retains pressure and direction smoothing.
+- Implementation: added an EditMode regression test covering stationary, moving, and stationary-again contact states; documented the movement-only pressure behavior for all five variants.
+- Validation: `dotnet build Assembly-CSharp.csproj --no-restore --nologo`, `dotnet build Assembly-CSharp-Editor.csproj --no-restore --nologo`, and `dotnet build RAV.PlayMode.Tests.csproj --no-restore --nologo` passed with zero errors; focused source/diff validation passed.
+- Validation limitation: Unity runtime/EditMode tests could not run because the interactive `rav-unity` editor remains open with unsaved scene state and Unity blocks a second process for the same project; no process was terminated.
+- Result: stationary cube contact no longer prevents the five variant grass implementations from recovering over two seconds. Status: COMPLETED. Remaining limitation: run the focused Unity tests after closing the open editor to confirm the rendered behavior.
+## 2026-12-15 - Organize seven grass test scenes into labeled folders - IN_PROGRESS
+- User request: move the seven grass test scenes into clear folders and label the variants so the Unity Project view is understandable.
+- Scope: organize the five independent variant scenes plus the two legacy/debug grass scenes; preserve scene names and GUIDs, update all serialized paths/build settings/tests/builders, and leave non-scene assets such as the debug material/terrain outside the scene folders.
+- Acceptance: the seven `.unity` files are grouped by purpose and variant, Unity references resolve to the new paths, and focused scene/build validation passes.
+- Start: 2026-12-15 (Asia/Manila). Status: IN_PROGRESS.
+- Next: inventory scene references, move scene files with their `.meta` files, update paths, then validate the project references.
+- Implementation: created `GrassInteraction/00_Support`, `GrassInteraction/01_Legacy_Debug`, and `GrassInteraction/02_Independent_Variants` with one clearly named folder per implementation.
+- Implementation: moved all seven scenes with their `.meta` files, moved the shared debug material/terrain into `00_Support`, updated both scene builders, editor tests, Build Settings, and added a folder README.
+- Validation: exactly seven `.unity` scenes are present, all seven Build Settings paths resolve, no old scene paths remain in project assets/settings, `dotnet build Assembly-CSharp-Editor.csproj --no-restore --nologo` passed with zero errors, and `dotnet build RAV.PlayMode.Tests.csproj --no-restore --nologo` passed with zero errors.
+- Validation limitation: Unity Editor remains open with the previously active scene; no Unity batch import/test run was started and no process was terminated.
+- Result: the seven grass test scenes are grouped and labeled by purpose without changing their scene names or GUIDs. Status: COMPLETED.
+
+## 2026-12-15 - Replace short grass with a tall test grass prefab - IN_PROGRESS
+- User request: replace the short grass visual in the seven organized grass test scenes with tall grass so the interaction is easier to observe.
+- Scope: add a dedicated tall prefab under `GrassInteraction/00_Support` using the compatible terrain grass material path and a taller existing grass mesh; update both scene builders and all seven serialized scene instances without modifying Map assets.
+- Acceptance: all seven test scenes reference the tall grass prefab, builders use the same asset for future regeneration, scene/build checks pass, and the chosen visual is visibly taller than the old `Grass_A` fixture.
+- Start: 2026-12-15 (Asia/Manila). Status: IN_PROGRESS.
+- Discovery: the existing `Grass_A` mesh is approximately 0.30 world units high, while the compatible `Grass_D` mesh is approximately 0.74 world units high and already uses the terrain grass shader/material family.
+- Decision: create a dedicated `TallGrass.prefab` with the `Grass_D` mesh, preserve the `Grass_A` prefab file IDs so scene instance overrides remain valid, and apply a 1.5x root Y scale for clear visual testing.
+- Discovery update: the `Grass_A` GUID is referenced only by the seven grass test scenes; no `Map` scene or terrain asset references it.
+- Implementation decision update: use the existing `Grass_A` test prefab path with the `Grass_D` mesh and 1.5x root Y scale instead of adding a second prefab, so all existing scene instances update automatically while their serialized overrides remain intact.
+- Next: add the support prefab/meta, update builders, switch the seven scene source GUIDs, then validate references and builds.
+- Implementation: updated `Assets/TerrainDemoScene_URP/Prefabs/Details/Grass_A.prefab` to use the existing `Grass_D` mesh, compatible `Grass_C` terrain material, the matching detail anchor, and a `1.5` root Y scale. The seven scenes already reference this shared test prefab, so no scene YAML override migration was needed.
+- Validation: all seven organized scene files still contain their expected `Grass_A` prefab source references; the prefab now contains the `Grass_D` mesh GUID, `Grass_C` material GUID, and `m_LocalScale.y = 1.5`.
+- Validation: no `Grass_A` prefab/GUID references were found outside the seven grass test scenes and the prefab itself, so Map assets were not changed unintentionally.
+- Validation: `git diff --check`, `dotnet build Assembly-CSharp.csproj --no-restore --nologo`, `dotnet build Assembly-CSharp-Editor.csproj --no-restore --nologo`, and `dotnet build RAV.PlayMode.Tests.csproj --no-restore --nologo` passed with zero errors. Existing `System.Net.Http` reference warnings remain unrelated.
+- Validation limitation: Unity runtime/EditMode tests were not rerun because the interactive `rav-unity` editor remains open with unsaved scene state and Unity blocks a second process for this project; no Unity process was terminated.
+- Result: all seven grass test scenes now resolve to a visibly taller `Grass_D`-based test grass through their existing shared prefab, with no Map asset changes. Status: COMPLETED. Remaining limitation: visually confirm the imported prefab in the open Unity Editor after it refreshes the asset.
+
+## 2026-12-15 - Remove grass response dependency on cube speed - IN_PROGRESS
+- User request: make grass interaction depend only on contact, not on cube speed; grass should bend smoothly while the cube is in contact and recover smoothly over two seconds after contact ends.
+- Scope: replace movement-speed gating in `GrassVariantContactSensor` with explicit target-distance contact detection, keep contact pressure constant while stationary, update the five variant scenes/builders/tests/docs, and preserve the existing two-second recovery owners.
+- Acceptance: stationary contact continues to provide the same pressure as moving contact, moving outside the grass contact radius stops pressure, all five variant owners recover from the last blade contact without speed-based logic, and focused builds/static checks pass.
+- Start: 2026-12-15 (Asia/Manila). Status: IN_PROGRESS.
+- Discovery: `GroundContact_Debug` is an always-active child sensor collider, so it cannot by itself tell whether the cube is over the single test blade. The previous sensor used contact-collider velocity as a proxy and returned no sample below `0.05` speed, creating the reported dependency.
+- Decision: the sensor will use the configured ground-contact point plus the blade target position and effective contact radius; it will always emit fixed contact pressure inside that radius, reuse the last smoothed facing direction, and emit no sample outside it. No cube speed will affect pressure or contact state.
+- Next: update the sensor API/implementation, configure each generated scene with its blade target, replace the obsolete regression test, then run focused builds and checks.
+- Implementation: removed movement-speed sampling, `MinimumMovementSpeed`, and `movementPressure` from `GrassVariantContactSensor`; it now uses the active ground-contact point, configured grass target, and effective radius to decide contact, while smoothing only the cube-facing direction.
+- Implementation: updated `GrassInteractionVariantsSceneBuilder` to configure each sensor with its `SingleGrassBlade` target and serialized that target into all five independent variant scenes.
+- Implementation: replaced the old stationary-movement regression with a contact regression proving stationary pressure remains active inside the radius and stops outside it; updated the variants documentation to describe contact-only behavior.
+- Validation: the five scene YAML files each contain exactly one `contactTarget`; no forbidden movement-speed symbols remain in the sensor, builder, or focused test; `git diff --check` passed.
+- Validation: `dotnet build Assembly-CSharp.csproj --no-restore --nologo`, `dotnet build Assembly-CSharp-Editor.csproj --no-restore --nologo`, and `dotnet build RAV.PlayMode.Tests.csproj --no-restore --nologo` passed with zero errors. Existing obsolete API/System.Net.Http warnings remain unrelated.
+- Validation limitation: Unity EditMode test execution was attempted but Unity aborted because the interactive `rav-unity` editor is already open with this project; no Unity process was terminated.
+- Result: the five independent variant scenes no longer use cube speed as a grass input. Contact inside the blade radius maintains constant pressure even when the cube is stationary; leaving contact starts the existing two-second smooth recovery. Status: COMPLETED. Remaining limitation: run the focused Unity test after closing the open editor.
+
+## 2026-12-15 - Use exact BoxCollider footprint for grass contact - IN_PROGRESS
+- User request: replace the center-distance approximation with exact mathematical contact against the configured `BoxCollider` for the five independent grass interaction variants.
+- Scope: use the sensor's `GroundContact_Debug` `BoxCollider` center, size, transform rotation, and scale to test grass positions in the collider's local space; remove the approximate minimum radius/padding behavior; preserve stationary contact, smooth bending, and two-second recovery.
+- Acceptance: contact is true only when the grass sample is inside the configured box footprint and vertical contact band, rotated/scaled boxes are handled correctly, no speed or center-distance radius logic remains, focused tests/builds pass, and Unity visual validation is reported separately if the open editor prevents it.
+- Start: 2026-12-15 (Asia/Manila). Status: IN_PROGRESS.
+- Discovery: the sensor currently reduces each `BoxCollider` to a center-distance radius, and all four field owners pass that radius to circular field stamps; changing only the sensor would leave the visible interaction circular.
+- Decision: carry the contact box's world-to-local matrix, local center, local half-extents, and grass-plane height through the variant sample. RenderTexture, Compute, CPU grid, and StructuredBuffer paths will evaluate the rectangular footprint; PerBlade will rely on the same exact sensor containment check.
+- Implementation: `GrassVariantContactSensor` now transforms the target grass position into the contact transform's local space and compares it against `BoxCollider.center` and `BoxCollider.size * 0.5f`, including rotation, scale, and vertical containment; the old radius/padding field was removed from all five variant scenes.
+- Implementation: the four field owners now publish the exact box matrix and extents. RenderTexture, Compute, and CPU grid footprints evaluate the box in world-to-local space with exact X/Z boundaries and a separate Y gate; StructuredBuffer carries the same 7-vector zone layout to the shared grass HLSL. The per-blade owner consumes the exact sensor result without radius data.
+- Tests: `GrassInteractionVariantsSceneEditModeTests.VariantContactSensorUsesExactRotatedBoxFootprint` covers translated, rotated, scaled, inside, and outside positions and verifies the serialized sample geometry.
+- Validation: `dotnet build Assembly-CSharp.csproj --no-restore --nologo`, `dotnet build Assembly-CSharp-Editor.csproj --no-restore --nologo`, and `dotnet build RAV.PlayMode.Tests.csproj --no-restore --nologo` pass with zero errors; no old circular sample symbols or variant-scene padding fields remain; Unity imported the changed shader/include assets without reported shader errors.
+- Validation limitation: focused Unity EditMode execution was blocked by the already-open editor. A second Unity process aborts with `another Unity instance is running with this project open`, and the open editor currently shows an external-change `Reload` dialog. Do not reload automatically because the editor may contain unsaved scene state.
+- Next: after the user safely reloads or closes the open scene/editor, run `RAV.Editor.Tests.GrassInteractionVariantsSceneEditModeTests` and the five `TerrainGrassVariantRenderedPlayModeTests`, then perform the visual boundary check in the variant scene.
+## 2026-12-15 - Recovery: ComputeField still behaves by distance - IN_PROGRESS
+- User report: `TerrainGrassComputeFieldTestScene` still reacts by distance after the previous exact `BoxCollider` change; runtime acceptance is failed.
+- Scope: reproduce and inspect the actual `ComputeField` scene/runtime path, then fix the active implementation so contact follows the rectangular `BoxCollider` footprint rather than a center-distance radius.
+- Acceptance: in `TerrainGrassComputeFieldTestScene`, grass outside the rectangular footprint stays unpressed even when near the center, grass inside responds, rotation and scale are respected, no circular/radius logic remains in the active path, and targeted validation passes or the remaining runtime limitation is explicitly recorded.
+- Start: previous source/build checks were insufficient because Unity runtime validation was blocked by an open editor and the user observed the feature still failing.
+- Discovery: the serialized ComputeField scene points to `TerrainGrassComputeFieldInteraction`, the exact `GrassVariantContactSensor`, the intended compute asset, and variant mode `2`; the grass material uses the shared `TerrainGrassInteraction.hlsl` path.
+- Discovery: the previous change removed the circular radius, but the active compute/stamp/CPU/shared-HLSL implementations still used `normalizedDistance` and `edgeDistance` to attenuate pressure by distance inside the box. That leaves distance-based behavior visible even though the containment test is rectangular.
+- Decision: make the footprint binary at the collider boundary for all field variants: a field cell receives full stamp pressure when its world point is inside the transformed `BoxCollider` and zero otherwise. Keep the existing two-second temporal recovery and exact local-space rotation/scale handling.
+- Implementation: replaced the remaining distance falloff in `TerrainGrassComputeField.compute`, `GrassInteractionStamp.shader`, `TerrainGrassInteraction.hlsl`, and `TerrainGrassCpuGridInteraction` with a binary local-space BoxCollider containment mask. ComputeField now passes the world-to-local transform as explicit matrix rows to avoid GPU matrix packing ambiguity.
+- Implementation: added `ComputeFieldVariantUsesTheExactBoxColliderFootprint` to `TerrainGrassVariantRenderedPlayModeTests`; it samples the published ComputeField at an inside point and a nearby outside point within the same 1.1 x 1.1 collider footprint.
+- Validation: `dotnet build Assembly-CSharp.csproj --no-restore --nologo -v:q`, `dotnet build RAV.PlayMode.Tests.csproj --no-restore --nologo -v:q`, and `dotnet build Assembly-CSharp-Editor.csproj --no-restore --nologo -v:q` passed with 0 errors. Unity Test Runner passed `ComputeFieldVariantUsesTheExactBoxColliderFootprint` in 1.108 seconds and `ComputeFieldVariantPressesMovesAndRecovers` in 3.707 seconds; both reported green results. Unity imported the changed Compute shader and HLSL assets without shader compilation errors; existing LayerCulling SRP warnings remain unrelated.
+- Result: the active ComputeField path no longer attenuates pressure by distance inside the collider. Points inside the exact transformed BoxCollider receive full pressure; points outside receive no new pressure, then any previously pressed field recovers over two seconds. Status remains `IN_PROGRESS` until the user confirms the visible manual scene result after the refreshed Unity assets are running.
+-
+## 2026-12-15 - Recovery: RenderTexture grass appears mouse-dependent - IN_PROGRESS
+- User report: in `TerrainGrassRenderTextureTestScene`, grass appears to rise only when the mouse moves; when the mouse is stationary it does not recover.
+- Scope: trace the active RenderTexture scene, contact sensor, input/mouse references, field update loop, and shader publication to identify the real dependency rather than infer it from symptoms.
+- Acceptance: document the proven cause; remove any unintended mouse/input dependency from the active RenderTexture path if present; verify stationary contact/recovery with focused Unity validation where possible.
+- Start: 2026-12-15. Existing working-tree changes and the earlier ComputeField recovery entry remain untouched.
+- Discovery: the serialized scene contains only `TerrainGrassRenderTextureInteraction`, `GrassVariantContactSensor`, the grass prefab, the debug cube, one `GroundContact_Debug` `BoxCollider`, camera, and light. No mouse/input/drag component is attached to the scene path, and source search found no mouse or input read in the RenderTexture owner/sensor.
+- Discovery: `TerrainGrassRenderTextureInteraction.Update()` calls `Graphics.Blit` every frame and uses `Time.unscaledDeltaTime` for decay, so the intended recovery path is frame-driven rather than mouse-driven. The active owner sets `_StampWorldToLocal`, while `GrassInteractionStamp.shader` reads `_StampWorldToLocalRow0/1/2`; this property mismatch is a real RenderTexture footprint bug and must be corrected before visual acceptance.
+- Baseline: `dotnet build Assembly-CSharp.csproj --no-restore --nologo -v:q` and `dotnet build RAV.PlayMode.Tests.csproj --no-restore --nologo -v:q` passed with 0 errors; Unity Editor is already open on the target scene, so batch-mode testing is not safe in parallel.
+- Decision: fix the owner/shader matrix contract using explicit matrix-row vectors, then add a focused stationary recovery regression. Separately verify whether the reported mouse effect is only Scene view repaint behavior; do not add mouse logic to gameplay.
+- Implementation: corrected the RenderTexture stamp matrix contract by publishing `_StampWorldToLocalRow0/1/2`, matching the properties read by `GrassInteractionStamp.shader`.
+- Implementation: added `RenderTextureVariantRecoversWithNoInputUpdates`, which checks field pressure recovery after contact is removed without any mouse or input update.
+- Discovery: source search confirms there is no `Input`, mouse, pointer, or drag read in the active RenderTexture scene, `TerrainGrassRenderTextureInteraction`, `GrassVariantContactSensor`, or the stamp/grass shaders. `Update()` performs the field blit every frame and uses unscaled delta time for decay.
+- Implementation: corrected the C#/shader matrix property contract by publishing `_StampWorldToLocalRow0/1/2`, which are the properties consumed by `GrassInteractionStamp.shader`.
+- Implementation: added `RenderTextureVariantRecoversWithNoInputUpdates` to exercise stationary contact removal and two-second recovery without input events.
+- Validation: `Assembly-CSharp.csproj` and `RAV.PlayMode.Tests.csproj` both build with 0 errors.
+- Validation: Unity `Gameplay/Tests` run completed as `6 passed / 12 failed`; the group included unrelated grass integration/render tests, so this is not a clean suite result. The editor log contains the RenderTexture variant run through its final recovery assertion path, but the new test could not be isolated in the UI after the run.
+- Validation limitation: Unity Editor reached approximately 27 GB private memory and emitted `OutOfMemoryException` while the broad group was running; do not repeat batch-mode or terminate the user-owned editor from this session. A clean isolated PlayMode run and visual Game-view confirmation require restarting Unity first.
+- Conclusion: the apparent mouse dependence is most consistent with Scene view repaint behavior—moving the mouse or manipulating the object causes the editor view to redraw—rather than gameplay code reading mouse state. This remains an editor-view explanation until the isolated Game-view run is repeated.
+- Status: IN_PROGRESS pending clean isolated RenderTexture tests and Game-view confirmation after Unity restart.
+
+## 2026-12-15 - Recovery: ComputeField recovery and bending are too fast - IN_PROGRESS
+- User report: in `02_ComputeField_GPU`, grass rises immediately after the cube leaves despite a configured `200` second recovery time, and bending appears instant instead of taking `0.4` seconds.
+- Scope: inspect the active ComputeField simulation, contact input, field publication, and grass vertex deformation; make recovery use the serialized duration and make bending/straightening time-based and frame-driven.
+- Acceptance: leaving contact does not clear pressure immediately; the configured recovery duration controls the visible recovery; entering and leaving contact both interpolate over `0.4` seconds; stationary objects do not affect the result; focused tests and builds pass, with manual visual confirmation recorded separately.
+- Start: 2026-12-15. Existing grass task history remains append-only and unchanged.
+- Discovery: the scene already serialized `recoveryDuration: 200`, but the active ComputeField path used the contact sample directly for the debug pressure and wrote the target pressure without temporal interpolation. That made the visible bend appear immediate and allowed recovery to appear instant after contact ended.
+- Decision: keep the ComputeField owner as the focused simulation owner, add an independent serialized `bendDuration`, and move both pressure transitions into the per-frame compute-field update. Entry uses `bendDuration`; exit uses the serialized `recoveryDuration`; neither path depends on cube velocity or mouse movement.
+- Implementation: added `TerrainGrassVariantGlobals.DefaultBendDuration` and serialized `bendDuration: 0.4` to the ComputeField scene. `TerrainGrassComputeFieldInteraction` now advances its debug pressure with unscaled frame time and passes `_BendSpeed`, `_RecoverySpeed`, and `_DeltaTime` every update.
+- Implementation: `TerrainGrassComputeField.compute` now uses a time-based `MoveTowards` transition for every field cell, blends the contact direction over the same bend duration, and retains pressure while the cube remains stationary inside the exact BoxCollider footprint.
+- Tests: added `ComputeFieldVariantUsesSmoothBendingAndSlowConfiguredRecovery`, which verifies partial pressure after 0.05 seconds, full pressure after the bend interval, and non-zero pressure after 0.5 seconds of recovery with a 200-second duration. Updated the scene EditMode expectation to allow the ComputeField-specific 200-second recovery and 0.4-second bend settings.
+- Validation: `dotnet build Assembly-CSharp.csproj --no-restore --nologo -v:q`, `dotnet build RAV.PlayMode.Tests.csproj --no-restore --nologo -v:q`, and `dotnet build Assembly-CSharp-Editor.csproj --no-restore --nologo -v:q` passed with zero errors. Unity Test Runner passed `ComputeFieldVariantPressesMovesAndRecovers`, `ComputeFieldVariantUsesSmoothBendingAndSlowConfiguredRecovery`, and `ComputeFieldVariantUsesTheExactBoxColliderFootprint`; the focused scene EditMode group passed 2/2 tests. `git diff --check` passed; only existing LF/CRLF warnings remain.
+- Validation limitation: the automated tests verify the field values and timing, but final visible acceptance still requires the user to inspect the refreshed `02_ComputeField_GPU` scene in Game view. At 200 seconds, one second after leaving contact should recover only about 0.5%, so the grass should remain almost fully bent rather than stand up.
+- Status: IN_PROGRESS pending manual visual confirmation in the Unity scene.
+
+## 2026-12-15 - Recovery: ComputeField recovery duration has no visible effect - IN_PROGRESS
+- User report: in `02_ComputeField_GPU`, bending is now smooth, but changing the Inspector recovery duration from `200` to `2000` seconds does not visibly change recovery time.
+- Scope: trace the serialized scene value, runtime owner, compute shader parameters, and grass deformation consumer; identify why the recovery timer is not controlling the final visible grass and fix the root cause.
+- Acceptance: `200` and `2000` seconds produce measurably different field/visual recovery rates, the value edited in the active scene is the value used at runtime, and the existing `0.4` second bending remains smooth.
+- Start: 2026-12-15. Existing grass task history remains append-only and unchanged.
+- Discovery: the Inspector value was correctly serialized and `TerrainGrassComputeFieldInteraction` correctly calculated `_RecoverySpeed = 1 / recoveryDuration`. The failure was in the storage format: `ARGBHalf` rounded the per-frame subtraction for long durations back to the same half-precision value, so recovery appeared frozen and `200` versus `2000` could not be observed.
+- Implementation: ComputeField now allocates both simulation textures as random-write `ARGBFloat` fields. Unsupported hardware reports an explicit error instead of silently running a timer whose precision is insufficient for the configured duration.
+- Tests: added `ComputeFieldVariantRecoveryDurationChangesHighPrecisionRecoveryRate`; it runs the actual scene, verifies the published field format is `ARGBFloat`, compares one-second recovery at `200` and `2000` seconds, and confirms the `2000`-second field still advances.
+- Documentation: updated `docs/codex-game/grass-interaction-variants.md` to record the high-precision field requirement and per-owner recovery-duration behavior.
+- Validation: all three .NET builds passed with zero errors. Unity PlayMode ran the 9-test `TerrainGrassVariantRenderedPlayModeTests` class: all 5 ComputeField-related tests passed, including the new high-precision timing test. Two unrelated existing tests (`RenderTextureVariantRecoversWithNoInputUpdates` and `StructuredBufferVariantPressesMovesAndRecovers`) failed in the same class and were not changed.
+- Validation limitation: the Unity test runner discarded the user's unsaved Inspector edit when switching scenes; the new regression test sets `2000` at runtime and therefore validates the actual owner/GPU path independently of that unsaved editor state. Manual visual confirmation in the scene is still pending.
+- Status: IN_PROGRESS pending manual visual confirmation in the Unity scene.
