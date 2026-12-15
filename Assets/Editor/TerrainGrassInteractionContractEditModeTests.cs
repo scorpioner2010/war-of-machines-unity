@@ -10,6 +10,8 @@ namespace RAV.Editor.Tests
     {
         private const string GraphPath = "Assets/TerrainDemoScene_URP/ShaderGraphs/TerrainGrass.shadergraph";
         private const string HlslPath = "Assets/Game/Shaders/TerrainGrassInteraction.hlsl";
+        private const string MapComputePath = "Assets/Game/Shaders/TerrainGrassMapComputeField.compute";
+        private const string MapOwnerScriptPath = "Assets/Game/Scripts/Gameplay/Environment/TerrainGrassMapComputeFieldInteraction.cs";
         private const string EmitterPath = "Assets/Game/Scripts/Gameplay/Environment/TerrainGrassInteractionEmitter.cs";
         private const string DebugScenePath = "Assets/Game/Tests/Scenes/GrassInteraction/01_Legacy_Debug/TerrainGrassInteractionDebugScene.unity";
         private const string DebugProbePath = "Assets/Game/Scripts/Gameplay/Environment/TerrainGrassInteractionDebugSceneProbe.cs";
@@ -127,6 +129,32 @@ namespace RAV.Editor.Tests
 
             Assert.That(HasActiveState(terrainHighBlock, "1"), Is.True, "TerrainHigh must be active in Map.");
             Assert.That(HasActiveState(terrainProxyBlock, "0"), Is.True, "TerrainProxy must remain disabled in Map.");
+        }
+
+        [Test]
+        public void MapUsesIndependentComputeFieldOwnerAndPersistentGpuContract()
+        {
+            string projectRoot = Directory.GetParent(Application.dataPath).FullName;
+            string mapText = File.ReadAllText(Path.Combine(projectRoot, MapScenePath));
+            string hlslText = File.ReadAllText(Path.Combine(projectRoot, HlslPath));
+            string computeText = File.ReadAllText(Path.Combine(projectRoot, MapComputePath));
+            string ownerText = File.ReadAllText(Path.Combine(projectRoot, MapOwnerScriptPath));
+
+            Assert.That(mapText, Does.Contain("m_Name: MapGrassComputeField"));
+            Assert.That(mapText, Does.Contain("guid: a4332afc78224f838439a1c7f652b7ae"));
+            Assert.That(mapText, Does.Contain("guid: a06f8176328b4876b5b614efe465e4d5"));
+            Assert.That(mapText, Does.Contain("terrainRoot: {fileID: 1153229274}"));
+            Assert.That(mapText, Does.Contain("standingPressure: 1"));
+            Assert.That(mapText, Does.Contain("bendDuration: 0.4"));
+            Assert.That(mapText, Does.Contain("recoveryDuration: 30"));
+            Assert.That(hlslText, Does.Contain("_RAV_MapGrassField"));
+            Assert.That(hlslText, Does.Contain("_RAV_MapGrassFieldEnabled"));
+            Assert.That(hlslText, Does.Not.Contain("_RAV_MapGrassContactZones"));
+            Assert.That(hlslText, Does.Contain("_RAV_MapGrassPages"));
+            Assert.That(computeText, Does.Contain("RWStructuredBuffer<float2> _Field"));
+            Assert.That(ownerText, Does.Contain("GroundContactGrassInteraction.ActiveSources"));
+            Assert.That(ownerText, Does.Not.Contain("GameObject.CreatePrimitive"));
+            Assert.That(ownerText, Does.Not.Contain("AddComponent<BoxCollider>"));
         }
 
         private static string GetPrefabInstanceBlock(string sceneText, string sourcePrefabGuid)

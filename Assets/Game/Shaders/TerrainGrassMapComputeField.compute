@@ -1,0 +1,41 @@
+#pragma kernel CSMain
+
+struct Contact
+{
+    float4 rowX, rowY, rowZ, centreAngle;
+};
+StructuredBuffer<Contact> _Contacts;
+StructuredBuffer<float4> _Pages;
+RWStructuredBuffer<float2> _Field;
+int _Count;
+float4 _Step; // previous and current recovery clocks, bend increment, target pressure
+
+[numthreads(8, 8, 1)]
+void CSMain(uint3 id : SV_DispatchThreadID)
+{
+    float4 page = _Pages[id.z];
+    uint index = (uint)page.z * 4096 + id.y * 64 + id.x;
+    float2 position = page.xy + (float2(id.xy) + 0.5) / 8.0;
+    float2 state = 0;
+    if (page.w == 0)
+        state = _Field[index];
+
+    // A cell stores the clock value at which its pressure reaches zero.
+    // Untouched cells recover linearly without dispatching the entire terrain.
+    for (int i = 0; i < _Count; ++i)
+    {
+        Contact box = _Contacts[i];
+        float2 delta = position - box.centreAngle.xy;
+        float3 local = float3(dot(delta, box.rowX.xz), dot(delta, box.rowY.xz), dot(delta, box.rowZ.xz));
+        if (all(abs(local) <= 1.0))
+        {
+            float pressure = saturate(state.x - _Step.x);
+            float angle = box.centreAngle.z;
+            float turn = angle - state.y;
+            state.y = pressure > 0 ? state.y + atan2(sin(turn), cos(turn)) * saturate(_Step.z) : angle;
+            state.x = _Step.y + clamp(_Step.w, pressure - (_Step.y - _Step.x), pressure + _Step.z);
+            break;
+        }
+    }
+    _Field[index] = state;
+}

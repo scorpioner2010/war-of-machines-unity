@@ -30,6 +30,9 @@ namespace RAV.Scripts.Gameplay.Grass
         private float _lastScanTime = -1f;
         private bool _hasPreviousSamples;
 
+        internal static readonly HashSet<GroundContactGrassInteraction> ActiveSources = new();
+        private bool _legacyRegistered;
+
         public BoxCollider[] GroundContacts => groundContacts;
 
         private void Awake()
@@ -44,7 +47,8 @@ namespace RAV.Scripts.Gameplay.Grass
             RefreshGroundContactsIfNeeded();
             ResolveGrassInteractionMask();
             EnsurePreviousContactPositions();
-            TerrainGrassInteractionEmitter.Register(this);
+            ActiveSources.Add(this);
+            UpdateRegistration();
             _nextScanTime = 0f;
             _lastScanTime = -1f;
             _hasPreviousSamples = false;
@@ -52,11 +56,30 @@ namespace RAV.Scripts.Gameplay.Grass
 
         private void OnDisable()
         {
-            TerrainGrassInteractionEmitter.Unregister(this);
+            ActiveSources.Remove(this);
+            if (_legacyRegistered)
+                TerrainGrassInteractionEmitter.Unregister(this);
+            _legacyRegistered = false;
+        }
+
+        private void UpdateRegistration()
+        {
+            bool legacy = TerrainGrassMapComputeFieldInteraction.Resolve(gameObject.scene) == null;
+            if (_legacyRegistered == legacy)
+                return;
+            _legacyRegistered = legacy;
+            if (legacy)
+                TerrainGrassInteractionEmitter.Register(this);
+            else
+                TerrainGrassInteractionEmitter.Unregister(this);
         }
 
         private void Update()
         {
+            UpdateRegistration();
+            if (!_legacyRegistered)
+                return;
+
             if (Time.unscaledTime < _nextScanTime)
             {
                 TerrainGrassInteractionEmitter.Tick();
