@@ -26,7 +26,7 @@ namespace RAV.Editor.Tests
                 "Assets/Game/Tests/Scenes/GrassInteraction/02_Independent_Variants/02_ComputeField_GPU/TerrainGrassComputeFieldTestScene.unity",
                 "TerrainGrassComputeFieldInteraction",
                 false,
-                200f
+                180f
             },
             new object[]
             {

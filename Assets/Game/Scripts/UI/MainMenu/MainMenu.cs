@@ -1,3 +1,4 @@
+using RAV.Scripts.UI.Localization;
 using System.Globalization;
 using RAV.Scripts.API.Models;
 using RAV.Scripts.API.ServerManagers;
@@ -143,6 +144,8 @@ namespace RAV.Scripts.UI.MainMenu
                 return;
             }
 
+            ClientLocalizationRuntime.PreserveValue(user);
+            ClientLocalizationRuntime.PreserveValue(user);
             SetText(user, profile.username);
             SetText(mmr, profile.mmr.ToString(CultureInfo.InvariantCulture));
             SetText(bolts, profile.bolts.ToString(CultureInfo.InvariantCulture));

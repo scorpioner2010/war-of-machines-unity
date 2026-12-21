@@ -4,6 +4,7 @@ using UnityEngine.Rendering;
 
 namespace RAV.Scripts.Gameplay.Robots.t1
 {
+    [DefaultExecutionOrder(500)] // Sample the final client pose after PositionSync and the leg rig.
     [DisallowMultipleComponent]
     [RequireComponent(typeof(VehicleRoot))]
     public sealed class WalkerFootMarks : MonoBehaviour, IVehicleRootAware
@@ -29,6 +30,12 @@ namespace RAV.Scripts.Gameplay.Robots.t1
 
         [SerializeField] private VehicleRoot vehicleRoot;
         [SerializeField] private WalkerAnimationController walkerAnimationController;
+        [Tooltip("Contact boxes on the rendered feet, after leg IK. Local Z is the sole thickness.")]
+        [SerializeField] private BoxCollider leftSole;
+        [SerializeField] private BoxCollider rightSole;
+        [Tooltip("Visible foot centers can be offset from the grass contact boxes.")]
+        [SerializeField] private MeshRenderer leftFootMesh;
+        [SerializeField] private MeshRenderer rightFootMesh;
         [SerializeField, Min(0.1f)] private float markLifetime = DefaultMarkLifetime;
         [Header("Contact Timing")]
         [Tooltip("Time a foot must remain grounded while the robot moves forward or backward before creating one footprint.")]
@@ -103,7 +110,8 @@ namespace RAV.Scripts.Gameplay.Robots.t1
         private MaterialPropertyBlock _materialPropertyBlock;
         private bool _materialSettingsDirty;
         private List<Vector3> _vertices;
-        private List<Color> _colors;
+        private bool _geometryDirty;
+        private List<Vector2> _timing;
         private List<Vector2> _uvs;
         private List<int> _indices;
 
@@ -170,7 +178,7 @@ namespace RAV.Scripts.Gameplay.Robots.t1
             NormalizeSettings();
             _marks = new MarkSample[maxMarks];
             _vertices = new List<Vector3>(maxMarks * VerticesPerMark);
-            _colors = new List<Color>(maxMarks * VerticesPerMark);
+            _timing = new List<Vector2>(maxMarks * VerticesPerMark);
             _uvs = new List<Vector2>(maxMarks * VerticesPerMark);
             _indices = new List<int>(maxMarks * 6);
             CreateMesh();
@@ -181,6 +189,7 @@ namespace RAV.Scripts.Gameplay.Robots.t1
         {
             NormalizeSettings();
             _materialSettingsDirty = true;
+            _geometryDirty = true;
 
             if (Application.isPlaying)
             {
@@ -199,13 +208,22 @@ namespace RAV.Scripts.Gameplay.Robots.t1
             RemoveExpiredMarks(now);
             MovementMode movementMode = SampleMovementMode();
 
-            if (CanSampleFootMarks())
+            if (vehicleRoot && vehicleRoot.clientVisibility && !vehicleRoot.clientVisibility.CanShowGroundEffects)
             {
-                ProcessFoot(walkerAnimationController.leftFoot, ref _leftFootState, now, Time.deltaTime, movementMode);
-                ProcessFoot(walkerAnimationController.rightFoot, ref _rightFootState, now, Time.deltaTime, movementMode);
+                _leftFootState = default;
+                _rightFootState = default;
+            }
+            else if (CanSampleFootMarks())
+            {
+                ProcessFoot(walkerAnimationController.leftFoot, leftSole, leftFootMesh, ref _leftFootState, now, Time.deltaTime, movementMode);
+                ProcessFoot(walkerAnimationController.rightFoot, rightSole, rightFootMesh, ref _rightFootState, now, Time.deltaTime, movementMode);
             }
 
-            RebuildMesh(now);
+            if (_geometryDirty)
+            {
+                RebuildMesh();
+                _geometryDirty = false;
+            }
         }
 
         private bool CanSampleFootMarks()
@@ -222,12 +240,14 @@ namespace RAV.Scripts.Gameplay.Robots.t1
 
         private void ProcessFoot(
             WalkerAnimationController.Foot foot,
+            BoxCollider sole,
+            MeshRenderer footMesh,
             ref FootState state,
             float now,
             float deltaTime,
             MovementMode movementMode)
         {
-            if (foot == null || foot.transform == null || !TryGetFootPose(foot.transform, out FootPose pose))
+            if (foot == null || foot.transform == null || !TryGetFootPose(foot.transform, sole, footMesh, out FootPose pose))
             {
                 state = default;
                 return;
@@ -313,11 +333,20 @@ namespace RAV.Scripts.Gameplay.Robots.t1
                 : transform;
         }
 
-        private bool TryGetFootPose(Transform foot, out FootPose pose)
+        private bool TryGetFootPose(Transform foot, BoxCollider sole, MeshRenderer footMesh, out FootPose pose)
         {
             pose = default;
             float scale = VehicleScaleUtility.GetUniformScale(vehicleRoot != null ? vehicleRoot.transform : transform);
-            Vector3 rayOrigin = foot.position + Vector3.up * (raycastHeight * scale);
+            // The animated target is a goal. The solved leg can fall short at full extension.
+            // Read the transform directly so this also works with physics auto-sync disabled.
+            Vector3 center = sole ? sole.transform.TransformPoint(sole.center) : foot.position;
+            if (footMesh)
+            {
+                Vector3 visualCenter = footMesh.transform.TransformPoint(footMesh.localBounds.center);
+                center.x = visualCenter.x;
+                center.z = visualCenter.z;
+            }
+            Vector3 rayOrigin = center + Vector3.up * (raycastHeight * scale);
             float rayLength = (raycastHeight + raycastDistance) * scale;
             if (!Physics.Raycast(
                     rayOrigin,
@@ -330,7 +359,8 @@ namespace RAV.Scripts.Gameplay.Robots.t1
                 return false;
             }
 
-            Vector3 forward = Vector3.ProjectOnPlane(foot.forward, hit.normal);
+            // The authored contact boxes use local X along the toes and Z through the sole.
+            Vector3 forward = Vector3.ProjectOnPlane(sole ? sole.transform.right : foot.forward, hit.normal);
             if (forward.sqrMagnitude <= 0.0001f)
             {
                 forward = Vector3.ProjectOnPlane(transform.forward, hit.normal);
@@ -344,10 +374,14 @@ namespace RAV.Scripts.Gameplay.Robots.t1
             Vector3 worldSpawnOffset = GetMovementTransform().TransformDirection(
                 new Vector3(markSpawnOffsetXZ.x * scale, 0f, markSpawnOffsetXZ.y * scale));
             worldSpawnOffset = Vector3.ProjectOnPlane(worldSpawnOffset, hit.normal);
-            pose.position = hit.point + worldSpawnOffset + hit.normal * (surfaceOffset * scale);
+            pose.position = hit.point + worldSpawnOffset + Vector3.up * (surfaceOffset * scale);
             pose.normal = hit.normal;
             pose.forward = forward.normalized;
-            pose.grounded = foot.position.y - hit.point.y <= contactThreshold * scale;
+            float halfThickness = sole
+                ? Mathf.Abs(Vector3.Dot(sole.transform.TransformVector(Vector3.forward * (sole.size.z * .5f)), hit.normal))
+                : 0f;
+            float clearance = Vector3.Dot(center - hit.point, hit.normal) - halfThickness;
+            pose.grounded = clearance <= contactThreshold * scale;
             return true;
         }
 
@@ -368,6 +402,7 @@ namespace RAV.Scripts.Gameplay.Robots.t1
                 time = time
             };
             _markCount++;
+            _geometryDirty = true;
         }
 
         private void RemoveExpiredMarks(float now)
@@ -382,21 +417,21 @@ namespace RAV.Scripts.Gameplay.Robots.t1
 
                 _oldestMarkIndex = (_oldestMarkIndex + 1) % _marks.Length;
                 _markCount--;
+                _geometryDirty = true;
             }
         }
 
-        private void RebuildMesh(float now)
+        private void RebuildMesh()
         {
             _vertices.Clear();
-            _colors.Clear();
+            _timing.Clear();
             _uvs.Clear();
             _indices.Clear();
 
             for (int i = 0; i < _markCount; i++)
             {
                 MarkSample mark = _marks[(_oldestMarkIndex + i) % _marks.Length];
-                float fadeAlpha = EvaluateFadeAlpha(now - mark.time, markLifetime);
-                AddMarkQuad(mark, new Color(1f, 1f, 1f, fadeAlpha));
+                AddMarkQuad(mark);
             }
 
             if (_markCount == 0)
@@ -408,14 +443,14 @@ namespace RAV.Scripts.Gameplay.Robots.t1
 
             _mesh.Clear();
             _mesh.SetVertices(_vertices);
-            _mesh.SetColors(_colors);
+            _mesh.SetUVs(1, _timing);
             _mesh.SetUVs(0, _uvs);
             _mesh.SetIndices(_indices, MeshTopology.Triangles, 0, false);
             _mesh.RecalculateBounds();
             _meshRenderer.enabled = true;
         }
 
-        private void AddMarkQuad(MarkSample mark, Color color)
+        private void AddMarkQuad(MarkSample mark)
         {
             int currentOffset = _vertices.Count;
             float scale = VehicleScaleUtility.GetUniformScale(vehicleRoot != null ? vehicleRoot.transform : transform);
@@ -428,7 +463,7 @@ namespace RAV.Scripts.Gameplay.Robots.t1
             _vertices.Add(mark.position + halfLength - halfWidth);
             for (int i = 0; i < VerticesPerMark; i++)
             {
-                _colors.Add(color);
+                _timing.Add(new Vector2(mark.time, markLifetime));
             }
 
             _uvs.Add(new Vector2(0f, 0f));

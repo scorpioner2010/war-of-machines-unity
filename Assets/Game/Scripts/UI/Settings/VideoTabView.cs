@@ -1,3 +1,4 @@
+using RAV.Scripts.UI.Localization;
 using System;
 using System.Collections.Generic;
 using RAV.Scripts.Client;
@@ -35,6 +36,8 @@ namespace RAV.Scripts.UI.Settings
         public void Initialize(SettingsController controller)
         {
             _controller = controller;
+            ClientLanguageService.LanguageChanged -= RefreshLabels;
+            ClientLanguageService.LanguageChanged += RefreshLabels;
 
             FullScreenDropdown.ClearOptions();
             List<string> fullScreenType = new List<string>
@@ -76,6 +79,7 @@ namespace RAV.Scripts.UI.Settings
                 FrameRateDropdown.AddOptions(frameRateOptions);
             }
             
+            RefreshLabels(ClientLanguageService.Current);
             FullScreenDropdown.onValueChanged.RemoveListener(OnFullScreenChanged);
             FullScreenDropdown.onValueChanged.AddListener(OnFullScreenChanged);
             ResolutionDropdown.onValueChanged.RemoveListener(OnResolutionChanged);
@@ -95,6 +99,26 @@ namespace RAV.Scripts.UI.Settings
                 VerticalSyncToggle.onValueChanged.RemoveListener(OnVerticalSyncChanged);
                 VerticalSyncToggle.onValueChanged.AddListener(OnVerticalSyncChanged);
             }
+        }
+
+        private void OnDestroy()
+        {
+            ClientLanguageService.LanguageChanged -= RefreshLabels;
+        }
+
+        private void RefreshLabels(ClientLanguage language)
+        {
+            // Replace only labels. Keep any unconfirmed selection and avoid onValueChanged.
+            FullScreenDropdown.options[0].text = ClientLocalizationRuntime.Translate("FullScreen", language);
+            FullScreenDropdown.options[1].text = ClientLocalizationRuntime.Translate("Windowed", language);
+            FullScreenDropdown.RefreshShownValue();
+
+            string[] names = QualitySettings.names;
+            for (int i = 0; i < names.Length && i < QualityDropdown.options.Count; i++)
+            {
+                QualityDropdown.options[i].text = ClientLocalizationRuntime.Translate(names[i], language);
+            }
+            QualityDropdown.RefreshShownValue();
         }
 
         public void SetData(SettingsModel model)
@@ -146,6 +170,17 @@ namespace RAV.Scripts.UI.Settings
             _appliedSettings = GetCurrentSettings();
             _hasAppliedSettings = true;
             NotifyPendingChangesChanged();
+        }
+
+        public void DiscardPendingChanges(SettingsModel model)
+        {
+            if (model == null || !HasPendingChanges)
+            {
+                return;
+            }
+
+            _appliedSettings.CopyTo(model);
+            SetData(model);
         }
 
         public void MarkChangesApplied()
@@ -289,6 +324,16 @@ namespace RAV.Scripts.UI.Settings
                 _targetFrameRate = targetFrameRate;
                 _gamma = gamma;
                 _verticalSyncEnabled = verticalSyncEnabled;
+            }
+
+            public void CopyTo(SettingsModel model)
+            {
+                model.FullScreenIndex = _fullScreenIndex;
+                model.ResolutionIndex = _resolutionIndex;
+                model.QualityIndex = _qualityIndex;
+                model.TargetFrameRate = _targetFrameRate;
+                model.Gamma = _gamma;
+                model.VerticalSyncEnabled = _verticalSyncEnabled;
             }
 
             public bool Equals(VideoSettingsState other)

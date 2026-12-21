@@ -20,7 +20,6 @@ namespace RAV.Scripts.Audio
         [SerializeField] private Graphic[] childGraphics = Array.Empty<Graphic>();
         [SerializeField] private bool playAudio = true;
 
-        private Color[] childGraphicColors;
         private bool initialized;
         private bool isPointerDown;
         private bool isPointerInside;
@@ -89,7 +88,7 @@ namespace RAV.Scripts.Audio
         {
             base.OnCanvasGroupChanged();
             refreshOnNextUpdate = true;
-            RefreshVisualState(false);
+            RefreshVisualState(true);
         }
 
         private void Initialize()
@@ -99,7 +98,6 @@ namespace RAV.Scripts.Audio
                 return;
             }
 
-            CacheChildGraphicColors();
             wasInteractable = button.IsInteractable();
             initialized = true;
         }
@@ -111,30 +109,8 @@ namespace RAV.Scripts.Audio
                 return;
             }
 
-            bool isInteractable = button.IsInteractable();
-            if (!isInteractable && wasInteractable)
-            {
-                CacheChildGraphicColors();
-            }
-
-            wasInteractable = isInteractable;
+            wasInteractable = button.IsInteractable();
             ApplyChildGraphicColors(instant, GetChildGraphicState());
-        }
-
-        private void CacheChildGraphicColors()
-        {
-            childGraphicColors = new Color[childGraphics.Length];
-
-            for (int index = 0; index < childGraphics.Length; index++)
-            {
-                Graphic childGraphic = childGraphics[index];
-                if (childGraphic == null)
-                {
-                    continue;
-                }
-
-                childGraphicColors[index] = childGraphic.color;
-            }
         }
 
         public void OnPointerDown(PointerEventData eventData)
@@ -201,7 +177,7 @@ namespace RAV.Scripts.Audio
 
         private void ApplyChildGraphicColors(bool instant, ChildGraphicState state)
         {
-            if (childGraphicColors == null)
+            if (button == null || childGraphics == null)
             {
                 return;
             }
@@ -217,7 +193,8 @@ namespace RAV.Scripts.Audio
                     continue;
                 }
 
-                Color targetColor = state == ChildGraphicState.Normal ? childGraphicColors[index] : stateColor;
+                // CanvasRenderer multiplies this tint by the existing Graphic.color.
+                Color targetColor = state == ChildGraphicState.Normal ? Color.white : stateColor;
                 childGraphic.CrossFadeColor(targetColor, fadeDuration, true, true);
             }
         }

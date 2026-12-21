@@ -1,4 +1,5 @@
 using System;
+using RAV.Scripts.UI.Localization;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -9,6 +10,7 @@ namespace RAV.Scripts.UI.MainMenu
     {
         [SerializeField] private Image iconImage;
         [SerializeField] private TMP_Text nameText;
+        [SerializeField] private TMP_Text battleStatus;
         [SerializeField] private GameObject selectedMarker;
         [SerializeField] private VehicleBlink vehicleBlink;
         [SerializeField] private Button sellButton;
@@ -45,6 +47,7 @@ namespace RAV.Scripts.UI.MainMenu
 
             if (nameText != null)
             {
+                ClientLocalizationRuntime.PreserveValue(nameText);
                 nameText.text = displayName;
             }
 
@@ -54,14 +57,20 @@ namespace RAV.Scripts.UI.MainMenu
                 iconImage.enabled = data.Icon != null;
             }
 
+            if (battleStatus != null)
+            {
+                battleStatus.text = ClientLocalizationRuntime.Translate("IN BATTLE");
+                battleStatus.gameObject.SetActive(data.IsBattleLocked);
+            }
+
             if (selectedMarker != null)
             {
-                selectedMarker.SetActive(data.IsSelected);
+                selectedMarker.SetActive(data.IsSelected && !data.IsBattleLocked);
             }
 
             if (vehicleBlink != null)
             {
-                vehicleBlink.SetBlinking(data.IsSelected);
+                vehicleBlink.SetBlinking(data.IsSelected && !data.IsBattleLocked);
             }
 
             if (sellButton != null)

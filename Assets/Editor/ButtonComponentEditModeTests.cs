@@ -26,7 +26,7 @@ public sealed class ButtonComponentEditModeTests
             GameObject childGraphicObject = new GameObject("Label", typeof(RectTransform), typeof(Image));
             childGraphicObject.transform.SetParent(buttonObject.transform, false);
             Image childGraphic = childGraphicObject.GetComponent<Image>();
-            Color originalColor = Color.white;
+            Color originalColor = new Color(0.75f, 0.6f, 0.35f, 1f);
             childGraphic.color = originalColor;
 
             ButtonComponent buttonComponent = buttonObject.AddComponent<ButtonComponent>();
@@ -35,15 +35,16 @@ public sealed class ButtonComponentEditModeTests
             childGraphicsField.SetValue(buttonComponent, new Graphic[] { childGraphic });
 
             root.SetActive(true);
-            Assert.That(childGraphic.color.r, Is.EqualTo(button.colors.disabledColor.r).Within(0.001f));
+            var flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            typeof(ButtonComponent).GetMethod("OnEnable", flags).Invoke(buttonComponent, null);
+            // Graphic.CrossFadeColor multiplies via CanvasRenderer, preserving the authored color.
+            Assert.That(childGraphic.canvasRenderer.GetColor().r, Is.EqualTo(button.colors.disabledColor.r).Within(0.001f));
 
             canvasGroup.interactable = true;
-            buttonComponent.SendMessage("OnCanvasGroupChanged", SendMessageOptions.DontRequireReceiver);
+            typeof(ButtonComponent).GetMethod("OnCanvasGroupChanged", flags).Invoke(buttonComponent, null);
 
-            Assert.That(childGraphic.color.r, Is.EqualTo(originalColor.r).Within(0.001f));
-            Assert.That(childGraphic.color.g, Is.EqualTo(originalColor.g).Within(0.001f));
-            Assert.That(childGraphic.color.b, Is.EqualTo(originalColor.b).Within(0.001f));
-            Assert.That(childGraphic.color.a, Is.EqualTo(originalColor.a).Within(0.001f));
+            Assert.That(childGraphic.canvasRenderer.GetColor(), Is.EqualTo(Color.white));
+            Assert.That(childGraphic.color, Is.EqualTo(originalColor));
         }
         finally
         {

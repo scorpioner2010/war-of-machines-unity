@@ -15,11 +15,10 @@ namespace RAV.Scripts.AI.WaypointGraph
 
             Bounds bounds;
             Vector3 point;
-            if (settings.preferTurretAimPoint
-                && TryGetBoundsFromArmorController(
-                    targetRoot.armorController,
-                    VehicleArmorController.ArmorZone.Turret,
-                    out bounds))
+            VehicleArmorController.ArmorZone preferred = settings.preferTurretAimPoint
+                ? VehicleArmorController.ArmorZone.Turret
+                : VehicleArmorController.ArmorZone.Hull;
+            if (TryGetBoundsFromArmorController(targetRoot.armorController, preferred, out bounds))
             {
                 point = bounds.center;
             }
@@ -51,7 +50,7 @@ namespace RAV.Scripts.AI.WaypointGraph
             return point;
         }
 
-        private static bool TryGetBoundsFromColliders(Collider[] colliders, out Bounds bounds)
+        internal static bool TryGetBoundsFromColliders(Collider[] colliders, out Bounds bounds)
         {
             bounds = default;
             bool hasBounds = false;

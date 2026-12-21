@@ -29,7 +29,13 @@ float4 _RAV_CPU_Bounds;
 StructuredBuffer<int> _RAV_MapGrassPages;
 StructuredBuffer<float2> _RAV_MapGrassField;
 float4 _RAV_MapGrassGrid;
+float2 _RAV_MapGrassRamp;
 float _RAV_MapGrassFieldEnabled;
+float4 _RAV_MapGrassDarkening;
+float _RAV_MapGrassRange;
+float4 _RAV_MapGrassFade;
+float4 _RAV_CS_Darkening;
+float _RAV_MapGrassResolution;
 
 struct RAV_GrassStructuredZone
 {
@@ -89,9 +95,12 @@ float3 RAV_ReadMapField(float3 worldPosition, out float pressure)
     if (slot < 0)
         return 0;
 
-    int2 cell = (int2)floor(metres * 8.0) - page * 64;
-    float2 state = _RAV_MapGrassField[slot * 4096 + cell.y * 64 + cell.x];
-    pressure = saturate(state.x - _RAV_MapGrassGrid.w);
+    int resolution = (int)_RAV_MapGrassResolution;
+    int2 cell = (int2)floor(metres * (resolution / 8.0)) - page * resolution;
+    float2 state = _RAV_MapGrassField[(slot * resolution + cell.y) * resolution + cell.x];
+    float remaining = state.x - _RAV_MapGrassGrid.w;
+    float peak = _RAV_MapGrassRamp.x;
+    pressure = saturate(min(remaining, peak - max(0.0, remaining - peak) * _RAV_MapGrassRamp.y));
     return float3(cos(state.y), 0, sin(state.y));
 }
 
@@ -143,7 +152,8 @@ float3 RAV_ReadVariantInteraction(float3 worldPosition, out float pressure)
 void RAV_ApplyTerrainGrassInteraction_float(
     float3 basePositionOS,
     float3 finalPositionOS,
-    out float3 outputPositionOS)
+    out float3 outputPositionOS,
+    out float colorMultiplier)
 {
     float3 worldPosition = TransformObjectToWorld(basePositionOS);
     float3 finalWorldPosition = TransformObjectToWorld(finalPositionOS);
@@ -153,6 +163,7 @@ void RAV_ApplyTerrainGrassInteraction_float(
     float grassHeight = useMapField ? 1.9f : max(_RAV_GrassInteractionGrassHeight, 0.001f);
     float vertexHeight = saturate(basePositionOS.y / grassHeight);
     int variantMode = (int)round(_RAV_GrassVariantMode);
+    colorMultiplier = 1.0f;
     if (useMapField)
     {
         // Sample once per instance position so a blade crossing a cell boundary
@@ -209,6 +220,27 @@ void RAV_ApplyTerrainGrassInteraction_float(
 
     float3 deformedPositionOS = TransformWorldToObject(finalWorldPosition + totalWorldOffset);
     deformedPositionOS.y = lerp(finalPositionOS.y, basePositionOS.y * (1.0f - flattenAmount), flattenAmount);
+    // Reuse the deformation sample. The default curve needs only a linear multiply.
+    if (useMapField || variantMode == 2)
+    {
+        float2 settings = useMapField ? _RAV_MapGrassDarkening.xy : _RAV_CS_Darkening.xy;
+        float weight = saturate(totalFlattenInfluence);
+        if (settings.y != 1.0f && weight > 0.0f)
+            weight = pow(weight, max(settings.y, 0.25f));
+        colorMultiplier = 1.0f - saturate(settings.x) * weight;
+    }
+    // Fade each clump around its own pivot before Terrain discards the patch.
+    // Stable offsets prevent a moving ring of equally short grass.
+    if (useMapField && _RAV_MapGrassRange > 0.0)
+    {
+        float3 pivot = TransformObjectToWorld(float3(0, 0, 0));
+        float2 cell = floor((pivot.xz - _RAV_MapGrassGrid.xy) * 8.0);
+        float jitter = frac(52.9829189 * frac(dot(cell, float2(0.06711056, 0.00583715))));
+        float range = distance(pivot, _WorldSpaceCameraPos) / _RAV_MapGrassRange;
+        float4 bands = _RAV_MapGrassFade.w > 0 ? _RAV_MapGrassFade : float4(0.48, 0.64, 0.87, 0.96);
+        float fade = smoothstep(lerp(bands.x, bands.y, jitter), lerp(bands.z, bands.w, jitter), range);
+        deformedPositionOS *= 1.0 - fade;
+    }
     outputPositionOS = deformedPositionOS;
 }
 

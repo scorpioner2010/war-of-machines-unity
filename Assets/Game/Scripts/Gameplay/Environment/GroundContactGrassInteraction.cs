@@ -34,6 +34,16 @@ namespace RAV.Scripts.Gameplay.Grass
         private bool _legacyRegistered;
 
         public BoxCollider[] GroundContacts => groundContacts;
+        private Robots.VehicleClientVisibility _visibility;
+        internal bool CanStamp => !_visibility || _visibility.CanShowGroundEffects;
+
+        private Vector3 _mapDirection;
+        internal Vector3 MapDirection(float smoothingDuration)
+        {
+            _mapDirection = GrassVariantContactSensor.SmoothDirection(_mapDirection, transform.forward,
+                Mathf.Max(Time.unscaledDeltaTime, 0.0001f), smoothingDuration);
+            return _mapDirection;
+        }
 
         private void Awake()
         {
@@ -44,9 +54,11 @@ namespace RAV.Scripts.Gameplay.Grass
 
         private void OnEnable()
         {
+            _visibility = GetComponentInParent<Robots.VehicleClientVisibility>();
             RefreshGroundContactsIfNeeded();
             ResolveGrassInteractionMask();
             EnsurePreviousContactPositions();
+            _mapDirection = transform.forward;
             ActiveSources.Add(this);
             UpdateRegistration();
             _nextScanTime = 0f;
@@ -64,10 +76,11 @@ namespace RAV.Scripts.Gameplay.Grass
 
         private void UpdateRegistration()
         {
-            bool legacy = TerrainGrassMapComputeFieldInteraction.Resolve(gameObject.scene) == null;
+            bool legacy = CanStamp && TerrainGrassMapComputeFieldInteraction.Resolve(gameObject.scene) == null;
             if (_legacyRegistered == legacy)
                 return;
             _legacyRegistered = legacy;
+            _hasPreviousSamples = false;
             if (legacy)
                 TerrainGrassInteractionEmitter.Register(this);
             else

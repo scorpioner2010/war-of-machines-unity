@@ -134,9 +134,13 @@ namespace RAV.Scripts.UI.MainMenu
 
         private void HandleBattleSessionChanged()
         {
-            if (!_hiddenForGameplay)
+            // Refresh existing cards immediately. A pending profile build also reads the latest snapshot.
+            foreach (VehicleSlotView slot in _slots)
             {
-                GenerateIcons();
+                if (slot != null)
+                {
+                    slot.SetBattleLocked(BattleSessionClientState.IsLocked(slot.VehicleId));
+                }
             }
         }
 
@@ -585,6 +589,12 @@ namespace RAV.Scripts.UI.MainMenu
                 return;
             }
 
+            if (BattleSessionClientState.IsLocked(vehicleId))
+            {
+                Popup.ShowText(ClientLocalizationRuntime.Translate("Robot is still in battle."), Color.yellow);
+                return;
+            }
+
             int requestVersion = BeginVehicleSellLoading();
             try
             {
@@ -744,6 +754,12 @@ namespace RAV.Scripts.UI.MainMenu
                     return;
                 }
 
+                if (BattleSessionRegistry.IsVehicleLockedForUser(session.UserId, vehicleId))
+                {
+                    TargetRpcSell(sender, requestVersion, false, "Robot is still in battle.");
+                    return;
+                }
+
                 (bool ok, string message, SellVehicleResult _) result = await UserVehiclesManager.Sell(vehicleId, token);
                 TargetRpcSell(sender, requestVersion, result.ok, result.message);
             }
@@ -771,6 +787,13 @@ namespace RAV.Scripts.UI.MainMenu
                 if (string.IsNullOrEmpty(token))
                 {
                     TargetRpcSelect(sender, requestVersion, false, "Not logged in.");
+                    return;
+                }
+
+                if (BattleSessionRegistry.IsVehicleLockedForUser(session.UserId, id))
+                {
+                    GameplaySpawner.In?.RefreshBattleSessionSnapshot(session.UserId);
+                    TargetRpcSelect(sender, requestVersion, false, "Robot is still in battle.");
                     return;
                 }
 

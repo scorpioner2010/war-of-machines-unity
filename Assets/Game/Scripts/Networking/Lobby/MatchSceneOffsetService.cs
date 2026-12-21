@@ -30,6 +30,7 @@ namespace RAV.Scripts.Networking.Lobby
             }
 
             Physics.SyncTransforms();
+            RAV.Scripts.Gameplay.MapPresentation.MapLightProbeOffset.Translate(scene, worldOffset);
         }
 
         private static void PrepareForRuntimeTranslation(GameObject rootObject)

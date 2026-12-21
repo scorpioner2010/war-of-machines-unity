@@ -554,9 +554,10 @@ namespace RAV.Scripts.UI.HUD
 
         private void ApplyPenetrationStatusToActiveTarget()
         {
-            if (penetrationStatusText != null && penetrationStatusText.text != _lastPenetrationStatus)
+            string label = ClientLocalizationRuntime.Translate(_lastPenetrationStatus);
+            if (penetrationStatusText != null && penetrationStatusText.text != label)
             {
-                penetrationStatusText.text = _lastPenetrationStatus;
+                penetrationStatusText.text = label;
             }
         }
 
@@ -637,7 +638,7 @@ namespace RAV.Scripts.UI.HUD
             }
 
             float safeDiameter = Mathf.Max(1f, diameter);
-            if (!currentDiameterCached || smoothingSpeed <= 0f)
+            if (!currentDiameterCached || smoothingSpeed <= 0f || safeDiameter <= 1f)
             {
                 currentDiameter = safeDiameter;
                 currentDiameterCached = true;

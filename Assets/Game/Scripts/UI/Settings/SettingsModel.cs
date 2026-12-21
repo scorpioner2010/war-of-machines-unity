@@ -94,13 +94,26 @@ namespace RAV.Scripts.UI.Settings
             ValidateControls();
         }
         
-    public void Save()
+        public void Save()
         {
-            FullScreenIndex = ClientVideoSettings.NormalizeFullScreenModeIndex(FullScreenIndex);
-            QualityIndex = ClientVideoSettings.ClampQualityIndex(QualityIndex);
-            Gamma = ClientVideoSettings.ClampGamma(Gamma);
+            WriteGeneral();
+            WriteVideo();
+            WriteAudio();
+            WriteControls();
+            PlayerPrefs.Save();
+        }
+
+        private void WriteGeneral()
+        {
             Language = ClientLanguageUtility.ToPreferenceValue(ClientLanguageUtility.Parse(Language));
             PlayerPrefs.SetString(LanguageKey, Language);
+            ClientGameplaySettings.SetServerCrosshairEnabled(ServerCrosshairEnabled, false);
+            PlayerPrefs.SetInt(CameraShakeEnabledKey, CameraShakeEnabled ? 1 : 0);
+        }
+
+        private void WriteVideo()
+        {
+            ValidateVideo();
             PlayerPrefs.SetInt(FullScreenIndexKey, FullScreenIndex);
             PlayerPrefs.SetInt(ResolutionIndexKey, ResolutionIndex);
             PlayerPrefs.SetInt(QualityIndexKey, QualityIndex);
@@ -108,11 +121,18 @@ namespace RAV.Scripts.UI.Settings
             PlayerPrefs.SetInt(TargetFrameRateKey, TargetFrameRate);
             PlayerPrefs.SetInt(VerticalSyncEnabledKey, VerticalSyncEnabled ? 1 : 0);
             PlayerPrefs.SetInt(FramePacingOverrideSavedKey, FramePacingOverrideSaved ? 1 : 0);
+        }
 
+        private void WriteAudio()
+        {
             PlayerPrefs.SetFloat(AudioManager.UIVol, Mathf.Clamp01(UiVolume));
             PlayerPrefs.SetFloat(AudioManager.MusicVol, Mathf.Clamp01(MusicVolume));
             PlayerPrefs.SetFloat(AudioManager.SfxVol, Mathf.Clamp01(SfxVolume));
+        }
 
+        private void WriteControls()
+        {
+            ValidateControls();
             PlayerPrefs.SetFloat(MouseSensitivityKey, MouseSensitivity);
             ClientGameplaySettings.SetMouseSensitivities(GameplayMouseSensitivity, SniperMouseSensitivity, false);
             PlayerPrefs.SetFloat(
@@ -122,32 +142,31 @@ namespace RAV.Scripts.UI.Settings
             PlayerPrefs.SetInt(InvertYAxisKey, InvertYAxis ? 1 : 0);
             PlayerPrefs.SetString(WalkKeyKey, WalkKey ?? string.Empty);
             PlayerPrefs.SetString(AttackKeyKey, AttackKey ?? string.Empty);
-            ClientGameplaySettings.SetServerCrosshairEnabled(ServerCrosshairEnabled, false);
-            PlayerPrefs.SetInt(CameraShakeEnabledKey, CameraShakeEnabled ? 1 : 0);
-            PlayerPrefs.Save();
         }
 
         public void SaveGeneral()
         {
-            Save();
+            WriteGeneral();
+            PlayerPrefs.Save();
         }
 
         public void SaveVideo()
         {
             FramePacingOverrideSaved = true;
-            ValidateVideo();
-            Save();
+            WriteVideo();
+            PlayerPrefs.Save();
         }
 
         public void SaveAudio()
         {
-            Save();
+            WriteAudio();
+            PlayerPrefs.Save();
         }
 
         public void SaveControls()
         {
-            ValidateControls();
-            Save();
+            WriteControls();
+            PlayerPrefs.Save();
         }
 
         private void ValidateControls()

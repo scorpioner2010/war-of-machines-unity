@@ -29,9 +29,9 @@ Current owner files:
 
 Important settings classes currently used by recent gameplay work:
 - `BotWanderSettings`
-  - Bot movement cadence, waypoint arrival, pivot turning, stuck handling, per-bot exploration, dynamic avoidance, and eight-direction robot proximity sensing.
+  - Bot movement cadence (0.12 s), waypoint arrival, pivot turning (62 degrees to enter, 28 to exit), stuck handling, per-bot exploration, dynamic avoidance, and eight-direction robot proximity sensing.
 - `BotCombatSettings`
-  - Bot combat scan cadence, line-of-fire target scoring, smoothed iterative lead aim, dispersion-aware fire gate, no-target turret aim, and reaction timing.
+  - BotCombatSettings defaults to hull preference, zero randomized offset, yaw and pitch tolerances of 1 degree and muzzle tolerance of 1.5 degrees. The firing gate uses multiplier 1 and additive allowance 0.001 degrees. The same values are serialized on ServerSettings.prefab.
   - Target visibility range is now owned by `MatchVisibilityGlobalSettings`; bots select only enemies visible in logical map visibility.
 - `RobotMovementGlobalSettings`
   - Movement fallback speed/acceleration, braking, gravity, grounded snap.
@@ -55,12 +55,13 @@ Important settings classes currently used by recent gameplay work:
 - `PooledImpactFx.ImpactFxProfile`
   - Robot and non-robot impact presentation profiles are prefab-local client FX settings, not server-authoritative `ServerSettings` values and are configured on the impact prefab's `PooledImpactFx` component.
 - `MatchVisibilityGlobalSettings`
+  - Both teams use viewRangeScale (3.6) before the 445 m cap. A base range of 100 m gives 360 m. The server refreshes contacts every 0.25 s.
   - Logical map spotting for teams, including tick interval, fallback/max view range, guaranteed detection range, line-of-sight mask, and spotted-memory duration.
   - Bot target acquisition uses this visibility state through `MatchVisibilityService`, not an omniscient room player scan.
   - `spottedMemorySeconds` starts at the server-confirmed transition from direct spotting to hidden and keeps the `EnemyLastKnown` last-known-position map entry for that duration; the client hides the live enemy 3D model until direct spotting returns.
-  - `guaranteedDetectionRange` bypasses only the normal view-range statistic. It does not bypass terrain or walls while `requireLineOfSight` is enabled.
-  - `maxLineOfSightChecksPerTick` limits the server raycast budget. `MatchVisibilityService` walks ordered participant pairs with a circular cursor and reserves part of the budget for already spotted pairs; direct spotter links persist when a pair is not reached in the current tick, so the budget can delay a state change but cannot create a false hidden transition. The current prefab value is `96`.
-  - `targetProbeRadius` is the horizontal half-width used for the two side probes around a target. With the current prefab value `0.75`, a partial peek around a corner can be spotted when any probe has clear line of sight; it does not bypass the obstacle between the observer and the target.
+  - `guaranteedDetectionRange` bypasses both view range and cover within 50 m, without consuming rays. Zero disables this rule. Cover still blocks fire.
+  - `maxLineOfSightChecksPerTick` limits the server raycast budget. `MatchVisibilityService` walks unordered participant pairs with a circular cursor and reserves part of the budget for already spotted pairs; direct spotter links persist when a pair is not reached in the current tick, so the budget can delay a state change but cannot create a false hidden transition. The current prefab value is `192`.
+  - Eye and probe locations use the active character capsule, including the upper hull and two sides perpendicular to the sight line. Serialized heights and radius provide fallback geometry for vehicles without an active capsule.
 
 Rules when editing settings:
 - Add fields to the correct nested settings class.

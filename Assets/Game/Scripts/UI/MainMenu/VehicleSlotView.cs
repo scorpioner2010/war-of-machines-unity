@@ -108,9 +108,30 @@ namespace RAV.Scripts.UI.MainMenu
             }
         }
 
+        public void SetBattleLocked(bool locked)
+        {
+            if (_vehicle == null || _vehicleData == null || _vehicleData.IsBattleLocked == locked)
+            {
+                return;
+            }
+
+            _vehicleData.IsBattleLocked = locked;
+            _vehicle.Apply(_vehicleData);
+            if (slotButton != null)
+            {
+                slotButton.interactable = !_vehicleData.IsSelected && !locked;
+            }
+
+            if (_vehicleData.IsSelected)
+            {
+                MainMenu.In?.UpdateVehicleInfo(_vehicleData);
+            }
+        }
+
         private void OnSlotClicked()
         {
-            if (_vehicleId <= 0 || _onVehicleSelected == null)
+            if (_vehicleId <= 0 || _onVehicleSelected == null || _vehicleData == null
+                || _vehicleData.IsSelected || _vehicleData.IsBattleLocked)
             {
                 return;
             }

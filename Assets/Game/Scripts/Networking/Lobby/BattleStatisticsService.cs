@@ -19,20 +19,15 @@ namespace RAV.Scripts.Networking.Lobby
             }
 
             Player attacker = serverRoom.GetPlayerByVehicle(attackerRoot);
-            if (attacker == null)
+            Player target = targetRoot != null ? serverRoom.GetPlayerByVehicle(targetRoot) : null;
+            if (attacker == null || target == null || !MatchTeamUtility.AreOpposingAssignedTeams(attacker.team, target.team))
             {
                 return;
             }
 
             attacker.damage = Mathf.Clamp(attacker.damage + Mathf.RoundToInt(damage), 0, 20000);
 
-            if (!killed || targetRoot == null || targetRoot == attackerRoot)
-            {
-                return;
-            }
-
-            Player target = serverRoom.GetPlayerByVehicle(targetRoot);
-            if (target != null)
+            if (killed)
             {
                 attacker.kills = Mathf.Clamp(attacker.kills + 1, 0, 20);
 

@@ -22,9 +22,9 @@ namespace RAV.Scripts.UI.Settings
 
         public void SetData(SettingsModel model)
         {
-            MasterVolumeSlider.value = model.UiVolume;
-            MusicVolumeSlider.value = model.MusicVolume;
-            SfxVolumeSlider.value = model.SfxVolume;
+            MasterVolumeSlider.SetValueWithoutNotify(model.UiVolume);
+            MusicVolumeSlider.SetValueWithoutNotify(model.MusicVolume);
+            SfxVolumeSlider.SetValueWithoutNotify(model.SfxVolume);
         }
 
         private void OnUiVolumeChanged(float value)

@@ -22,10 +22,10 @@ public sealed class TrackedCabinePointPositionEditModeTests
             Assert.IsNotNull(prefab, "Missing tracked prefab: " + prefabPath);
 
             Transform body = prefab.transform.Find("Body");
-            Transform root = prefab.transform.Find("Root");
+            Transform root = prefab.transform.Find("ChassisT2/ParentRoot/Root");
             Transform cabinePoint = root != null ? root.Find("CabinePoint") : null;
             Assert.IsNotNull(body, "Missing Body: " + prefabPath);
-            Assert.IsNotNull(root, "Missing Root: " + prefabPath);
+            Assert.IsNotNull(root, "Missing ChassisT2/ParentRoot/Root: " + prefabPath);
             Assert.IsNotNull(cabinePoint, "Missing Root/CabinePoint: " + prefabPath);
 
             PositionSync positionSync = body.GetComponent<PositionSync>();

@@ -12,6 +12,7 @@ namespace RAV.Scripts.AI.WaypointGraph
         [SerializeField] private bool buildOnAwake = true;
 
         private readonly List<Vector3> _positions = new List<Vector3>(256);
+        private int[] _componentIds = System.Array.Empty<int>();
         private readonly List<List<WaypointGraphEdge>> _neighbors = new List<List<WaypointGraphEdge>>(256);
         private Vector3 _worldOffset;
         private int _edgeCount;
@@ -73,6 +74,7 @@ namespace RAV.Scripts.AI.WaypointGraph
         public void Build()
         {
             _positions.Clear();
+            _componentIds = System.Array.Empty<int>();
             _neighbors.Clear();
             _edgeCount = 0;
             _isBuilt = false;
@@ -117,10 +119,42 @@ namespace RAV.Scripts.AI.WaypointGraph
                 }
             }
 
+            BuildComponents();
             _isBuilt = _positions.Count > 0;
         }
 
-        public int FindNearestNode(Vector3 position)
+        // Edge connectivity does not change when a concurrent match translates the scene.
+        private void BuildComponents()
+        {
+            _componentIds = new int[_positions.Count];
+            var queue = new Queue<int>();
+            for (int start = 0; start < _positions.Count; start++)
+            {
+                if (_componentIds[start] != 0) continue;
+                int component = start + 1;
+                _componentIds[start] = component;
+                queue.Enqueue(start);
+                while (queue.Count > 0)
+                {
+                    foreach (var edge in _neighbors[queue.Dequeue()])
+                    {
+                        if (_componentIds[edge.To] != 0) continue;
+                        _componentIds[edge.To] = component;
+                        queue.Enqueue(edge.To);
+                    }
+                }
+            }
+        }
+
+        internal bool AreConnected(int from, int to)
+        {
+            return (uint)from < (uint)_componentIds.Length && (uint)to < (uint)_componentIds.Length
+                   && _componentIds[from] == _componentIds[to];
+        }
+
+        public int FindNearestNode(Vector3 position) => FindNearestReachableNode(position, -1);
+
+        internal int FindNearestReachableNode(Vector3 position, int start)
         {
             if (!IsBuilt)
             {
@@ -132,6 +166,7 @@ namespace RAV.Scripts.AI.WaypointGraph
 
             for (int i = 0; i < _positions.Count; i++)
             {
+                if (_neighbors[i].Count == 0 || (start >= 0 && !AreConnected(start, i))) continue;
                 Vector3 delta = _positions[i] - position;
                 delta.y = 0f;
 

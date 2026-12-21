@@ -6,6 +6,46 @@ namespace RAV.Scripts.AI.WaypointGraph
 {
     internal sealed class BotAimController
     {
+        internal void StabilizeSettledYaw(VehicleRoot self, Vector3 point, ref VehicleAimInputResult aim)
+        {
+            // Repeated sub-pixel adjustments continually reopen the dispersion circle.
+            // Bound the dead band by both angle and world-space error at the target.
+            float distance = Vector3.Distance(BotCombatUtility.GetAimOrigin(self), point);
+            float tolerance = Mathf.Min(0.18f, Mathf.Atan2(0.12f, distance) * Mathf.Rad2Deg);
+            float current = self.robotHullRotation.CurrentLocalYaw;
+            if (Mathf.Abs(Mathf.DeltaAngle(current, aim.YawDeg)) <= tolerance)
+                aim.YawDeg = current;
+        }
+
+        internal bool IsReachable(VehicleRoot self, Vector3 targetPoint, VehicleAimInputResult aim)
+        {
+            if (self == null || self.objectMover == null || self.robotHullRotation == null ||
+                self.weaponAimAtCamera == null || self.weaponAimAtCamera.gun == null)
+                return false;
+
+            if (!aim.HasState) return false;
+
+            // The solver clamps the commanded angles. Only a solution on a stop
+            // needs a further check against the gun's predicted forward vector.
+            var weapon = self.weaponAimAtCamera;
+            float yawLimit = self.robotHullRotation.maxLocalYaw;
+            if (aim.PitchDeg > weapon.minPitch && aim.PitchDeg < weapon.maxPitch &&
+                (yawLimit <= 0f || Mathf.Abs(aim.YawDeg) < yawLimit))
+                return true;
+
+            Transform turret = self.robotHullRotation.transform;
+            Transform gun = weapon.gun;
+            Quaternion delta = self.objectMover.transform.rotation * Quaternion.Euler(0f, aim.YawDeg, 0f)
+                               * Quaternion.Inverse(turret.rotation);
+            Quaternion parent = gun.parent != null ? delta * gun.parent.rotation : delta * turret.rotation;
+            Quaternion pitch = Quaternion.AngleAxis(aim.PitchDeg - weapon.pitchOffset,
+                WeaponAimController.AxisToVector(weapon.localPitchAxis));
+            Vector3 forward = parent * weapon.InitialLocalRotation * pitch
+                              * WeaponAimController.AxisToVector(weapon.localForwardAxis);
+            Vector3 gunPosition = turret.position + delta * (gun.position - turret.position);
+            return Vector3.Angle(forward, targetPoint - gunPosition) <= 1f;
+        }
+
         public VehicleAimInputResult SolveAim(VehicleRoot vehicleRoot, Vector3 aimPoint, Vector3 aimForward)
         {
             if (vehicleRoot == null || vehicleRoot.robotHullRotation == null || vehicleRoot.weaponAimAtCamera == null)

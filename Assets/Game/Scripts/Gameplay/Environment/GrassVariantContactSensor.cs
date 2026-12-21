@@ -70,26 +70,8 @@ namespace RAV.Scripts.Gameplay.Grass
                     continue;
                 }
 
-                Vector3 previousDirection = _previousDirections[index];
-                if (previousDirection.sqrMagnitude < 0.0001f)
-                {
-                    previousDirection = transform.forward;
-                }
-
-                Vector3 targetDirection = transform.forward;
-                targetDirection.y = 0f;
-                if (targetDirection.sqrMagnitude < 0.0001f)
-                {
-                    targetDirection = Vector3.forward;
-                }
-
-                float smoothing = Mathf.Clamp01(
-                    deltaTime / Mathf.Max(0.01f, directionSmoothingDuration));
-                Vector3 direction = Vector3.RotateTowards(
-                    previousDirection.normalized,
-                    targetDirection.normalized,
-                    Mathf.PI * smoothing,
-                    0f).normalized;
+                Vector3 direction = SmoothDirection(_previousDirections[index], transform.forward,
+                    deltaTime, directionSmoothingDuration);
                 _previousDirections[index] = direction;
 
                 float pressure = Mathf.Clamp01(standingPressure);
@@ -106,6 +88,30 @@ namespace RAV.Scripts.Gameplay.Grass
 
             sample = default;
             return false;
+        }
+
+        internal static Vector3 SmoothDirection(Vector3 previousDirection, Vector3 forward,
+            float deltaTime, float directionSmoothingDuration)
+        {
+            if (previousDirection.sqrMagnitude < 0.0001f)
+            {
+                previousDirection = forward;
+            }
+
+            Vector3 targetDirection = forward;
+            targetDirection.y = 0f;
+            if (targetDirection.sqrMagnitude < 0.0001f)
+            {
+                targetDirection = Vector3.forward;
+            }
+
+            float smoothing = Mathf.Clamp01(
+                deltaTime / Mathf.Max(0.01f, directionSmoothingDuration));
+            return Vector3.RotateTowards(
+                previousDirection.normalized,
+                targetDirection.normalized,
+                Mathf.PI * smoothing,
+                0f).normalized;
         }
 
         private static bool IsInsideContactBox(BoxCollider contact, Vector3 worldPosition)

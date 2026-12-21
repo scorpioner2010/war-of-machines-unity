@@ -17,6 +17,1163 @@ namespace RAV.Tests.PlayMode
         private const float SetupTimeoutSeconds = 45f;
         private const float BattleTimeoutSeconds = 300f;
 
+#if UNITY_EDITOR
+        private const string BenchmarkDirectory = "Assets/Game/Tests/Scenes/MapHighBattleTemporary";
+        private const string BenchmarkScene = BenchmarkDirectory + "/Client.unity";
+        private bool _benchmarkSceneCreated;
+
+        [UnityTest]
+        [Category("Integration")]
+        [Timeout(360000)]
+        public IEnumerator MeasureHighInLiveTwentyRobotHostBattle()
+        {
+            yield return StartMapBattle();
+            var controller = _battleController;
+            var type = controller.GetType();
+            object room = GetPrivateField<object>(controller, "_testRoom");
+            yield return MeasureBattle(controller, type, room);
+        }
+
+        private Component _battleController;
+
+        [UnityTest]
+        [Category("Integration")]
+        public IEnumerator AdjacentMapSlotsHaveIndependentGround()
+        {
+            var settingsType = Type.GetType("RAV.Scripts.Server.MatchSceneGlobalSettings, Assembly-CSharp", true);
+            object settings = Activator.CreateInstance(settingsType);
+            var field = settingsType.GetField("sceneSlotSpacingX");
+            field.SetValue(settings, 500); // Previously serialized server profile.
+            settingsType.GetMethod("Validate").Invoke(settings, null);
+            int spacing = (int)field.GetValue(settings);
+            var service = Activator.CreateInstance(Type.GetType(
+                "RAV.Scripts.Networking.Lobby.MatchSceneOffsetService, Assembly-CSharp", true));
+            var apply = service.GetType().GetMethod("ApplyOffset");
+            var spawnType = Type.GetType("RAV.Scripts.World.Spawns.SpawnPoint, Assembly-CSharp", true);
+            var maps = new Scene[2];
+            var ground = new Bounds[2];
+            var spawns = new int[maps.Length];
+            int foreignHits = 0;
+            int grounded = 0;
+            float legacyRise = 0f;
+            TerrainCollider[] reference = null;
+            for (int i = 0; i < maps.Length; i++)
+            {
+                yield return SceneManager.LoadSceneAsync("Assets/Game/Scenes/Map.unity", LoadSceneMode.Additive);
+                Scene map = SceneManager.GetSceneAt(SceneManager.sceneCount - 1);
+                maps[i] = map;
+                apply.Invoke(service, new object[] { map, i * spacing });
+                yield return new WaitForFixedUpdate();
+                if (i == 0)
+                {
+                    reference = UnityEngine.Object.FindObjectsByType<TerrainCollider>(FindObjectsSortMode.None);
+                }
+            }
+
+            // Query both rooms with every terrain active in the same physics world.
+            for (int i = 0; i < maps.Length; i++)
+            {
+                Scene map = maps[i];
+                bool initialized = false;
+                foreach (GameObject root in map.GetRootGameObjects())
+                {
+                    foreach (var terrain in root.GetComponentsInChildren<TerrainCollider>())
+                    {
+                        if (!terrain.enabled)
+                        {
+                            continue;
+                        }
+                        if (!initialized)
+                        {
+                            ground[i] = terrain.bounds;
+                            initialized = true;
+                        }
+                        ground[i].Encapsulate(terrain.bounds);
+                    }
+                    foreach (Component spawn in root.GetComponentsInChildren(spawnType, true))
+                    {
+                        spawns[i]++;
+                        Vector3 local = spawn.transform.position - Vector3.right * (i * spacing);
+                        float authoredY = float.NegativeInfinity;
+                        float oldY = float.NegativeInfinity;
+                        foreach (var surface in reference)
+                        {
+                            if (surface.Raycast(new Ray(local + Vector3.up * 100, Vector3.down), out var own, 200))
+                            {
+                                authoredY = Mathf.Max(authoredY, own.point.y);
+                            }
+                            if (surface.Raycast(new Ray(local + Vector3.right * 500 + Vector3.up * 100, Vector3.down), out var other, 200))
+                            {
+                                oldY = Mathf.Max(oldY, other.point.y);
+                            }
+                        }
+                        if (float.IsFinite(authoredY))
+                        {
+                            legacyRise = Mathf.Max(legacyRise, oldY - authoredY);
+                        }
+                        bool matched = false;
+                        foreach (var hit in Physics.RaycastAll(spawn.transform.position + Vector3.up * 100f,
+                                     Vector3.down, 200f, ~0, QueryTriggerInteraction.Ignore))
+                        {
+                            if (hit.collider is TerrainCollider && Mathf.Abs(hit.point.y - authoredY) < 0.02f)
+                            {
+                                matched = true;
+                            }
+                            if (hit.collider.gameObject.scene != map)
+                            {
+                                foreignHits++;
+                                Debug.Log($"Foreign ground at {spawn.transform.position}: {hit.collider.name} y={hit.point.y}");
+                            }
+                        }
+                        if (matched)
+                        {
+                            grounded++;
+                        }
+                    }
+                }
+                Debug.Log($"Slot {i} grounded={grounded} legacyRise={legacyRise:F2} spacing={spacing} terrain={ground[i]} spawns={spawns[i]} foreign={foreignHits}");
+            }
+            foreach (Scene map in maps)
+            {
+                yield return SceneManager.UnloadSceneAsync(map);
+            }
+            Assert.GreaterOrEqual(spawns[0], 20);
+            Assert.AreEqual(spawns[0], spawns[1]);
+            Assert.AreEqual(spawns[0] + spawns[1], grounded);
+            Assert.AreEqual(ground[0].size.x, ground[1].size.x, .01f);
+            Assert.Greater(ground[0].size.x, 0f);
+            Assert.AreEqual(0, foreignHits);
+            Assert.Less(ground[0].max.x, ground[1].min.x);
+        }
+
+
+        private IEnumerator StartMapBattle(bool includeAllies = true, bool duel = false)
+        {
+            Assert.IsFalse(UnityEditor.AssetDatabase.IsValidFolder(BenchmarkDirectory),
+                "An earlier benchmark scene exists. Preserve it before rerunning.");
+            UnityEditor.AssetDatabase.CreateFolder("Assets/Game/Tests/Scenes", "MapHighBattleTemporary");
+            _benchmarkSceneCreated = true;
+            string client = System.IO.File.ReadAllText("Assets/Game/Scenes/Client.unity");
+            Assert.That(client, Does.Contain("enableVehicleTestMode: 0"));
+            client = client.Replace("enableVehicleTestMode: 0", "enableVehicleTestMode: 1")
+                .Replace("loadVehiclesFromApi: 1", "loadVehiclesFromApi: 0");
+            System.IO.File.WriteAllText(BenchmarkScene, client);
+            UnityEditor.AssetDatabase.ImportAsset(BenchmarkScene, UnityEditor.ImportAssetOptions.ForceSynchronousImport);
+            yield return UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(
+                BenchmarkScene, new LoadSceneParameters(LoadSceneMode.Single));
+
+            var type = Type.GetType("RAV.Scripts.Testing.VehicleTestSceneController, Assembly-CSharp", true);
+            Component controller = UnityEngine.Object.FindFirstObjectByType(type, FindObjectsInactive.Include) as Component;
+            Assert.IsNotNull(controller);
+            yield return WaitUntil(() => InvokePrivate<bool>(controller, "IsNetworkReady"),
+                SetupTimeoutSeconds, "Vehicle test host/client did not become ready.");
+            var localCatalog=InvokePrivate(controller, "BuildRegistryFallbackVehicles");
+            SetPrivateField(controller, "_vehicles", localCatalog);
+            Assert.Greater(GetPrivateArrayLength(controller, "_vehicles"), 0);
+            // Use the same test defaults for the in-process client and authoritative
+            // match spawner. Let any startup preload settle before seeding its cache.
+            var provider=Type.GetType("RAV.Scripts.Gameplay.Robots.VehicleStatsProvider, Assembly-CSharp",true);
+            const BindingFlags staticFields=BindingFlags.Static|BindingFlags.NonPublic;
+            var loading=provider.GetField("_loading",staticFields);
+            yield return WaitUntil(()=>!(bool)loading.GetValue(null),SetupTimeoutSeconds,"Initial vehicle preload did not settle");
+            provider.GetField("_cache",staticFields).SetValue(null,localCatalog);
+            provider.GetField("_cacheLoaded",staticFields).SetValue(null,true);
+            type.GetField("showTestGui").SetValue(controller, false);
+            SetPrivateField(controller, "_selectedIndex", 0);
+            InvokePrivate(controller, "SpawnSelectedAsync");
+            yield return WaitUntil(() => GetPrivateField<Component>(controller, "_spawnedVehicle") != null,
+                SetupTimeoutSeconds, "Player failed to spawn. status="+GetPrivateField<string>(controller,"_status"));
+            int enemies = duel ? 1 : EnemyBotCount;
+            int allies = duel ? 1 : includeAllies ? AllyBotCount : 0;
+            for (int i = 0; i < enemies; i++)
+            {
+                yield return SpawnBot(controller, false, i + 1);
+            }
+            for (int i = 0; i < allies; i++)
+            {
+                yield return SpawnBot(controller, true, enemies + i + 1);
+            }
+            object room=GetPrivateField<object>(controller,"_testRoom");
+            Assert.That(CountBots(room),Is.EqualTo(enemies + allies));
+            Assert.That(GetPlayers(room).Count,Is.EqualTo(enemies + allies + 1));
+            Assert.IsTrue(SceneManager.GetSceneByName("Map").isLoaded,"Map is missing from the live match");
+            _battleController = controller;
+        }
+
+        [UnityTest, Category("Integration"), Timeout(120000)]
+        public IEnumerator MapScopeHidesBarrelAndShotFollowsMovingMuzzle()
+        {
+            yield return StartMapBattle(duel: true);
+            var viewer = GetPrivateField<Component>(_battleController, "_spawnedVehicle");
+            var camera = (Camera)_battleController.GetType().GetField("testCamera").GetValue(_battleController);
+            var controller = (Behaviour)GetComponentField(viewer, "cameraController");
+            var shooter = GetComponentField(viewer, "shooterNet");
+            var muzzle = GetComponentField(shooter, "muzzleTransform").transform;
+            var gun = GetComponentField(GetComponentField(viewer, "weaponAimAtCamera"), "gun").transform;
+            var mover = GetComponentField(viewer, "objectMover").transform;
+            var mesh = Array.Find(gun.GetComponentsInChildren<MeshRenderer>(), m => m.enabled);
+            Assert.IsNotNull(mesh);
+            var original = mesh.shadowCastingMode;
+            var input = GetComponentField(viewer, "inputManager");
+            var drive = input.GetType().GetMethod("ApplyBotInput");
+            var previous = camera.targetTexture;
+            var output = new RenderTexture(960, 540, 24);
+            var fxType = Type.GetType("PooledImpactFx, Assembly-CSharp", true);
+            Component Flash() => muzzle.GetComponentInChildren(fxType);
+            void Fire() => InvokePrivate(shooter, "SpawnMuzzleFx",
+                muzzle.position - Vector3.right * 15f, muzzle.position + Vector3.forward * 120f);
+            void CheckPose(Component fx)
+            {
+                Assert.Less(Vector3.Distance(muzzle.position + muzzle.forward * .25f, fx.transform.position), .002f);
+                Assert.Less(Vector3.Angle(muzzle.forward, fx.transform.forward), .05f);
+                Assert.AreEqual(7.2f * .55f, fx.transform.lossyScale.x, .001f);
+            }
+            void Capture(string label)
+            {
+                var saved = RenderTexture.active;
+                var image = new Texture2D(output.width, output.height, TextureFormat.RGB24, false);
+                try
+                {
+                    RenderTexture.active = output;
+                    image.ReadPixels(new Rect(0, 0, output.width, output.height), 0, 0);
+                    System.IO.Directory.CreateDirectory("Logs/MapQuality");
+                    System.IO.File.WriteAllBytes("Logs/MapQuality/scope-" + label + ".png", image.EncodeToPNG());
+                }
+                finally
+                {
+                    RenderTexture.active = saved;
+                    UnityEngine.Object.Destroy(image);
+                }
+            }
+            try
+            {
+                camera.targetTexture = output;
+                yield return new WaitForSeconds(.6f);
+                float start = Time.time;
+                var origin = mover.position;
+                while (Time.time - start < .6f)
+                {
+                    drive.Invoke(input, new object[]{.7f, 0f});
+                    yield return null;
+                }
+                Fire();
+                var fx = Flash();
+                Assert.IsNotNull(fx);
+                CheckPose(fx);
+                var particles = fx.GetComponentsInChildren<ParticleSystem>();
+                Assert.IsNotEmpty(particles);
+                int live = 0;
+                foreach (var system in particles)
+                {
+                    Assert.AreEqual(ParticleSystemSimulationSpace.Local, system.main.simulationSpace, system.name);
+                    system.Simulate(.04f, false, true, false);
+                    live += system.particleCount;
+                }
+                Assert.Positive(live);
+                var initial = fx.transform.position;
+                // The visible turret follows the chassis during LateUpdate.
+                start = Time.time;
+                while (Time.time - start < .16f)
+                {
+                    drive.Invoke(input, new object[]{.7f, 0f});
+                    yield return null;
+                    CheckPose(fx);
+                }
+                drive.Invoke(input, new object[]{0f, 0f});
+                float travel = Vector3.Distance(initial, fx.transform.position);
+                Debug.Log($"MuzzleFx chassis={Vector3.Distance(origin,mover.position):F2} flash={travel:F2}");
+                Assert.Greater(travel, .1f);
+                Assert.Greater(Vector3.Distance(origin, mover.position), .1f);
+                Vector3 beforeTurn = fx.transform.forward;
+                gun.localRotation *= Quaternion.Euler(7, 19, 0);
+                CheckPose(fx);
+                Assert.Greater(Vector3.Angle(beforeTurn, fx.transform.forward), 15f);
+                Debug.Log($"MuzzleFx systems={particles.Length} live={live} translation={travel:F2}m angle={Vector3.Angle(beforeTurn, fx.transform.forward):F2}");
+                yield return null;
+                Capture("shot");
+                for (int step = 4; step <= 7; step++)
+                {
+                    InvokePrivate(controller, "ApplyZoomStep", step, true);
+                    Assert.AreEqual(UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly, mesh.shadowCastingMode);
+                    Assert.IsTrue(muzzle.gameObject.activeInHierarchy);
+                    Assert.IsFalse(Flash(), "An existing flash survived entry into a clean scope");
+                    Fire();
+                    Assert.IsFalse(Flash(), "Local sniper flash should stay suppressed");
+                    yield return null;
+                    yield return null;
+                    Capture("zoom" + step);
+                }
+                controller.enabled = false;
+                Assert.AreEqual(original, mesh.shadowCastingMode);
+                controller.enabled = true;
+                Assert.AreEqual(UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly, mesh.shadowCastingMode);
+                InvokePrivate(controller, "ApplyZoomStep", 0, true);
+                Assert.AreEqual(original, mesh.shadowCastingMode);
+                var gunRest = gun.localPosition;
+                shooter.GetType().GetMethod("PredictAndRequest").Invoke(shooter, null);
+                Assert.IsNotNull(Flash());
+                CheckPose(Flash());
+                yield return null;
+                yield return null;
+                CheckPose(Flash());
+                Assert.Greater(Vector3.Distance(gunRest, gun.localPosition), .0001f, "Expected live recoil");
+                Capture("return");
+                InvokePrivate(controller, "ApplyZoomStep", 4, false);
+                Assert.IsFalse(Flash());
+                GetComponentField(viewer, "clientVisibility").GetType().GetMethod("ReleaseRenderersForDeath")
+                    .Invoke(GetComponentField(viewer, "clientVisibility"), null);
+                Assert.AreEqual(original, mesh.shadowCastingMode);
+            }
+            finally
+            {
+                if (input)
+                {
+                    drive.Invoke(input, new object[]{0f, 0f});
+                }
+                camera.targetTexture = previous;
+                UnityEngine.Object.Destroy(output);
+            }
+        }
+
+        [UnityTest, Category("Integration"), Timeout(120000)]
+        public IEnumerator MapClientReceivesProximityThroughWallAndLosesItAfterRetention()
+        {
+            yield return StartMapBattle(duel: true);
+            var room = GetPrivateField<object>(_battleController, "_testRoom");
+            var viewer = GetPrivateField<Component>(_battleController, "_spawnedVehicle");
+            Component enemy = null;
+            Component ally = null;
+            foreach (var item in GetPlayers(room))
+            {
+                if (!GetPlayerField<bool>(item, "isBot"))
+                {
+                    continue;
+                }
+                var robot = GetPlayerField<Component>(item, "playerRoot");
+                var brain = GetComponentField(robot, "botBrain");
+                brain.GetType().GetMethod("StopBrain").Invoke(brain, null);
+                if (GetPlayerField<object>(item, "team").ToString() == "TeamB")
+                {
+                    enemy = robot;
+                }
+                else
+                {
+                    ally = robot;
+                }
+            }
+            Assert.IsNotNull(ally);
+            Assert.IsNotNull(enemy);
+            var client = GetComponentField(enemy, "clientVisibility");
+            client.GetType().GetMethod("SetVisibilityOverride").Invoke(client, new object[]{false, false});
+            var origin = GetComponentField(viewer, "objectMover").transform;
+            var target = GetComponentField(enemy, "objectMover").transform;
+            var server = room.GetType().GetProperty("Visibility").GetValue(room);
+            var query = server.GetType().GetMethod("TryGetVisibleEnemyFor");
+            bool Direct(Component from, Component to)
+            {
+                object[] args = {from, to, null};
+                return (bool)query.Invoke(server, args) && (bool)args[2].GetType().GetField("IsDirectlySpotted").GetValue(args[2]);
+            }
+            void Place(float distance, Transform mover = null)
+            {
+                mover = mover ? mover : target;
+                var controller = mover.GetComponent<CharacterController>();
+                controller.enabled = false;
+                mover.position = origin.position + origin.forward * distance + Vector3.up;
+                controller.enabled = true;
+                Physics.SyncTransforms();
+            }
+            void VerifySharedContact(string expected)
+            {
+                Assert.IsFalse(Direct(viewer, enemy), "Player behind cover must not become a spotter");
+                Assert.IsFalse(Direct(enemy, viewer), "Sharing contact must not reveal the hidden player");
+                Assert.AreEqual(expected == "Enemy", Direct(ally, enemy));
+                Assert.AreEqual(Direct(ally, enemy), Direct(enemy, ally));
+                var lookup = Type.GetType("RAV.Scripts.UI.HUD.GameplayMapVisibilityState, Assembly-CSharp", true)
+                    .GetMethod("TryGetRelation");
+                object[] args = {GetIntProperty(GetComponentField(enemy, "networkObject"), "ObjectId"), null};
+                lookup.Invoke(null, args);
+                Assert.AreEqual(expected, args[1].ToString(), "Team contact received on the living client");
+                var meshes = (Renderer[])client.GetType().GetField("visualRenderers").GetValue(client);
+                bool visible = expected == "Enemy";
+                Assert.AreEqual(visible, GetBoolProperty(client, "IsVisible"));
+                Assert.AreEqual(visible, GetBoolProperty(client, "CanShowGroundEffects"));
+                Assert.AreEqual(visible, Array.Exists(meshes, r => r && r.enabled && !r.forceRenderingOff
+                    && r.gameObject.activeInHierarchy));
+                Debug.Log($"Team sight behind cover: {expected}, model={visible}");
+            }
+            bool SnapshotShows(Component opponent, string teamField)
+            {
+                var team = GetPrivateField<object>(server, teamField);
+                var message = server.GetType().GetMethod("CreateSnapshot", BindingFlags.NonPublic | BindingFlags.Static)
+                    .Invoke(null, new[]{team});
+                var ids = (int[])message.GetType().GetField("ObjectIds").GetValue(message);
+                var relations = (byte[])message.GetType().GetField("Relations").GetValue(message);
+                int count = (int)message.GetType().GetField("Count").GetValue(message);
+                int id = GetIntProperty(GetComponentField(opponent, "networkObject"), "ObjectId");
+                int index = Array.IndexOf(ids, id, 0, count);
+                var relation = Type.GetType("RAV.Scripts.Networking.Lobby.MapVehicleVisibilityRelation, Assembly-CSharp", true);
+                return index >= 0 && Enum.GetName(relation, relations[index]) == "Enemy";
+            }
+            void Verify(bool visible)
+            {
+                Assert.AreEqual(visible, SnapshotShows(enemy, "_teamA"), "pilot snapshot");
+                Assert.AreEqual(visible, SnapshotShows(viewer, "_teamB"), "opponent snapshot");
+                Assert.AreEqual(visible, Direct(viewer, enemy), "pilot contact");
+                Assert.AreEqual(visible, Direct(enemy, viewer), "opponent contact");
+                Assert.AreEqual(visible, GetBoolProperty(client, "IsVisible"), "client presentation");
+            }
+            var wall = new GameObject("Map proximity test cover");
+            try
+            {
+                wall.layer = 8;
+                wall.transform.SetPositionAndRotation(origin.position + origin.forward * 15f, origin.rotation);
+                wall.AddComponent<BoxCollider>().size = new Vector3(80f, 100f, 1f);
+                var scout = GetComponentField(ally, "objectMover").transform;
+                Place(-8f, scout);
+                Place(70f);
+                yield return new WaitForSeconds(1f);
+                Verify(false);
+                Place(60f, scout);
+                yield return new WaitForSeconds(1f);
+                VerifySharedContact("Enemy");
+                Place(-8f, scout);
+                yield return new WaitForSeconds(4f);
+                VerifySharedContact("Enemy");
+                yield return new WaitForSeconds(2f);
+                VerifySharedContact("EnemyLastKnown");
+                yield return new WaitForSeconds(3f);
+                VerifySharedContact("Hidden");
+                Place(35f);
+                yield return new WaitForSeconds(1f);
+                Assert.IsTrue(Physics.Linecast(origin.position, target.position, 1 << 8));
+                Verify(true);
+                Place(70f);
+                yield return new WaitForSeconds(4f);
+                Verify(true);
+                yield return new WaitForSeconds(2f);
+                Verify(false);
+                Place(35f);
+                yield return new WaitForSeconds(1f);
+                Verify(true);
+                Debug.Log("Map proximity through cover passed in both directions and on client, retention and reentry verified");
+            }
+            finally
+            {
+                UnityEngine.Object.Destroy(wall);
+            }
+        }
+
+        [UnityTest, Category("Integration"), Timeout(180000)]
+        public IEnumerator SpectatorSeesAlliedContactsAfterDeathOnMap()
+        {
+            yield return VerifySpectatorFight(false);
+        }
+
+        [UnityTest, Category("Integration"), Timeout(120000)]
+        public IEnumerator CloseDuelAfterPlayerDeathOnMap()
+        {
+            yield return VerifySpectatorFight(true);
+        }
+
+        private IEnumerator VerifySpectatorFight(bool duel)
+        {
+            yield return StartMapBattle(duel: duel);
+            object room = GetPrivateField<object>(_battleController, "_testRoom");
+            var viewer = GetPrivateField<Component>(_battleController, "_spawnedVehicle");
+            var server = room.GetType().GetProperty("Visibility").GetValue(room);
+            var query = server.GetType().GetMethod("TryGetVisibleEnemyFor");
+            var lookup = Type.GetType("RAV.Scripts.UI.HUD.GameplayMapVisibilityState, Assembly-CSharp", true)
+                .GetMethod("TryGetRelation");
+            var friends = new List<Component>();
+            var enemies = new List<Component>();
+            foreach (var player in GetPlayers(room))
+            {
+                var root = GetPlayerField<Component>(player, "playerRoot");
+                var visibility = GetComponentField(root, "clientVisibility");
+                visibility.GetType().GetMethod("SetVisibilityOverride").Invoke(visibility, new object[]{false, false});
+                if (root == viewer)
+                {
+                    continue;
+                }
+                var team = GetPlayerField<object>(player, "team").ToString();
+                (team == "TeamA" ? friends : enemies).Add(root);
+            }
+            Assert.AreEqual(duel ? 1 : AllyBotCount, friends.Count);
+            Assert.AreEqual(duel ? 1 : EnemyBotCount, enemies.Count);
+
+            // Exercise the normal death / despawn path and keep the same host connection.
+            var health = GetComponentField(viewer, "health");
+            health.GetType().GetMethod("ServerKill").Invoke(health, new object[]{true});
+            yield return null;
+            Assert.IsTrue(!viewer || IsDead(viewer) || !viewer.gameObject.activeInHierarchy);
+
+            // Introduce a close encounter in the spawn clearing with both vehicles facing each other.
+            var ally = GetComponentField(friends[0], "objectMover").transform;
+            var enemy = GetComponentField(enemies[0], "objectMover").transform;
+            var driver = enemy.GetComponent<CharacterController>();
+            if (driver)
+            {
+                driver.enabled = false;
+            }
+            enemy.SetPositionAndRotation(ally.position + ally.forward * 18f + Vector3.up,
+                Quaternion.LookRotation(-ally.forward, Vector3.up));
+            if (driver)
+            {
+                driver.enabled = true;
+            }
+            Physics.SyncTransforms();
+
+            bool Direct(Component a, Component b)
+            {
+                object[] args = {a, b, null};
+                return (bool)query.Invoke(server, args)
+                       && (bool)args[2].GetType().GetField("IsDirectlySpotted").GetValue(args[2]);
+            }
+            int alliedShots = 0, hostileShots = 0, shown = 0, closeShots = 0;
+            float firstShot = -1f, start = Time.time;
+            var shot = Type.GetType("RAV.Scripts.AI.WaypointGraph.BotCombatController, Assembly-CSharp", true)
+                .GetEvent("TestTargetShot", BindingFlags.Static | BindingFlags.NonPublic);
+            Action<Component, Component, float> record = (self, target, spread) =>
+            {
+                if (friends.Contains(self) && enemies.Contains(target))
+                {
+                    alliedShots++;
+                }
+                if (enemies.Contains(self) && friends.Contains(target))
+                {
+                    hostileShots++;
+                }
+                if (Vector3.Distance(GetComponentField(self, "objectMover").transform.position,
+                    GetComponentField(target, "objectMover").transform.position) <= 28f)
+                {
+                    closeShots++;
+                    if (firstShot < 0f)
+                    {
+                        firstShot = Time.time - start;
+                    }
+                }
+            };
+            var missed = new HashSet<int>();
+            shot.GetAddMethod(true).Invoke(null, new object[] {record});
+            try
+            {
+                while (Time.time - start < (duel ? 15f : 45f))
+                {
+                    yield return new WaitForSeconds(.5f);
+                    foreach (var foe in enemies)
+                    {
+                        if (!foe || IsDead(foe))
+                        {
+                            continue;
+                        }
+                        bool spotted = false;
+                        foreach (var friend in friends)
+                        {
+                            if (!friend || IsDead(friend))
+                            {
+                                continue;
+                            }
+                            bool contact = Direct(friend, foe);
+                            Assert.AreEqual(contact, Direct(foe, friend));
+                            spotted |= contact;
+                        }
+                        int id = GetIntProperty(GetComponentField(foe, "networkObject"), "ObjectId");
+                        object[] args = {id, null};
+                        lookup.Invoke(null, args);
+                        if (spotted && args[1].ToString() != "Enemy")
+                        {
+                            Assert.IsTrue(missed.Add(id), $"Spectator lost allied contact {id} across updates");
+                            continue;
+                        }
+                        missed.Remove(id);
+                        if (spotted)
+                        {
+                            Assert.IsTrue(GetBoolProperty(GetComponentField(foe, "clientVisibility"), "IsVisible"));
+                            shown++;
+                        }
+                    }
+                    if (duel)
+                    {
+                        if (alliedShots > 0 && hostileShots > 0 && shown > 0)
+                        {
+                            break;
+                        }
+                        foreach (var tank in new[] {friends[0], enemies[0]})
+                        {
+                            if (!tank || !ally || !enemy)
+                            {
+                                break;
+                            }
+                            var brain = GetComponentField(tank, "botBrain");
+                            var combat = GetPrivateField<object>(brain, "_combatController");
+                            var engagement = GetPrivateField<object>(combat, "_engagementController");
+                            var phase = GetPrivateField<object>(engagement, "_phase");
+                            var mover = GetComponentField(tank, "objectMover");
+                            var gun = GetComponentField(tank, "shooterNet");
+                            Debug.Log($"Duel t={Time.time-start:F1} tank={tank.name} dist={Vector3.Distance(ally.position, enemy.position):F1} " +
+                                $"speed={GetFloatProperty(mover, "CurrentForwardSpeed"):F1} phase={phase} " +
+                                $"spread={GetFloatProperty(gun, "ServerCurrentDispersionDeg"):F2} shots={alliedShots}/{hostileShots}");
+                        }
+                    }
+                    else if (shown >= 10 && alliedShots >= 3 && hostileShots >= 3)
+                    {
+                        break;
+                    }
+                }
+            }
+            finally
+            {
+                shot.GetRemoveMethod(true).Invoke(null, new object[] {record});
+            }
+            Debug.Log($"SpectatorCombat shown={shown} allies={alliedShots} enemies={hostileShots} close={closeShots} firstClose={firstShot:F2}");
+            Assert.Positive(shown);
+            Assert.Positive(alliedShots);
+            Assert.Positive(hostileShots);
+            if (duel)
+            {
+                Assert.Positive(closeShots);
+                Assert.Less(firstShot, 6f);
+            }
+        }
+
+        [UnityTest, Category("Integration"), Timeout(240000)]
+        public IEnumerator MapClientRendersSpottedVehicles()
+        {
+            yield return StartMapBattle();
+            object room = GetPrivateField<object>(_battleController, "_testRoom");
+            var state = Type.GetType("RAV.Scripts.UI.HUD.GameplayMapVisibilityState, Assembly-CSharp", true);
+            var lookup = state.GetMethod("TryGetRelation");
+            foreach (var player in GetPlayers(room))
+            {
+                var root = GetPlayerField<Component>(player, "playerRoot");
+                var visibility = GetComponentField(root, "clientVisibility");
+                visibility.GetType().GetMethod("SetVisibilityOverride").Invoke(visibility, new object[]{false,false});
+            }
+
+            int allies = 0, visible = 0, hidden = 0, delayed = 0;
+            var delayedIds = new HashSet<int>();
+            var hiddenMarkCounts = new Dictionary<int, int>();
+            var server = room.GetType().GetProperty("Visibility").GetValue(room);
+            var viewer = GetPrivateField<Component>(_battleController, "_spawnedVehicle");
+            var query = server.GetType().GetMethod("TryGetVisibleEnemyFor");
+            int contacts = 0, pairChecks = 0, reports = 0, shared = 0;
+            var teamContacts = new HashSet<Component>();
+            bool Direct(Component from, Component to)
+            {
+                object[] request = { from, to, null };
+                return (bool)query.Invoke(server, request)
+                       && (bool)request[2].GetType().GetField("IsDirectlySpotted").GetValue(request[2]);
+            }
+            for (int tick = 0; tick < 180; tick++)
+            {
+                if (tick == 9)
+                {
+                    // Ensure a close encounter even when the stationary player is far from the front.
+                    var origin = GetComponentField(viewer, "objectMover").transform;
+                    foreach (var player in GetPlayers(room))
+                    {
+                        if (GetPlayerField<object>(player, "team").ToString() != "TeamB") continue;
+                        var enemy = GetPlayerField<Component>(player, "playerRoot");
+                        var mover = GetComponentField(enemy, "objectMover");
+                        var controller = mover.GetComponent<CharacterController>();
+                        if (controller) controller.enabled = false;
+                        mover.transform.position = origin.position + origin.forward * 14f + Vector3.up;
+                        if (controller) controller.enabled = true;
+                        Physics.SyncTransforms();
+                        break;
+                    }
+                }
+                yield return new WaitForSecondsRealtime(.5f);
+                teamContacts.Clear();
+                foreach (var a in GetPlayers(room))
+                {
+                    if (GetPlayerField<object>(a, "team").ToString() != "TeamA") continue;
+                    var first = GetPlayerField<Component>(a, "playerRoot");
+                    if (!first || IsDead(first)) continue;
+                    foreach (var b in GetPlayers(room))
+                    {
+                        if (GetPlayerField<object>(b, "team").ToString() != "TeamB") continue;
+                        var second = GetPlayerField<Component>(b, "playerRoot");
+                        if (!second || IsDead(second)) continue;
+                        bool forward = Direct(first, second);
+                        Assert.AreEqual(forward, Direct(second, first), $"One-sided contact at tick {tick}");
+                        pairChecks++;
+                        if (forward)
+                        {
+                            contacts++;
+                            teamContacts.Add(second);
+                        }
+                    }
+                }
+                if (!viewer || IsDead(viewer)) break;
+                foreach (var player in GetPlayers(room))
+                {
+                    if (!GetPlayerField<bool>(player,"isBot")) continue;
+                    var root = GetPlayerField<Component>(player,"playerRoot");
+                    if (!root || IsDead(root)) continue;
+                    var visibility = GetComponentField(root, "clientVisibility");
+                    int id = GetIntProperty(GetComponentField(root,"networkObject"), "ObjectId");
+                    object[] args = { id, null };
+                    lookup.Invoke(null,args);
+                    string relation = args[1].ToString();
+                    bool shown = GetBoolProperty(visibility,"IsVisible");
+                    var renderers = (Renderer[])visibility.GetType().GetField("visualRenderers").GetValue(visibility);
+                    int active = Array.FindAll(renderers, r => r && r.enabled && !r.forceRenderingOff && r.gameObject.activeInHierarchy).Length;
+                    bool direct = Direct(viewer, root);
+                    if (relation == "EnemyLastKnown") reports++;
+                    bool expected = relation == "Ally" || relation == "Enemy";
+                    Assert.AreEqual(expected, shown, $"{id} {root.name} {relation}");
+                    Assert.AreEqual(expected, active > 0, $"{id} {root.name} renderers");
+                    Assert.AreEqual(expected, GetBoolProperty(visibility, "CanShowGroundEffects"));
+                    if (tick < 8 && !shown)
+                    {
+                        Component tracks = root.GetComponent("TrackedTrackMarks");
+                        Component marks = tracks ? tracks : root.GetComponent("WalkerFootMarks");
+                        if (marks)
+                        {
+                            int count = GetPrivateField<int>(marks, tracks ? "_sampleCount" : "_markCount");
+                            if (hiddenMarkCounts.TryGetValue(id, out int previous))
+                                Assert.LessOrEqual(count, previous, $"Hidden {id} left new marks");
+                            hiddenMarkCounts[id] = count;
+                        }
+                    }
+                    else hiddenMarkCounts.Remove(id);
+                    if (teamContacts.Contains(root) && !direct && shown) shared++;
+                    if (teamContacts.Contains(root) && !shown)
+                    {
+                        delayed++;
+                        Assert.IsTrue(delayedIds.Add(id), $"Team spots {id} but client still hides it after two samples");
+                    }
+                    else delayedIds.Remove(id);
+
+                    if ((relation == "Ally" && allies == 0) || (relation == "Enemy" && visible == 0))
+                    {
+                        // A recipient snapshot must work even before the team component is ready.
+                        var field = root.GetType().GetField("characterInit");
+                        object original = field.GetValue(root);
+                        try
+                        {
+                            field.SetValue(root, null);
+                            InvokePrivate(visibility, "RefreshVisibility");
+                            Assert.IsTrue(GetBoolProperty(visibility, "IsVisible"), relation);
+                        }
+                        finally
+                        {
+                            field.SetValue(root, original);
+                            InvokePrivate(visibility, "RefreshVisibility");
+                        }
+                    }
+                    if (relation == "Ally") allies++;
+                    else if (relation == "Enemy") visible++;
+                    else hidden++;
+                }
+            }
+            Debug.Log($"RobotCheck allies={allies} spotted={visible} hidden={hidden} delayed={delayed}");
+            Debug.Log($"Reciprocal pairs={pairChecks} contacts={contacts} shared={shared} mapOnly={reports}");
+            Assert.Positive(contacts);
+            Assert.Positive(hidden);
+            Assert.Positive(allies);
+            Assert.Positive(visible);
+        }
+
+        [UnityTest, Category("Integration"), Timeout(210000)]
+        public IEnumerator BotsFightWithoutPlayerOnMap()
+        {
+            yield return StartMapBattle();
+            object room = GetPrivateField<object>(_battleController, "_testRoom");
+            var players = GetPlayers(room);
+            InvokePrivate(_battleController, "DespawnCurrent");
+            var teams = new Dictionary<Component, string>();
+            for (int i = players.Count - 1; i >= 0; i--)
+            {
+                var p = players[i];
+                if (!GetPlayerField<bool>(p, "isBot"))
+                {
+                    players.RemoveAt(i);
+                    continue;
+                }
+                teams.Add(GetPlayerField<Component>(p, "playerRoot"), GetPlayerField<object>(p, "team").ToString());
+            }
+            Assert.AreEqual(19, players.Count);
+            var combat = Type.GetType("RAV.Scripts.AI.WaypointGraph.BotCombatController, Assembly-CSharp", true);
+            var shot = combat.GetEvent("TestTargetShot", BindingFlags.Static | BindingFlags.NonPublic);
+            var shooters = new HashSet<Component>();
+            var sides = new HashSet<string>();
+            var acquisitions = new HashSet<Component>();
+            int shots = 0, invalid = 0, moving = 0, contactShots = 0;
+            float closestShot = float.PositiveInfinity;
+            Action<Component, Component, float> record = (self, target, spread) =>
+            {
+                if (!teams.ContainsKey(self) || !teams.ContainsKey(target) || teams[self] == teams[target])
+                {
+                    invalid++;
+                    return;
+                }
+                shooters.Add(self);
+                sides.Add(teams[self]);
+                float distance = Vector3.Distance(GetComponentField(self, "objectMover").transform.position,
+                    GetComponentField(target, "objectMover").transform.position);
+                closestShot = Mathf.Min(closestShot, distance);
+                if (distance < 10f)
+                {
+                    contactShots++;
+                }
+                shots++;
+                var mover = GetComponentField(target, "objectMover");
+                if (Mathf.Abs((float)mover.GetType().GetProperty("CurrentForwardSpeed").GetValue(mover)) > 1f)
+                {
+                    moving++;
+                }
+            };
+            shot.GetAddMethod(true).Invoke(null, new object[] {record});
+            try
+            {
+                float start = Time.time;
+                while (Time.time - start < 90f && HasLiveBotsOnBothTeams(room))
+                {
+                    yield return new WaitForSeconds(.2f);
+                    foreach (var self in teams.Keys)
+                    {
+                        if (!self || IsDead(self)) { continue; }
+                        var target = GetCurrentTargetRoot(GetComponentField(self, "botBrain"));
+                        if (target && teams.TryGetValue(target, out string team) && team != teams[self])
+                        {
+                            acquisitions.Add(self);
+                        }
+                    }
+                    if (shots >= 20 && moving >= 3 && sides.Count == 2 && shooters.Count >= 8) { break; }
+                }
+            }
+            finally
+            {
+                shot.GetRemoveMethod(true).Invoke(null, new object[] {record});
+            }
+            Debug.Log($"BotOnly acquired={acquisitions.Count} shooters={shooters.Count} teams={sides.Count} shots={shots} moving={moving} invalid={invalid} under10m={contactShots} closest={closestShot:F1}");
+            Assert.Zero(invalid);
+            Assert.AreEqual(2, sides.Count);
+            Assert.GreaterOrEqual(shooters.Count, 5);
+            Assert.GreaterOrEqual(moving, 3);
+        }
+
+        [UnityTest, Category("Integration"), Timeout(210000)]
+        public IEnumerator BotsFireAtMovingPlayerOnMap()
+        {
+            yield return StartMapBattle(includeAllies: false);
+            var player = GetPrivateField<Component>(_battleController, "_spawnedVehicle");
+            var mover = GetComponentField(player, "objectMover");
+            var input = GetComponentField(player, "inputManager");
+            var drive = input.GetType().GetMethod("ApplyBotInput");
+            var combat = Type.GetType("RAV.Scripts.AI.WaypointGraph.BotCombatController, Assembly-CSharp", true);
+            var shot = combat.GetEvent("TestTargetShot", BindingFlags.Static | BindingFlags.NonPublic);
+            int shots = 0, moving = 0, crossing = 0;
+            var shooters = new HashSet<Component>();
+            float start = Time.time;
+            Vector3 previous = mover.transform.position;
+            float lastSample = start;
+            Vector3 velocity = Vector3.zero;
+            float travel = 0f;
+            float direction = 1f, lastProgress = start, nextTrace = start, nextTurn = start + 14f;
+            var room = GetPrivateField<object>(_battleController, "_testRoom");
+            Action<Component, Component, float> record = (self, target, spread) =>
+            {
+                if (target != player || !player) { return; }
+                shots++;
+                if (velocity.sqrMagnitude < 1f) { return; }
+                shooters.Add(self);
+                moving++;
+                Vector3 sight = mover.transform.position - GetComponentField(self, "objectMover").transform.position;
+                sight.y = 0f;
+                float lateralSpeed = Vector3.Cross(sight.normalized, velocity).magnitude;
+                if (lateralSpeed > 1f) { crossing++; }
+                Debug.Log($"MovingShot speed={velocity.magnitude:F2} lateral={lateralSpeed:F2} range={sight.magnitude:F1} spread={spread:F3}");
+            };
+            shot.GetAddMethod(true).Invoke(null, new object[] {record});
+            try
+            {
+                while (player && !IsDead(player) && Time.time - start < 90f)
+                {
+                    float elapsed = Time.time - start;
+                    // Server movement input only. Keep the pilot player-owned and fire disabled.
+                    if (Time.time - lastProgress > 1f || Time.time > nextTurn)
+                    {
+                        direction = -direction;
+                        lastProgress = Time.time;
+                        nextTurn = Time.time + 5f;
+                    }
+                    float turn = elapsed < 6f ? 0f : .24f * Mathf.Sin((elapsed - 6f) * .8f);
+                    drive.Invoke(input, new object[] {direction * .72f, turn});
+                    if (Time.time - lastSample >= .12f)
+                    {
+                        Vector3 delta = mover.transform.position - previous;
+                        delta.y = 0f;
+                        velocity = delta / (Time.time - lastSample);
+                        travel += delta.magnitude;
+                        if (velocity.sqrMagnitude > 1f) { lastProgress = Time.time; }
+                        if (Time.time >= nextTrace)
+                        {
+                            int contacts = 0, settling = 0, ready = 0;
+                            float nearest = float.PositiveInfinity;
+                            foreach (object item in GetPlayers(room))
+                            {
+                                if (!GetPlayerField<bool>(item, "isBot")) { continue; }
+                                var self = GetPlayerField<Component>(item, "playerRoot");
+                                if (!self || IsDead(self)) { continue; }
+                                nearest = Mathf.Min(nearest, Vector3.Distance(GetComponentField(self,"objectMover").transform.position, mover.transform.position));
+                                var brain = GetComponentField(self,"botBrain");
+                                if (GetCurrentTargetRoot(brain) != player) { continue; }
+                                contacts++;
+                                var controller = GetPrivateField<object>(brain,"_combatController");
+                                var engagement = GetPrivateField<object>(controller,"_engagementController");
+                                string phase = GetPrivateField<object>(engagement,"_phase").ToString();
+                                if (phase == "Settle") { settling++; }
+                                if (phase == "ReadyToFire") { ready++; }
+                            }
+                            Debug.Log($"PilotTrace t={elapsed:F1} v={velocity.magnitude:F1} nearest={nearest:F1} tracking={contacts} settling={settling} ready={ready}");
+                            nextTrace = Time.time + 2f;
+                        }
+                        previous = mover.transform.position;
+                        lastSample = Time.time;
+                    }
+                    if (moving >= 5 && crossing >= 2 && shooters.Count >= 2) { break; }
+                    yield return null;
+                }
+            }
+            finally
+            {
+                shot.GetRemoveMethod(true).Invoke(null, new object[] {record});
+                if (input) { drive.Invoke(input, new object[] {0f, 0f}); }
+            }
+            Debug.Log($"PilotMetrics travel={travel:F1} shooters={shooters.Count} shots={shots} moving={moving} crossing={crossing}");
+            Assert.Greater(travel, 10f);
+            Assert.Positive(moving);
+            Assert.Positive(crossing);
+        }
+
+        [UnityTest, Category("Integration"), Timeout(260000)]
+        public IEnumerator MeasureBotDecisionsOnMap()
+        {
+            yield return StartMapBattle();
+            object room = GetPrivateField<object>(_battleController, "_testRoom");
+            var combatType = Type.GetType("RAV.Scripts.AI.WaypointGraph.BotCombatController, Assembly-CSharp", true);
+            var shot = combatType.GetEvent("TestShot", BindingFlags.Static | BindingFlags.NonPublic);
+            int shots = 0, early = 0, changes = 0, pivots = 0, samples = 0, travelling = 0, facingAway = 0;
+            int tracking = 0, ready = 0, tacticalMoves = 0;
+            var repositioned = new HashSet<int>();
+            float worst = 0;
+            Action<float,float,float,bool,float,float> observe = (spread, min, max, moving, seconds, range) =>
+            {
+                shots++;
+                worst = Mathf.Max(worst, spread - min);
+                float cap = moving && seconds >= .45f ? .51f : .005f;
+                if (!moving && seconds >= .6f && range > 0 && range <= 28f &&
+                    Mathf.Tan(spread * Mathf.Deg2Rad) * range <= .35001f)
+                {
+                    cap = .22f;
+                }
+                if (spread > min + (max - min) * cap + .00001f) { early++; }
+            };
+            var turns = new Dictionary<int, (float time, float sign)>();
+            var moved = new HashSet<int>();
+            var startPositions = new Dictionary<int, Vector3>();
+            shot.GetAddMethod(true).Invoke(null, new object[]{observe});
+            try
+            {
+                float start = Time.time;
+                float nextSummary = start;
+                while (Time.time - start < 100f && HasLiveBotsOnBothTeams(room))
+                {
+                    yield return new WaitForSeconds(.1f);
+                    if (Time.time >= nextSummary)
+                    {
+                        Debug.Log($"BotProgress t={Time.time-start:F1} tracking={tracking} shots={shots} " +
+                            BuildDetailedBotTelemetry(room));
+                        nextSummary += 20f;
+                    }
+                    foreach (var p in GetPlayers(room))
+                    {
+                        if (!GetPlayerField<bool>(p,"isBot")) continue;
+                        var root = GetPlayerField<Component>(p, "playerRoot");
+                        if (!root || IsDead(root)) continue;
+                        var brain = GetComponentField(root, "botBrain");
+                        var nav = GetComponentField(brain, "navigator");
+                        var mover = GetComponentField(root,"objectMover");
+                        var input = (Vector2)nav.GetType().GetProperty("CurrentMovementInput").GetValue(nav);
+                        int id = root.GetInstanceID();
+                        var combat = GetPrivateField<object>(brain, "_combatController");
+                        var state = GetPrivateField<object>(combat, "_state");
+                        if (GetBoolProperty(state, "TargetIsDirectlySpotted"))
+                        {
+                            tracking++;
+                            var engagement = GetPrivateField<object>(combat, "_engagementController");
+                            if (GetPrivateField<object>(engagement, "_phase").ToString() == "ReadyToFire") ready++;
+                            var selector = GetPrivateField<object>(combat, "_tacticSelector");
+                            var positions = GetPrivateField<object>(selector, "_firingPositions");
+                            if (GetPrivateField<bool>(positions, "_hasGoal"))
+                            {
+                                tacticalMoves++;
+                                repositioned.Add(id);
+                            }
+                        }
+                        Vector3 pos = mover.transform.position;
+                        if (!startPositions.TryGetValue(id,out var initial)) startPositions.Add(id,pos);
+                        else if (Vector3.Distance(initial,pos) > 15) moved.Add(id);
+                        samples++;
+                        if (Mathf.Abs(input.x) > .2f)
+                        {
+                            if (turns.TryGetValue(id, out var previous) && previous.sign * input.x < 0 && Time.time - previous.time < .8f)
+                            {
+                                changes++;
+                                if (Mathf.Abs(input.y) < .1f) pivots++;
+                            }
+                            turns[id] = (Time.time,input.x);
+                        }
+                        if (!GetCurrentTargetRoot(brain) && input.y > .2f && GetDesiredTravelDirection(nav, out var travel))
+                        {
+                            travelling++;
+                            var turret = GetComponentField(root,"robotHullRotation");
+                            if (Vector3.Angle(turret.transform.forward, travel) > 55f) facingAway++;
+                        }
+                    }
+                }
+            }
+            finally
+            {
+                shot.GetRemoveMethod(true).Invoke(null, new object[]{observe});
+            }
+            Debug.Log($"BotMetrics samples={samples} moved={moved.Count} turns={changes} pivotReversals={pivots} idleAway={facingAway}/{travelling} shots={shots} early={early} worstExcess={worst:F5}");
+            Debug.Log($"BotDecisions tracking={tracking} settled={ready} seekingLane={tacticalMoves} repositioned={repositioned.Count}");
+            Assert.GreaterOrEqual(moved.Count, 10);
+            Assert.Positive(shots);
+            Assert.Zero(early, "A bot exceeded the stationary or tracking dispersion bound");
+        }
+
+        private IEnumerator MeasureBattle(Component controller, Type type, object room)
+        {
+
+            int previousQuality=QualitySettings.GetQualityLevel();
+            int previousSync=QualitySettings.vSyncCount;
+            int previousLimit=Application.targetFrameRate;
+            var camera=type.GetField("testCamera").GetValue(controller) as Camera;
+            Assert.IsNotNull(camera);
+            Assert.IsTrue(camera.isActiveAndEnabled);
+            var target=new RenderTexture(1920,1080,24);
+            var previousTarget=camera.targetTexture;
+            var times=new List<double>(6000);
+            var positions=new Dictionary<int,Vector3>();
+            var ammo=new Dictionary<int,int>();
+            int moved=0,shotsObserved=0;
+            var movedSet=new HashSet<int>();
+            System.IO.Directory.CreateDirectory("Logs/MapQuality");
+            try
+            {
+                QualitySettings.SetQualityLevel(2,true);
+                QualitySettings.vSyncCount=0;
+                Application.targetFrameRate=-1;
+                camera.targetTexture=target;
+                yield return new WaitForSecondsRealtime(4);
+                // The local host uses a separate camera. Use the Map preset including
+                // temporal history and sharpening, then warm up before sampling.
+                var graphics = GameObject.Find("PostProcess").GetComponent("MapGraphicsQuality");
+                var destination = camera.GetComponent("UniversalAdditionalCameraData");
+                Assert.IsNotNull(graphics);
+                Assert.IsNotNull(destination);
+                InvokePrivate(graphics, "ApplyCameraQuality", destination);
+                Assert.AreEqual("TemporalAntiAliasing", destination.GetType().GetProperty("antialiasing").GetValue(destination).ToString());
+                yield return new WaitForSecondsRealtime(2);
+                Debug.Log("MapBattle active scene="+SceneManager.GetActiveScene().name+" camera="+camera.name);
+                double start=Time.realtimeSinceStartupAsDouble, last=start, nextSample=start;
+                while(Time.realtimeSinceStartupAsDouble-start<90 && HasLiveBotsOnBothTeams(room))
+                {
+                    yield return null;
+                    double now=Time.realtimeSinceStartupAsDouble;
+                    times.Add((now-last)*1000);
+                    last=now;
+                    if(now<nextSample)continue;
+                    nextSample=now+1;
+                    foreach(var item in GetPlayers(room))
+                    {
+                        if(!GetPlayerField<bool>(item,"isBot"))continue;
+                        var root=GetPlayerField<Component>(item,"playerRoot");
+                        if(!root || IsDead(root))continue;
+                        int id=root.GetInstanceID();
+                        var mover=GetComponentField(root,"objectMover");
+                        var pos=mover?mover.transform.position:root.transform.position;
+                        if(positions.TryGetValue(id,out var lastPos) && Vector3.Distance(lastPos,pos)>.1f)
+                            movedSet.Add(id);
+                        positions[id]=pos;
+                        int rounds=GetIntProperty(GetComponentField(root,"weaponReloadController"),"ServerAmmoLeft");
+                        if(ammo.TryGetValue(id,out int before) && rounds<before)
+                            shotsObserved+=before-rounds;
+                        ammo[id]=rounds;
+                    }
+                    moved=movedSet.Count;
+                    if((int)(now-start)%15==0)
+                        Debug.Log(BuildDetailedBotTelemetry(room));
+                }
+                Assert.Greater(times.Count,60);
+                times.Sort();
+                double elapsed=last-start;
+                Debug.Log($"MapBattleBench {SystemInfo.graphicsDeviceName} 1920x1080 robots=20 moved={moved} shots={shotsObserved} frames={times.Count} fps={times.Count/elapsed:F1} p95ms={times[(int)(times.Count*.95)]:F2} p99ms={times[(int)(times.Count*.99)]:F2} maxms={times[times.Count-1]:F2}");
+                var prev=RenderTexture.active;
+                var tex=new Texture2D(1920,1080,TextureFormat.RGB24,false);
+                RenderTexture.active=target;
+                tex.ReadPixels(new Rect(0,0,1920,1080),0,0);
+                RenderTexture.active=prev;
+                System.IO.File.WriteAllBytes("Logs/MapQuality/high-live-battle.png",tex.EncodeToPNG());
+                UnityEngine.Object.Destroy(tex);
+                Assert.Greater(moved,0,"No bot movement observed");
+                Assert.Greater(shotsObserved,0,"No ammunition use observed during live battle");
+            }
+            finally
+            {
+                camera.targetTexture=previousTarget;
+                UnityEngine.Object.Destroy(target);
+                QualitySettings.SetQualityLevel(previousQuality,true);
+                QualitySettings.vSyncCount=previousSync;
+                Application.targetFrameRate=previousLimit;
+            }
+        }
+
+        [UnityTearDown]
+        public IEnumerator CleanupBenchmarkScene()
+        {
+            if(!_benchmarkSceneCreated)yield break;
+            var emptyScene = SceneManager.CreateScene("MapBenchmarkCleanup");
+            var benchmarkScene = SceneManager.GetSceneByPath(BenchmarkScene);
+            SceneManager.SetActiveScene(emptyScene);
+            // The test host is persistent. Let the scene controller stop its two
+            // transports before releasing this fixture's FishNet instance.
+            Component host = GetComponentField(_battleController, "networkManager");
+            if (benchmarkScene.isLoaded)
+            {
+                var kill = Type.GetType("DG.Tweening.DOTween, DOTween")?.GetMethod("Kill",
+                    new[] {typeof(object), typeof(bool)});
+                if (kill != null)
+                {
+                    foreach (var root in benchmarkScene.GetRootGameObjects())
+                    {
+                        foreach (var group in root.GetComponentsInChildren<CanvasGroup>(true))
+                        {
+                            kill.Invoke(null, new object[] {group, false});
+                        }
+                    }
+                }
+                yield return SceneManager.UnloadSceneAsync(benchmarkScene);
+            }
+            yield return null;
+            if (host && host.gameObject.scene.name == "DontDestroyOnLoad")
+            {
+                UnityEngine.Object.Destroy(host.gameObject);
+                yield return null;
+            }
+            _battleController = null;
+            UnityEditor.AssetDatabase.DeleteAsset(BenchmarkScene);
+            UnityEditor.AssetDatabase.DeleteAsset(BenchmarkDirectory);
+            _benchmarkSceneCreated=false;
+        }
+#endif
+
         [UnityTest]
         [Category("Integration")]
         [Timeout(360000)]

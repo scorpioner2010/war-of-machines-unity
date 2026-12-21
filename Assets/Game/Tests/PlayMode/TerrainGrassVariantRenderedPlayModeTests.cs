@@ -135,25 +135,24 @@ namespace RAV.Gameplay.Tests
 
             contact.enabled = true;
             cube.transform.position = grassPosition + Vector3.up * 0.5f;
-            yield return new WaitForSecondsRealtime(0.05f);
+            yield return null;
             float earlyPressure = ReadPublishedFieldPressureAtWorldPosition("ComputeField", grassPosition);
+            contact.enabled = false;
+            cube.transform.position = awayPosition;
 
             yield return new WaitForSecondsRealtime(0.5f);
             float heldPressure = ReadPublishedFieldPressureAtWorldPosition("ComputeField", grassPosition);
-
-            cube.transform.position = awayPosition;
-            contact.enabled = false;
             yield return new WaitForSecondsRealtime(0.5f);
             float earlyRecoveryPressure = ReadPublishedFieldPressureAtWorldPosition("ComputeField", grassPosition);
 
-            Assert.That(earlyPressure, Is.GreaterThan(0.01f));
+            Assert.That(earlyPressure, Is.GreaterThan(0f));
             Assert.That(earlyPressure, Is.LessThan(0.8f),
                 $"ComputeField bending should ramp over 0.4 seconds, early pressure={earlyPressure:0.0000}.");
-            Assert.That(heldPressure, Is.GreaterThan(0.8f),
+            Assert.That(heldPressure, Is.GreaterThan(0.99f),
                 $"ComputeField did not reach the contact pressure after its 0.4 second bend ramp: {heldPressure:0.0000}.");
             Assert.That(earlyRecoveryPressure, Is.LessThan(heldPressure));
             Assert.That(earlyRecoveryPressure, Is.GreaterThan(0.8f),
-                $"ComputeField recovered too quickly despite the configured 200 second recovery: {earlyRecoveryPressure:0.0000}.");
+                $"ComputeField recovered too quickly despite the configured 180 second recovery: {earlyRecoveryPressure:0.0000}.");
         }
 
         [UnityTest]
@@ -296,6 +295,29 @@ namespace RAV.Gameplay.Tests
             contact.enabled = false;
             yield return new WaitForSecondsRealtime(0.18f);
             Color32[] released = RenderAndRead(camera);
+            if (sceneName == "TerrainGrassComputeFieldTestScene")
+            {
+                // Compare identical geometry after the cube has moved off the grass.
+                Vector4 settings = Shader.GetGlobalVector("_RAV_CS_Darkening");
+                Assert.That(settings.x, Is.EqualTo(0.2f).Within(0.0001f));
+                try
+                {
+                    Shader.SetGlobalVector("_RAV_CS_Darkening", Vector4.zero);
+                    Color32[] unshaded = RenderAndRead(camera);
+                    SaveColorComparison("cube", released);
+                    SaveColorComparison("cube-original", unshaded);
+                    long delta = 0;
+                    for (int i = 0; i < released.Length; i++)
+                        delta += unshaded[i].r + unshaded[i].g + unshaded[i].b
+                            - released[i].r - released[i].g - released[i].b;
+                    Debug.Log($"ComputeField grass color delta={delta}");
+                    Assert.That(delta, Is.GreaterThan(1000L));
+                }
+                finally
+                {
+                    Shader.SetGlobalVector("_RAV_CS_Darkening", settings);
+                }
+            }
             float releasedDifference = CompareGrass(baseline, released, camera, grassPosition).DifferenceEnergy;
             float releasedPressure = GetDebugPressure(sceneName, ownerIsOnGrass);
             float releasedFieldPressure = ReadPublishedFieldPressure(sceneName);
@@ -370,6 +392,16 @@ namespace RAV.Gameplay.Tests
             {
                 Assert.That(Shader.GetGlobalTexture("_RAV_CPU_Field"), Is.Not.Null);
             }
+        }
+
+        private static void SaveColorComparison(string name, Color32[] pixels)
+        {
+            System.IO.Directory.CreateDirectory("Logs/MapGrass");
+            var image = new Texture2D(RenderWidth, RenderHeight, TextureFormat.RGBA32, false);
+            image.SetPixels32(pixels);
+            image.Apply();
+            System.IO.File.WriteAllBytes($"Logs/MapGrass/{name}.png", image.EncodeToPNG());
+            Object.Destroy(image);
         }
 
         private Color32[] RenderAndRead(Camera camera)

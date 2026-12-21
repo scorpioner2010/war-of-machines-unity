@@ -1,6 +1,8 @@
 using RAV.Scripts.Networking.Lobby;
 using RAV.Scripts.UI.HUD;
+using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace RAV.Scripts.Gameplay.Robots
 {
@@ -10,6 +12,7 @@ namespace RAV.Scripts.Gameplay.Robots
         public VehicleRoot vehicleRoot;
         public Renderer[] visualRenderers = System.Array.Empty<Renderer>();
 
+        private readonly List<(Renderer mesh, ShadowCastingMode original)> _scopedGun = new();
         private bool _refreshRequested = true;
         private bool _clientStarted;
         private bool _hasAppliedVisibility;
@@ -22,10 +25,53 @@ namespace RAV.Scripts.Gameplay.Robots
         private MatchTeam _localPlayerTeam = MatchTeam.None;
 
         public bool IsVisible => _hasAppliedVisibility && _isVisible;
+        public bool CanShowGroundEffects => !_serverVisualsHidden && (!_clientStarted || IsVisible);
         public bool ServerVisualsHidden => _serverVisualsHidden;
+
+        internal void SetScopedGunHidden(bool hidden)
+        {
+            if (!hidden)
+            {
+                foreach (var entry in _scopedGun)
+                {
+                    if (entry.mesh != null)
+                    {
+                        entry.mesh.shadowCastingMode = entry.original;
+                    }
+                }
+                _scopedGun.Clear();
+                return;
+            }
+
+            if (_scopedGun.Count != 0 || vehicleRoot == null || vehicleRoot.weaponAimAtCamera == null ||
+                visualRenderers == null)
+            {
+                return;
+            }
+
+            Transform gun = vehicleRoot.weaponAimAtCamera.gun;
+            if (gun == null)
+            {
+                return;
+            }
+
+            // Use authored vehicle meshes only. Keep the muzzle, FX and collision hierarchy live.
+            foreach (Renderer mesh in visualRenderers)
+            {
+                if ((mesh is MeshRenderer || mesh is SkinnedMeshRenderer) && mesh != null && mesh.transform.IsChildOf(gun))
+                {
+                    _scopedGun.Add((mesh, mesh.shadowCastingMode));
+                    mesh.shadowCastingMode = ShadowCastingMode.ShadowsOnly;
+                }
+            }
+        }
 
         public void SetVehicleRoot(VehicleRoot root)
         {
+            if (vehicleRoot != root)
+            {
+                SetScopedGunHidden(false);
+            }
             vehicleRoot = root;
             VehicleColliderRegistry.RegisterRenderers(vehicleRoot, visualRenderers);
             _refreshRequested = true;
@@ -52,6 +98,7 @@ namespace RAV.Scripts.Gameplay.Robots
 
         public bool ReleaseRenderersForDeath()
         {
+            SetScopedGunHidden(false);
             bool visibleAtDeath = !_clientStarted || !_hasAppliedVisibility || _isVisible;
             _refreshRequested = false;
             _hasAppliedVisibility = true;
@@ -163,7 +210,8 @@ namespace RAV.Scripts.Gameplay.Robots
 
         private void HandleVisibilityChanged()
         {
-            _refreshRequested = true;
+            // A snapshot can arrive after this component's Update but before rendering.
+            RefreshVisibility();
         }
 
         private void HandleLocalPlayerVehicleChanged(VehicleRoot localPlayer)
@@ -215,26 +263,9 @@ namespace RAV.Scripts.Gameplay.Robots
                 return;
             }
 
-            if (!MatchTeamUtility.IsAssigned(_localPlayerTeam))
-            {
-                ApplyVisibility(false);
-                return;
-            }
-
-            if (vehicleRoot.characterInit == null)
-            {
-                ApplyVisibility(false);
-                return;
-            }
-
-            MatchTeam targetTeam = vehicleRoot.characterInit.Team.Value;
-            if (!MatchTeamUtility.IsAssigned(targetTeam))
-            {
-                ApplyVisibility(false);
-                return;
-            }
-
-            if (MatchTeamUtility.AreSameAssignedTeam(_localPlayerTeam, targetTeam))
+            // Team SyncVars and the recipient-specific snapshot can arrive in either order.
+            if (vehicleRoot.characterInit != null &&
+                MatchTeamUtility.AreSameAssignedTeam(_localPlayerTeam, vehicleRoot.characterInit.Team.Value))
             {
                 ApplyVisibility(true);
                 return;
@@ -246,7 +277,8 @@ namespace RAV.Scripts.Gameplay.Robots
             bool visible = GameplayMapVisibilityState.TryGetRelation(
                                objectId,
                                out MapVehicleVisibilityRelation relation)
-                           && relation == MapVehicleVisibilityRelation.Enemy;
+                           && (relation == MapVehicleVisibilityRelation.Enemy ||
+                               relation == MapVehicleVisibilityRelation.Ally);
             ApplyVisibility(visible);
         }
 

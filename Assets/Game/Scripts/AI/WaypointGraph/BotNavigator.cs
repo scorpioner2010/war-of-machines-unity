@@ -3,6 +3,7 @@ using RAV.Scripts.Diagnostics;
 using RAV.Scripts.Gameplay.Robots;
 using RAV.Scripts.Networking.Lobby;
 using RAV.Scripts.Server;
+using RAV.Scripts.World.Spawns;
 using UnityEngine;
 using LobbyPlayer = RAV.Scripts.Networking.Lobby.Player;
 
@@ -52,6 +53,8 @@ namespace RAV.Scripts.AI.WaypointGraph
         private float _nextFallbackInputChangeTime;
         private float _nextProximityScanTime;
         private float _smoothedTurnInput;
+        private float _lastTurnSign;
+        private float _lastTurnTime;
         private float _lastSteeringSampleTime;
         private float _turnBias = 1f;
         private Vector3 _desiredTravelDirection;
@@ -66,6 +69,9 @@ namespace RAV.Scripts.AI.WaypointGraph
         private bool _isUnsticking;
         private bool _isInitialized;
         private bool _movementSuppressed;
+        private bool _opening;
+        private int _openingAttempts;
+        private Vector3 _openingGoal;
 
         public Vector2 CurrentMovementInput { get; private set; }
 
@@ -82,6 +88,10 @@ namespace RAV.Scripts.AI.WaypointGraph
             _pathfinder = graph != null ? new WaypointAStarPathfinder(graph) : null;
             _inputReceiver = vehicleRoot != null ? vehicleRoot.inputManager as IBotInputReceiver : null;
             _isInitialized = true;
+            enabled = true;
+            _isUnsticking = false;
+            ClearPath();
+            ClearDesiredTravelDirection();
 
             float now = Time.time;
             BotWanderSettings settings = ServerSettings.GetBotWander();
@@ -94,6 +104,22 @@ namespace RAV.Scripts.AI.WaypointGraph
             CurrentMovementInput = Vector2.zero;
             InitializeExplorationMemory();
             _lastProgressPosition = GetMovePosition();
+            _opening = false;
+            _openingAttempts = 0;
+            if (_vehicleRoot && _graph && _graph.IsBuilt && settings.exploreUnvisitedNodes &&
+                MatchSpawnOrientationResolver.TryGetMapCenter(_vehicleRoot.gameObject.scene, out var center))
+            {
+                // Spread both teams across the map's middle without reading enemy positions.
+                Vector3 advance = Vector3.ProjectOnPlane(center - _lastProgressPosition, Vector3.up);
+                if (advance.sqrMagnitude > 80f * 80f)
+                {
+                    float width = Mathf.Min(65f, advance.magnitude * .28f);
+                    int slot = _vehicleRoot.networkObject ? _vehicleRoot.networkObject.ObjectId % 7 : 3;
+                    Vector3 flank = Vector3.Cross(Vector3.up, advance.normalized);
+                    _openingGoal = center + flank * ((slot - 3) * width / 3f) + advance.normalized * 18f;
+                    _opening = true;
+                }
+            }
         }
 
         public void SetTarget(Transform newTarget)
@@ -109,6 +135,7 @@ namespace RAV.Scripts.AI.WaypointGraph
 
         public void SetTargetPosition(Vector3 position)
         {
+            _opening = false;
             target = null;
             _targetPosition = position;
             _hasExplicitPositionTarget = true;
@@ -125,8 +152,13 @@ namespace RAV.Scripts.AI.WaypointGraph
             _targetPosition = position;
             _hasExplicitPositionTarget = true;
             _hasExplicitTarget = true;
-            ClearPath();
-            _nextRepathTime = 0f;
+            // Moving targets can be updated every combat tick. Keep following the
+            // current route until the goal has actually moved out of its corridor.
+            if (_path.Count > 0 && HasTargetMovedEnough(ServerSettings.GetBotWander()))
+            {
+                ClearPath();
+                _nextRepathTime = 0f;
+            }
         }
 
         public void SetMovementSuppressed(bool suppressed)
@@ -172,6 +204,7 @@ namespace RAV.Scripts.AI.WaypointGraph
 
         public void Stop()
         {
+            _isInitialized = false;
             _movementSuppressed = false;
             _isPivotTurning = false;
             ResetSteeringSmoothing();
@@ -198,15 +231,10 @@ namespace RAV.Scripts.AI.WaypointGraph
 
                 float now = Time.time;
                 BotWanderSettings settings = ServerSettings.GetBotWander();
-                RefreshProximityAvoidance(GetMovePosition(), settings, now);
-
                 if (_movementSuppressed)
                 {
-                    if (!TryApplyProximityEscape(settings))
-                    {
-                        ApplyInput(0f, 0f);
-                    }
-
+                    // A firing hold must not be broken by a passing robot or debris.
+                    ApplyInput(0f, 0f);
                     return;
                 }
 
@@ -255,7 +283,7 @@ namespace RAV.Scripts.AI.WaypointGraph
                     ClearPath();
                 }
 
-                if (_path.Count == 0 || _pathIndex >= _path.Count)
+                if (_path.Count == 0 || (!_hasExplicitTarget && _pathIndex >= _path.Count))
                 {
                     using (ProfileScope.Measure("Server.BotNavigator.Repath", DiagnosticsCategories.Ai))
                     {
@@ -286,7 +314,7 @@ namespace RAV.Scripts.AI.WaypointGraph
 
             int startNodeId = _graph.FindNearestNode(GetMovePosition());
             int goalNodeId = _hasExplicitTarget
-                ? _graph.FindNearestNode(_targetPosition)
+                ? _graph.FindNearestReachableNode(_targetPosition, startNodeId)
                 : PickRandomDestinationNode(startNodeId, settings);
 
             if (startNodeId < 0 || goalNodeId < 0)
@@ -305,20 +333,36 @@ namespace RAV.Scripts.AI.WaypointGraph
 
             _destinationNodeId = goalNodeId;
             _pathTargetPosition = _hasExplicitTarget ? _targetPosition : _graph.GetNodePosition(goalNodeId);
-            _pathIndex = _path.Count > 1 ? 1 : 0;
+            _pathIndex = _path.Count > 1 || _hasExplicitTarget ? 1 : 0;
         }
 
         private bool HasTargetMovedEnough(BotWanderSettings settings)
         {
             Vector3 moved = _targetPosition - _pathTargetPosition;
             moved.y = 0f;
-            float targetRepathDistance = GetScaledWorldDistance(settings.targetRepathDistance);
+            float targetRepathDistance = settings.targetRepathDistance;
             return moved.sqrMagnitude >= targetRepathDistance * targetRepathDistance;
         }
 
         private int PickRandomDestinationNode(int startNodeId, BotWanderSettings settings)
         {
+            if (_opening && startNodeId >= 0)
+            {
+                // A short reverse at spawn should not discard the opening objective.
+                var advance = Vector3.ProjectOnPlane(_openingGoal - GetMovePosition(), Vector3.up);
+                if (advance.sqrMagnitude > 25f * 25f && _openingAttempts < 4)
+                {
+                    float lateral = _openingAttempts == 0 ? 0f : _turnBias * (12f + 8f * _openingAttempts);
+                    _openingAttempts++;
+                    var goal = _openingGoal + Vector3.Cross(Vector3.up, advance.normalized) * lateral;
+                    int destination = _graph.FindNearestReachableNode(goal, startNodeId);
+                    if (destination >= 0 && destination != startNodeId) return destination;
+                }
+                _opening = false;
+            }
             int fallbackNodeId = _graph.GetRandomNodeId();
+            if (!_graph.AreConnected(startNodeId, fallbackNodeId))
+                fallbackNodeId = _graph.FindNearestReachableNode(_graph.GetNodePosition(fallbackNodeId), startNodeId);
             if (startNodeId < 0 || !settings.exploreUnvisitedNodes || _nodeVisitCounts.Length != _graph.NodeCount)
             {
                 return fallbackNodeId;
@@ -374,7 +418,7 @@ namespace RAV.Scripts.AI.WaypointGraph
             float bestScore = float.PositiveInfinity;
             for (int nodeId = 0; nodeId < _graph.NodeCount; nodeId++)
             {
-                if (nodeId == startNodeId)
+                if (nodeId == startNodeId || !_graph.AreConnected(startNodeId, nodeId))
                 {
                     continue;
                 }
@@ -446,6 +490,7 @@ namespace RAV.Scripts.AI.WaypointGraph
                 return;
             }
 
+            AdvanceAlongClearCorridor(position);
             Vector3 waypointPosition = _graph.GetNodePosition(_path[_pathIndex]);
             Vector3 toWaypoint = waypointPosition - position;
             toWaypoint.y = 0f;
@@ -457,21 +502,59 @@ namespace RAV.Scripts.AI.WaypointGraph
                 return;
             }
 
-            Vector3 desiredDirection = toWaypoint / waypointDistance;
-            RefreshProximityAvoidance(position, settings, now);
-
-            Vector3 dynamicAvoidance = CalculateDynamicAvoidance(position, settings);
-            Vector3 adjustedDirection = desiredDirection
-                                      + dynamicAvoidance * settings.dynamicAvoidanceWeight
-                                      + _proximityAvoidance * settings.proximityAvoidanceWeight;
-            adjustedDirection.y = 0f;
-            if (adjustedDirection.sqrMagnitude > 0.0001f)
+            Vector3 direction = toWaypoint / waypointDistance;
+            // Look into the next edge on gentle bends without cutting blind corners.
+            if (_pathIndex + 1 < _path.Count && waypointDistance < settings.waypointApproachSlowDistance)
             {
-                desiredDirection = adjustedDirection.normalized;
+                Vector3 next = _graph.GetNodePosition(_path[_pathIndex + 1]) - waypointPosition;
+                next.y = 0f;
+                next.Normalize();
+                if (Vector3.Dot(direction, next) > 0.5f)
+                {
+                    float blend = Mathf.InverseLerp(settings.waypointApproachSlowDistance,
+                        settings.waypointReachDistance, waypointDistance);
+                    direction = Vector3.Lerp(direction, next, blend * 0.5f).normalized;
+                    // Preserve cruising speed between closely spaced nodes on the same run.
+                    waypointDistance += Vector3.Distance(waypointPosition, _graph.GetNodePosition(_path[_pathIndex + 1]));
+                }
             }
 
-            SetDesiredTravelDirection(desiredDirection);
-            ApplyDirectionInput(desiredDirection, waypointDistance, settings);
+            FollowRoute(position, direction, waypointDistance, settings);
+        }
+
+        private void AdvanceAlongClearCorridor(Vector3 position)
+        {
+            var mover = _vehicleRoot.objectMover;
+            if (!mover || !mover.controller || !mover.controller.enabled) return;
+            var body = mover.controller;
+            float radius = body.radius * Mathf.Abs(body.transform.lossyScale.x);
+            position.y = body.bounds.min.y;
+            // Never shortcut across a ridge or through a corner narrower than the chassis.
+            int last = Mathf.Min(_path.Count - 1, _pathIndex + 6);
+            for (int i = last; i > _pathIndex; i--)
+            {
+                Vector3 goal = _graph.GetNodePosition(_path[i]);
+                Vector3 delta = goal - position;
+                if (delta.sqrMagnitude > 26f * 26f || delta.sqrMagnitude < 4f) continue;
+                bool followsGround = true;
+                for (int j = _pathIndex; j < i; j++)
+                {
+                    Vector3 node = _graph.GetNodePosition(_path[j]);
+                    float t = Mathf.Clamp01(Vector3.Dot(node - position, delta) / delta.sqrMagnitude);
+                    Vector3 error = node - (position + delta * t);
+                    if (Mathf.Abs(error.y) > 1.6f || error.sqrMagnitude > 6f * 6f)
+                    {
+                        followsGround = false;
+                        break;
+                    }
+                }
+                if (!followsGround) continue;
+                var lift = Vector3.up * radius;
+                if (Physics.CheckCapsule(position + lift, goal + lift, radius, 1 << 8, QueryTriggerInteraction.Ignore))
+                    continue;
+                _pathIndex = i;
+                return;
+            }
         }
 
         private bool TryFollowExplicitTargetPosition(Vector3 position, BotWanderSettings settings)
@@ -484,7 +567,7 @@ namespace RAV.Scripts.AI.WaypointGraph
             Vector3 toTarget = _targetPosition - position;
             toTarget.y = 0f;
             float targetDistance = toTarget.magnitude;
-            float waypointReachDistance = GetScaledWorldDistance(settings.waypointReachDistance);
+            float waypointReachDistance = settings.waypointReachDistance;
             if (targetDistance <= Mathf.Max(waypointReachDistance, 0.05f))
             {
                 ClearDesiredTravelDirection();
@@ -492,27 +575,37 @@ namespace RAV.Scripts.AI.WaypointGraph
                 return true;
             }
 
-            Vector3 desiredDirection = toTarget / targetDistance;
-            RefreshProximityAvoidance(position, settings, Time.time);
-            Vector3 dynamicAvoidance = CalculateDynamicAvoidance(position, settings);
-            Vector3 adjustedDirection = desiredDirection
-                                      + dynamicAvoidance * settings.dynamicAvoidanceWeight
-                                      + _proximityAvoidance * settings.proximityAvoidanceWeight;
-            adjustedDirection.y = 0f;
-            if (adjustedDirection.sqrMagnitude > 0.0001f)
-            {
-                desiredDirection = adjustedDirection.normalized;
-            }
-
-            SetDesiredTravelDirection(desiredDirection);
-            ApplyDirectionInput(desiredDirection, targetDistance, settings);
+            FollowRoute(position, toTarget / targetDistance, targetDistance, settings);
             return true;
+        }
+
+        private void FollowRoute(Vector3 position, Vector3 route, float distance, BotWanderSettings settings)
+        {
+            // The turret follows the route, not short-lived collision corrections.
+            SetDesiredTravelDirection(route);
+            RefreshProximityAvoidance(position, settings, Time.time);
+            Vector3 avoidance = CalculateDynamicAvoidance(position, settings) * settings.dynamicAvoidanceWeight
+                                + _proximityAvoidance * settings.proximityAvoidanceWeight;
+            ApplyDirectionInput(SteerAroundObstacles(route, avoidance), distance, settings);
+        }
+
+        private static Vector3 SteerAroundObstacles(Vector3 route, Vector3 avoidance)
+        {
+            // A local obstacle must never reverse the destination or force a U-turn.
+            Vector3 lateral = avoidance - route * Vector3.Dot(route, avoidance);
+            return (route + Vector3.ClampMagnitude(lateral, 0.8f)).normalized;
         }
 
         private void AdvancePathIndex(Vector3 position, BotWanderSettings settings)
         {
-            float waypointReachDistance = GetScaledWorldDistance(settings.waypointReachDistance);
-            float waypointPassDistance = GetScaledWorldDistance(settings.waypointPassDistance);
+            // Graph distances are authored in world metres, independent of vehicle scale.
+            float waypointReachDistance = settings.waypointReachDistance;
+            float waypointPassDistance = settings.waypointPassDistance;
+            if (_vehicleRoot != null && _vehicleRoot.objectMover != null)
+            {
+                float step = Mathf.Abs(_vehicleRoot.objectMover.CurrentForwardSpeed) * settings.thinkInterval;
+                waypointPassDistance = Mathf.Max(waypointPassDistance, step);
+            }
             float reachDistanceSqr = waypointReachDistance * waypointReachDistance;
             float passDistance = Mathf.Max(waypointReachDistance, waypointPassDistance);
             float passDistanceSqr = passDistance * passDistance;
@@ -614,7 +707,8 @@ namespace RAV.Scripts.AI.WaypointGraph
             for (int i = 0; i < players.Count; i++)
             {
                 LobbyPlayer player = players[i];
-                if (player == null || player.playerRoot == null || player.playerRoot == _vehicleRoot)
+                if (player == null || player.playerRoot == null || player.playerRoot == _vehicleRoot
+                    || player.leftBattle || (player.playerRoot.health != null && player.playerRoot.health.IsDead))
                 {
                     continue;
                 }
@@ -640,7 +734,7 @@ namespace RAV.Scripts.AI.WaypointGraph
                 return Vector3.zero;
             }
 
-            return avoidance.normalized;
+            return Vector3.ClampMagnitude(avoidance, 1f);
         }
 
         private bool TryStartUnstick(BotWanderSettings settings, float now)
@@ -661,7 +755,7 @@ namespace RAV.Scripts.AI.WaypointGraph
             _lastProgressPosition = position;
             _lastProgressYaw = currentYaw;
 
-            float stuckDistance = GetScaledWorldDistance(settings.stuckDistance);
+            float stuckDistance = settings.stuckDistance;
             float stuckDistanceSqr = stuckDistance * stuckDistance;
             if (moved.sqrMagnitude >= stuckDistanceSqr
                 || HasTurnProgress(yawDelta, MinimumPivotProgressDegrees))
@@ -673,7 +767,7 @@ namespace RAV.Scripts.AI.WaypointGraph
             _unstickUntilTime = now + settings.unstickDuration;
             _turnBias = -_turnBias;
             ClearPath();
-            SetDesiredTravelDirection(BuildInputTravelDirection(settings.unstickReverseInput, _turnBias * settings.unstickTurnInput));
+            // Keep the route heading during a short reverse instead of swinging the turret aft.
             ApplyInput(settings.unstickReverseInput, _turnBias * settings.unstickTurnInput);
             return true;
         }
@@ -706,10 +800,16 @@ namespace RAV.Scripts.AI.WaypointGraph
                 return;
             }
 
-            float angle = Vector3.SignedAngle(moveTransform.forward, desiredDirection, Vector3.up);
+            Vector3 forwardDirection = moveTransform.forward;
+            forwardDirection.y = 0f;
+            float angle = Vector3.SignedAngle(forwardDirection, desiredDirection, Vector3.up);
             float absAngle = Mathf.Abs(angle);
+            float yawRate = _vehicleRoot != null && _vehicleRoot.objectMover != null
+                ? _vehicleRoot.objectMover.CurrentTraverseSpeedDegPerSecond
+                : 0f;
+            float steeringAngle = StabilizeTurn(angle, yawRate, settings, Time.time);
             float desiredTurn = ResolveSteeringTurn(
-                angle,
+                steeringAngle,
                 settings.turnFullInputAngle,
                 settings.turnDeadZoneAngle);
             float turn = SmoothSteeringTurn(
@@ -741,8 +841,8 @@ namespace RAV.Scripts.AI.WaypointGraph
                 forward = settings.slowForwardInput;
             }
 
-            float waypointApproachSlowDistance = GetScaledWorldDistance(settings.waypointApproachSlowDistance);
-            float waypointReachDistance = GetScaledWorldDistance(settings.waypointReachDistance);
+            float waypointApproachSlowDistance = settings.waypointApproachSlowDistance;
+            float waypointReachDistance = settings.waypointReachDistance;
             if (forward > 0f
                 && waypointApproachSlowDistance > waypointReachDistance
                 && waypointDistance <= waypointApproachSlowDistance)
@@ -754,6 +854,29 @@ namespace RAV.Scripts.AI.WaypointGraph
             }
 
             ApplyInput(forward, turn);
+        }
+
+        private float StabilizeTurn(float angle, float yawRate, BotWanderSettings settings, float now)
+        {
+            // Keep the selected side across the signed-angle seam at +/-180 degrees.
+            float sinceTurn = now - _lastTurnTime;
+            if (_lastTurnSign != 0f && Mathf.Abs(angle) >= 155f && sinceTurn < 0.75f)
+                angle = _lastTurnSign * Mathf.Abs(angle);
+
+            // Release the steering key before inertia takes the chassis past the aim.
+            if (yawRate * angle > 0f)
+                angle = Mathf.MoveTowards(angle, 0f, Mathf.Min(12f, Mathf.Abs(yawRate) * settings.thinkInterval * 0.5f));
+
+            if (Mathf.Abs(angle) <= settings.turnDeadZoneAngle)
+                return 0f;
+
+            // Briefly coast through a sign change instead of immediately counter-steering.
+            if (_lastTurnSign * angle < 0f && sinceTurn < (_isPivotTurning ? 0.65f : 0.35f))
+                return 0f;
+
+            _lastTurnSign = Mathf.Sign(angle);
+            _lastTurnTime = now;
+            return angle;
         }
 
         private float GetSteeringDeltaTime(BotWanderSettings settings)
@@ -796,6 +919,8 @@ namespace RAV.Scripts.AI.WaypointGraph
         private void ResetSteeringSmoothing()
         {
             _smoothedTurnInput = 0f;
+            _lastTurnSign = 0f;
+            _lastTurnTime = 0f;
             _lastSteeringSampleTime = 0f;
         }
 
@@ -807,12 +932,11 @@ namespace RAV.Scripts.AI.WaypointGraph
                 Transform moveTransform = GetMoveTransform();
                 if (moveTransform != null)
                 {
-                    Vector3 desiredDirection = moveTransform.forward + _proximityAvoidance * settings.proximityAvoidanceWeight;
-                    desiredDirection.y = 0f;
-                    if (desiredDirection.sqrMagnitude > 0.0001f)
+                    Vector3 route = Vector3.ProjectOnPlane(moveTransform.forward, Vector3.up).normalized;
+                    if (route.sqrMagnitude > 0.0001f)
                     {
-                        desiredDirection.Normalize();
-                        SetDesiredTravelDirection(desiredDirection);
+                        Vector3 desiredDirection = SteerAroundObstacles(route, _proximityAvoidance * settings.proximityAvoidanceWeight);
+                        SetDesiredTravelDirection(route);
                         ApplyDirectionInput(desiredDirection, GetScaledWorldDistance(settings.proximityRayDistance), settings);
                         _nextFallbackInputChangeTime = now + Mathf.Min(0.35f, settings.proximityScanInterval);
                         return;
@@ -837,36 +961,9 @@ namespace RAV.Scripts.AI.WaypointGraph
                 turn = (Random.value < 0.5f ? -1f : 1f) * settings.strongTurnInput;
             }
 
-            SetDesiredTravelDirection(BuildInputTravelDirection(forward, turn));
+            SetDesiredTravelDirection(BuildInputTravelDirection(turn));
             ApplyInput(forward, turn);
             _nextFallbackInputChangeTime = now + Random.Range(settings.minMoveDuration, settings.maxMoveDuration);
-        }
-
-        private bool TryApplyProximityEscape(BotWanderSettings settings)
-        {
-            if (_proximityAvoidance.sqrMagnitude <= 0.0001f)
-            {
-                return false;
-            }
-
-            Transform moveTransform = GetMoveTransform();
-            if (moveTransform == null)
-            {
-                return false;
-            }
-
-            Vector3 desiredDirection = moveTransform.forward
-                                     + _proximityAvoidance * settings.proximityAvoidanceWeight;
-            desiredDirection.y = 0f;
-            if (desiredDirection.sqrMagnitude <= 0.0001f)
-            {
-                return false;
-            }
-
-            desiredDirection.Normalize();
-            SetDesiredTravelDirection(desiredDirection);
-            ApplyDirectionInput(desiredDirection, GetScaledWorldDistance(settings.proximityRayDistance), settings);
-            return true;
         }
 
         private void ApplyInput(float forward, float turn)
@@ -919,7 +1016,7 @@ namespace RAV.Scripts.AI.WaypointGraph
             return _vehicleRoot != null ? _vehicleRoot.transform : transform;
         }
 
-        private Vector3 BuildInputTravelDirection(float forward, float turn)
+        private Vector3 BuildInputTravelDirection(float turn)
         {
             Transform moveTransform = GetMoveTransform();
             if (moveTransform == null)
@@ -927,21 +1024,7 @@ namespace RAV.Scripts.AI.WaypointGraph
                 return Vector3.zero;
             }
 
-            Vector3 direction = Vector3.zero;
-            if (Mathf.Abs(forward) > 0.025f)
-            {
-                direction += moveTransform.forward * Mathf.Sign(forward);
-            }
-
-            if (Mathf.Abs(turn) > 0.025f)
-            {
-                direction += moveTransform.right * Mathf.Sign(turn) * 0.35f;
-            }
-
-            if (direction.sqrMagnitude <= 0.0001f)
-            {
-                direction = moveTransform.forward;
-            }
+            Vector3 direction = moveTransform.forward + moveTransform.right * turn * 0.35f;
 
             direction.y = 0f;
             if (direction.sqrMagnitude <= 0.0001f)
@@ -1032,6 +1115,14 @@ namespace RAV.Scripts.AI.WaypointGraph
             _nextProximityScanTime = now + Mathf.Max(0.1f, settings.proximityScanInterval);
             _proximityAvoidance = Vector3.zero;
             float rayDistance = GetScaledWorldDistance(settings.proximityRayDistance);
+            // React inside a few vehicle widths. Distant movers must not steer a local bend.
+            if (_vehicleRoot && _vehicleRoot.objectMover && _vehicleRoot.objectMover.controller)
+            {
+                var body = _vehicleRoot.objectMover.controller;
+                float radius = body.radius * Mathf.Abs(body.transform.lossyScale.x);
+                float reaction = Mathf.Abs(_vehicleRoot.objectMover.CurrentForwardSpeed) * settings.proximityScanInterval;
+                rayDistance = Mathf.Min(rayDistance, 4f * radius + reaction);
+            }
             float rayHeight = GetScaledWorldDistance(settings.proximityRayHeight);
             float rayVerticalSpacing = GetScaledWorldDistance(settings.proximityRayVerticalSpacing);
             if (_vehicleRoot == null
@@ -1070,6 +1161,9 @@ namespace RAV.Scripts.AI.WaypointGraph
                 }
 
                 direction.Normalize();
+                // Three heights cover one lane. Count the closest contact only.
+                float nearest = float.PositiveInfinity;
+                Vector3 laneAvoidance = Vector3.zero;
                 for (int heightIndex = 0; heightIndex < ProximityVerticalRayCount; heightIndex++)
                 {
                     float heightOffset = rayHeight
@@ -1080,13 +1174,15 @@ namespace RAV.Scripts.AI.WaypointGraph
                             direction,
                             rayDistance,
                             proximityMask,
-                            out VehicleRoot otherRoot,
+                            out _,
                             out Vector3 obstaclePosition,
                             out float hitDistance))
                     {
                         continue;
                     }
 
+                    if (hitDistance >= nearest) continue;
+                    nearest = hitDistance;
                     Vector3 away = position - obstaclePosition;
                     away.y = 0f;
                     if (away.sqrMagnitude <= 0.0001f)
@@ -1099,6 +1195,7 @@ namespace RAV.Scripts.AI.WaypointGraph
                     }
 
                     float strength = 1f - Mathf.Clamp01(hitDistance / rayDistance);
+                    strength *= strength;
                     float forwardDot = Vector3.Dot(forward, direction);
                     if (forwardDot > 0.25f)
                     {
@@ -1107,20 +1204,21 @@ namespace RAV.Scripts.AI.WaypointGraph
                         if (side.sqrMagnitude > 0.0001f)
                         {
                             side.Normalize();
-                            totalAvoidance += (side * _turnBias + away * 0.35f) * strength * (0.75f + forwardDot);
+                            laneAvoidance = (side * _turnBias + away * 0.35f) * strength * (0.75f + forwardDot);
                         }
                     }
                     else
                     {
-                        totalAvoidance += away * strength;
+                        laneAvoidance = away * strength;
                     }
                 }
+                totalAvoidance += laneAvoidance;
             }
 
             totalAvoidance.y = 0f;
             if (totalAvoidance.sqrMagnitude > 0.0001f)
             {
-                _proximityAvoidance = totalAvoidance.normalized;
+                _proximityAvoidance = Vector3.ClampMagnitude(totalAvoidance, 1f);
             }
         }
 

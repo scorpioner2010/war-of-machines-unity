@@ -85,8 +85,42 @@ namespace RAV.Scripts.Gameplay.Robots
         public event Action<VehicleRoot> SpectatorTargetChanged;
         public static event Action<CameraController> DeathSpectatorCameraChanged;
 
+        private void OnEnable()
+        {
+            if (_initialized && IsSniperModeActive)
+            {
+                SetScopedGun(true);
+            }
+        }
+
+        private void OnDisable()
+        {
+            SetScopedGun(false);
+        }
+
+        private void SetScopedGun(bool scoped)
+        {
+            if (vehicleRoot == null)
+            {
+                return;
+            }
+
+            if (vehicleRoot.clientVisibility != null)
+            {
+                vehicleRoot.clientVisibility.SetScopedGunHidden(scoped);
+            }
+            if (scoped && vehicleRoot.shooterNet != null)
+            {
+                vehicleRoot.shooterNet.ClearMuzzleFxForScope();
+            }
+        }
+
         public void SetVehicleRoot(VehicleRoot root)
         {
+            if (vehicleRoot != root)
+            {
+                SetScopedGun(false);
+            }
             if (vehicleRoot != null && vehicleRoot.health != null)
             {
                 vehicleRoot.health.OnClientDeath -= HandleClientDeath;
@@ -129,6 +163,7 @@ namespace RAV.Scripts.Gameplay.Robots
             BeginDiagnosticSession();
             _runtimeSettings = GameplayRuntimeSettingsProvider.Get();
             _cameraSync = CameraSync.In;
+            SetScopedGun(false);
             _sniperUiApplied = false;
 
             Vector3 angles = transform.eulerAngles;
@@ -1269,6 +1304,10 @@ namespace RAV.Scripts.Gameplay.Robots
                 ApplyCameraFov(GetFovForZoomStep(zoomStep), true);
             }
 
+            if (wasSniperStep != isSniperStep || immediate)
+            {
+                SetScopedGun(isSniperStep && isActiveAndEnabled);
+            }
             ApplySniperUi(isSniperStep, immediate);
 
             if (previousZoomStep != _currentZoomStep || immediate)

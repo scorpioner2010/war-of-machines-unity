@@ -36,39 +36,13 @@ namespace RAV.Scripts.Networking.Lobby
                 "match_id", serverRoom.matchId,
                 "participant_count", participants.Length);
 
-            if (serverRoom.matchId <= 0)
+            if (participants.Length > 0)
             {
-                (bool started, _, int matchId) = await MatchesManager.StartMatchAsDedicatedServer(
-                    serverRoom.selectedLocation,
-                    BuildMatchRoster(serverRoom));
-                if (started)
-                {
-                    serverRoom.matchId = matchId;
-                    GameplayRuntimeDiagnostics.RecordServer(
-                        "match_api_record_created",
-                        "room_id", serverRoom.roomId,
-                        "match_id", matchId);
-                }
-                else
-                {
-                    GameplayRuntimeDiagnostics.RecordServer(
-                        "match_api_record_create_failed",
-                        "room_id", serverRoom.roomId,
-                        "participant_count", participants.Length);
-                }
+                rewardItems = await MatchSettlement.Finish(serverRoom, participants, false);
             }
-
-            if (serverRoom.matchId > 0 && participants.Length > 0)
+            if (serverRoom == null)
             {
-                rewardItems = await LoadRewards(serverRoom.matchId, participants, serverRoom.GetApiToken());
-            }
-            else
-            {
-                GameplayRuntimeDiagnostics.RecordServer(
-                    "match_end_api_submission_skipped",
-                    "room_id", serverRoom.roomId,
-                    "match_id", serverRoom.matchId,
-                    "reason", serverRoom.matchId <= 0 ? "api_match_id_missing" : "no_participants");
+                return deliveries;
             }
 
             foreach (Player player in serverRoom.GetPlayers())
@@ -99,42 +73,7 @@ namespace RAV.Scripts.Networking.Lobby
             return deliveries;
         }
 
-        private static async UniTask<MatchParticipantView[]> LoadRewards(int matchId, ParticipantInput[] participants, string token)
-        {
-            (bool isSuccess, _, EndMatchResponse response) = await MatchesManager.EndMatchAsDedicatedServer(matchId, participants);
-
-            if (isSuccess && response != null && HasAuthoritativeRewards(response.participants, participants))
-            {
-                GameplayRuntimeDiagnostics.RecordServer(
-                    "match_rewards_received_from_end_api",
-                    "match_id", matchId,
-                    "participant_count", response.participants.Length);
-                return response.participants;
-            }
-
-            GameplayRuntimeDiagnostics.RecordServer(
-                "match_rewards_fallback_started",
-                "match_id", matchId,
-                "reason", !isSuccess ? "end_api_failed" : response == null ? "empty_end_response" : "rewards_not_authoritative");
-            (bool loaded, _, MatchParticipantView[] items) = await MatchesManager.GetParticipants(matchId, token);
-            if (loaded && HasAuthoritativeRewards(items, participants))
-            {
-                GameplayRuntimeDiagnostics.RecordServer(
-                    "match_rewards_fallback_completed",
-                    "match_id", matchId,
-                    "participant_count", items.Length);
-                return items;
-            }
-
-            GameplayRuntimeDiagnostics.RecordServer(
-                "match_rewards_unavailable",
-                "match_id", matchId,
-                "fallback_loaded", loaded,
-                "fallback_count", items?.Length ?? 0);
-            return Array.Empty<MatchParticipantView>();
-        }
-
-        private static MatchRosterInput[] BuildMatchRoster(ServerRoom serverRoom)
+        internal static MatchRosterInput[] BuildMatchRoster(ServerRoom serverRoom)
         {
             List<MatchRosterInput> roster = new List<MatchRosterInput>();
             foreach (Player player in serverRoom.GetPlayers())
@@ -174,7 +113,7 @@ namespace RAV.Scripts.Networking.Lobby
             };
         }
 
-        private static bool HasAuthoritativeRewards(MatchParticipantView[] rewards, ParticipantInput[] participants)
+        internal static bool HasAuthoritativeRewards(MatchParticipantView[] rewards, ParticipantInput[] participants)
         {
             if (rewards == null || participants == null || participants.Length == 0)
             {
@@ -208,7 +147,7 @@ namespace RAV.Scripts.Networking.Lobby
             return ServerPlayerSessions.GetConnectionByUserId(player.userId);
         }
 
-        private static ParticipantInput[] BuildParticipantInputs(ServerRoom serverRoom)
+        internal static ParticipantInput[] BuildParticipantInputs(ServerRoom serverRoom)
         {
             List<ParticipantInput> participants = new List<ParticipantInput>();
 

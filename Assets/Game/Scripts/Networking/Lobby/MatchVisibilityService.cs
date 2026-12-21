@@ -50,7 +50,10 @@ namespace RAV.Scripts.Networking.Lobby
         private float _nextTickTime;
         private float _lastStateRefreshTime;
         private int _version;
+        private readonly Dictionary<(int, int), float> _heldUntil = new();
+        private readonly List<(int, int)> _finishedHolds = new();
         private int _spottingPairCursor;
+        private int _maintenanceCursor;
 
         public bool IsRunning => _room != null;
 
@@ -64,9 +67,10 @@ namespace RAV.Scripts.Networking.Lobby
             _teamB.Clear();
             _participants.Clear();
             _entries.Clear();
+            _heldUntil.Clear();
             _lineOfSightCache.Clear();
             _expiredLineOfSightKeys.Clear();
-            _spottingPairCursor = 0;
+            _spottingPairCursor = _maintenanceCursor = 0;
         }
 
         public void Stop()
@@ -78,9 +82,10 @@ namespace RAV.Scripts.Networking.Lobby
             _teamB.Clear();
             _participants.Clear();
             _entries.Clear();
+            _heldUntil.Clear();
             _lineOfSightCache.Clear();
             _expiredLineOfSightKeys.Clear();
-            _spottingPairCursor = 0;
+            _spottingPairCursor = _maintenanceCursor = 0;
         }
 
         public void Tick(float now, IMatchVisibilityUpdateSink updateSink)
@@ -103,8 +108,10 @@ namespace RAV.Scripts.Networking.Lobby
                 return;
             }
 
-            _nextTickTime = now + Mathf.Max(0.05f, settings.tickInterval);
-            RefreshState(now, settings);
+            // Bot queries may already have advanced this interval before Update.
+            // Publish that same result instead of spending a second ray budget.
+            RefreshForBotQueries(now);
+            _nextTickTime = _lastStateRefreshTime + Mathf.Max(0.05f, settings.tickInterval);
 
             using (ProfileScope.Measure("Server.Visibility.SendSnapshots", DiagnosticsCategories.Network))
             {
@@ -121,7 +128,7 @@ namespace RAV.Scripts.Networking.Lobby
 
             MatchVisibilityGlobalSettings settings = ServerSettings.GetMatchVisibility();
             float interval = Mathf.Max(0.05f, settings.tickInterval);
-            if (now - _lastStateRefreshTime < interval)
+            if (now < _lastStateRefreshTime + interval)
             {
                 return;
             }
@@ -165,6 +172,7 @@ namespace RAV.Scripts.Networking.Lobby
             _teamB.Clear();
             _participants.Clear();
             _entries.Clear();
+            _heldUntil.Clear();
             _lineOfSightCache.Clear();
             _expiredLineOfSightKeys.Clear();
         }
@@ -218,8 +226,7 @@ namespace RAV.Scripts.Networking.Lobby
                 if (participant.Root != targetRoot
                     || participant.Root == viewerRoot
                     || participant.IsDead
-                    || participant.Player == null
-                    || participant.Player.leftBattle
+                    || !ParticipatesInVision(participant.Player)
                     || !MatchTeamUtility.AreOpposingAssignedTeams(viewerTeam, participant.Team))
                 {
                     continue;
@@ -238,7 +245,7 @@ namespace RAV.Scripts.Networking.Lobby
                         Root = participant.Root,
                         Position = position,
                         Yaw = yaw,
-                        IsDirectlySpotted = teamState.IsDirectlySpotted(participant.ObjectId)
+                        IsDirectlySpotted = HasContact(viewerRoot, participant.ObjectId)
                     };
                     return true;
                 }
@@ -272,21 +279,19 @@ namespace RAV.Scripts.Networking.Lobby
                 return;
             }
 
-            float now = Time.time;
             for (int i = 0; i < _participants.Count; i++)
             {
                 VisibilityParticipant participant = _participants[i];
                 if (participant.Root == null
                     || participant.Root == viewerRoot
                     || participant.IsDead
-                    || participant.Player == null
-                    || participant.Player.leftBattle
+                    || !ParticipatesInVision(participant.Player)
                     || !MatchTeamUtility.AreOpposingAssignedTeams(viewerTeam, participant.Team))
                 {
                     continue;
                 }
 
-                if (teamState.IsVisible(participant.ObjectId, now))
+                if (HasContact(viewerRoot, participant.ObjectId))
                 {
                     results.Add(participant.Root);
                 }
@@ -325,8 +330,7 @@ namespace RAV.Scripts.Networking.Lobby
                 if (participant.Root == null
                     || participant.Root == viewerRoot
                     || participant.IsDead
-                    || participant.Player == null
-                    || participant.Player.leftBattle
+                    || !ParticipatesInVision(participant.Player)
                     || !MatchTeamUtility.AreOpposingAssignedTeams(viewerTeam, participant.Team))
                 {
                     continue;
@@ -348,9 +352,17 @@ namespace RAV.Scripts.Networking.Lobby
                     Root = participant.Root,
                     Position = position,
                     Yaw = yaw,
-                    IsDirectlySpotted = teamState.IsDirectlySpotted(participant.ObjectId)
+                    IsDirectlySpotted = HasContact(viewerRoot, participant.ObjectId)
                 });
             }
+        }
+
+        // Leaving ends the client session. A live vehicle taken over by the server
+        // still participates in both directions of spotting until it despawns.
+        private static bool ParticipatesInVision(Player player)
+        {
+            return player != null && (!player.leftBattle ||
+                (player.playerRoot && player.playerRoot.botBrain && player.playerRoot.botBrain.IsRunning));
         }
 
         private void RebuildParticipants(MatchVisibilityGlobalSettings settings)
@@ -375,7 +387,7 @@ namespace RAV.Scripts.Networking.Lobby
             for (int i = 0; i < players.Count; i++)
             {
                 Player player = players[i];
-                if (player == null || player.leftBattle || player.playerRoot == null)
+                if (!ParticipatesInVision(player) || player.playerRoot == null)
                 {
                     continue;
                 }
@@ -411,6 +423,12 @@ namespace RAV.Scripts.Networking.Lobby
                     ViewRange = ResolveViewRange(root, settings)
                 };
 
+                // The mover pivot can be near the roof. Sample each capsule once per tick.
+                var controller = root.objectMover != null ? root.objectMover.controller : null;
+                if (controller != null && controller.enabled && controller.gameObject.activeInHierarchy)
+                {
+                    participant.Body = controller.bounds;
+                }
                 _participants.Add(participant);
             }
         }
@@ -420,40 +438,66 @@ namespace RAV.Scripts.Networking.Lobby
             float memorySeconds = Mathf.Max(0f, settings.spottedMemorySeconds);
             _teamA.PruneSpotterLinks(_participants, now, memorySeconds);
             _teamB.PruneSpotterLinks(_participants, now, memorySeconds);
-            _teamA.BeginFrame();
-            _teamB.BeginFrame();
+            int budget = Mathf.Max(1, settings.maxLineOfSightChecksPerTick);
+            // Alternate the single ray for deliberately constrained profiles.
+            int reserved = budget == 1 ? (_version & 1) : budget / 2;
+            int maintenance = reserved;
+            UpdateTeamSpottingPass(now, settings, memorySeconds, true, ref maintenance, ref _maintenanceCursor);
+            budget -= reserved - maintenance;
+            UpdateTeamSpottingPass(now, settings, memorySeconds, false, ref budget, ref _spottingPairCursor);
 
-            int lineOfSightChecksRemaining = Mathf.Max(1, settings.maxLineOfSightChecksPerTick);
-            int maintenanceBudget = Mathf.Max(1, lineOfSightChecksRemaining / 3);
-            int maintenanceChecksRemaining = maintenanceBudget;
-            int pairCursor = GetNormalizedPairCursor();
-            UpdateTeamSpottingPass(
-                now,
-                settings,
-                memorySeconds,
-                true,
-                ref maintenanceChecksRemaining,
-                ref pairCursor);
-            lineOfSightChecksRemaining -= maintenanceBudget - maintenanceChecksRemaining;
-            UpdateTeamSpottingPass(
-                now,
-                settings,
-                memorySeconds,
-                false,
-                ref lineOfSightChecksRemaining,
-                ref pairCursor);
-            _spottingPairCursor = pairCursor;
-
+            UpdateHeldContacts(now, memorySeconds);
             _teamA.RemoveExpired(now);
             _teamB.RemoveExpired(now);
             RemoveStaleLineOfSightCache(now, settings);
+        }
+
+        private static (int, int) PairKey(int a, int b) => a < b ? (a, b) : (b, a);
+
+        private bool TryGetLiveParticipant(int id, out VisibilityParticipant participant)
+        {
+            for (int i = 0; i < _participants.Count; i++)
+            {
+                if (_participants[i].ObjectId != id) continue;
+                participant = _participants[i];
+                return !participant.IsDead;
+            }
+            participant = default;
+            return false;
+        }
+
+        // Deadlines must advance even when the ray budget was exhausted by other pairs.
+        private void UpdateHeldContacts(float now, float memorySeconds)
+        {
+            _finishedHolds.Clear();
+            foreach (var entry in _heldUntil)
+            {
+                var (first, second) = entry.Key;
+                if (!TryGetLiveParticipant(first, out var a) || !TryGetLiveParticipant(second, out var b)
+                    || !MatchTeamUtility.AreOpposingAssignedTeams(a.Team, b.Team))
+                {
+                    _finishedHolds.Add(entry.Key);
+                    continue;
+                }
+
+                bool retained = now < entry.Value;
+                SetContact(a, b, retained, now, memorySeconds);
+                if (!retained) _finishedHolds.Add(entry.Key);
+            }
+            foreach (var key in _finishedHolds) _heldUntil.Remove(key);
+        }
+
+        private void SetContact(VisibilityParticipant a, VisibilityParticipant b, bool visible, float now, float memorySeconds)
+        {
+            GetTeamState(a.Team).SetSpotterVisibility(b.ObjectId, a.ObjectId, visible, b.Position, b.Yaw, now, memorySeconds);
+            GetTeamState(b.Team).SetSpotterVisibility(a.ObjectId, b.ObjectId, visible, a.Position, a.Yaw, now, memorySeconds);
         }
 
         private void UpdateTeamSpottingPass(
             float now,
             MatchVisibilityGlobalSettings settings,
             float memorySeconds,
-            bool previouslySpottedTargets,
+            bool maintenance,
             ref int lineOfSightChecksRemaining,
             ref int pairCursor)
         {
@@ -463,168 +507,121 @@ namespace RAV.Scripts.Networking.Lobby
                 return;
             }
 
-            int pairSlotCount = participantCount * participantCount;
-            for (int inspected = 0; inspected < pairSlotCount; inspected++)
+            int slots = participantCount * participantCount;
+            int start = pairCursor % slots;
+            for (int inspected = 0; inspected < slots; inspected++)
             {
-                int pairSlot = pairCursor;
-                pairCursor = (pairCursor + 1) % pairSlotCount;
-                int spotterIndex = pairSlot / participantCount;
-                int targetIndex = pairSlot % participantCount;
-                if (spotterIndex == targetIndex)
+                int slot = (start + inspected) % slots;
+                // Every pair gets its range check, even after the last ray. Resume
+                // expensive checks at the next pair on the following refresh.
+                if (lineOfSightChecksRemaining > 0)
                 {
-                    continue;
+                    pairCursor = (slot + 1) % slots;
                 }
+                int first = slot / participantCount;
+                int second = slot % participantCount;
+                if (first >= second) continue;
 
-                VisibilityParticipant spotter = _participants[spotterIndex];
-                if (spotter.IsDead)
-                {
+                var a = _participants[first];
+                var b = _participants[second];
+                if (a.IsDead || b.IsDead || !MatchTeamUtility.AreOpposingAssignedTeams(a.Team, b.Team))
                     continue;
-                }
 
-                TeamVisibilityState spotterTeam = GetTeamState(spotter.Team);
-                if (spotterTeam == null)
-                {
+                var teamA = GetTeamState(a.Team);
+                if (teamA.HasSpotter(b.ObjectId, a.ObjectId) != maintenance)
                     continue;
-                }
 
-                VisibilityParticipant target = _participants[targetIndex];
-                if (target.IsDead || !MatchTeamUtility.AreOpposingAssignedTeams(spotter.Team, target.Team))
+                // Evaluate the unordered pair once. An unfinished check changes neither side.
+                bool? contact = CheckContact(a, b, settings, now, ref lineOfSightChecksRemaining);
+                var key = PairKey(a.ObjectId, b.ObjectId);
+                if (contact == true)
                 {
-                    continue;
+                    _heldUntil.Remove(key);
+                    SetContact(a, b, true, now, memorySeconds);
                 }
-
-                if (spotterTeam.WasDirectlySpotted(target.ObjectId) != previouslySpottedTargets)
+                else if (contact == false && maintenance)
                 {
-                    continue;
-                }
-
-                if (!previouslySpottedTargets && spotterTeam.IsDirectlySpotted(target.ObjectId))
-                {
-                    continue;
-                }
-
-                bool visible = CanSpot(spotter, target, settings, now, ref lineOfSightChecksRemaining);
-                spotterTeam.SetSpotterVisibility(
-                    target.ObjectId,
-                    spotter.ObjectId,
-                    visible,
-                    target.Position,
-                    target.Yaw,
-                    now,
-                    memorySeconds);
-
-                if (lineOfSightChecksRemaining <= 0)
-                {
-                    return;
+                    // Only the first failed check starts the timer. Further misses cannot extend it.
+                    if (settings.contactRetentionSeconds > 0f)
+                        _heldUntil.TryAdd(key, now + settings.contactRetentionSeconds);
+                    else
+                        SetContact(a, b, false, now, memorySeconds);
                 }
             }
         }
 
-        private int GetNormalizedPairCursor()
+        private bool? CheckContact(VisibilityParticipant a, VisibilityParticipant b,
+            MatchVisibilityGlobalSettings settings, float now, ref int budget)
         {
-            int participantCount = _participants.Count;
-            if (participantCount <= 1)
+            // Keep the cache stable when players leave and participant indices move.
+            if (a.ObjectId > b.ObjectId) (a, b) = (b, a);
+            float distance = (b.Position - a.Position).sqrMagnitude;
+            float guaranteed = Mathf.Max(0f, settings.guaranteedDetectionRange);
+            long key = BuildLineOfSightKey(a.ObjectId, b.ObjectId);
+            if (guaranteed > 0f && distance <= guaranteed * guaranteed)
             {
-                return 0;
+                // Never cache a proximity result as clear sight after leaving the radius.
+                _lineOfSightCache.Remove(key);
+                return true;
             }
 
-            int pairSlotCount = participantCount * participantCount;
-            return ((_spottingPairCursor % pairSlotCount) + pairSlotCount) % pairSlotCount;
-        }
-
-        private bool CanSpot(
-            VisibilityParticipant spotter,
-            VisibilityParticipant target,
-            MatchVisibilityGlobalSettings settings,
-            float now,
-            ref int lineOfSightChecksRemaining)
-        {
-            Vector3 delta = target.Position - spotter.Position;
-            float distanceSqr = delta.sqrMagnitude;
-            float guaranteedRange = Mathf.Max(0f, settings.guaranteedDetectionRange);
-            bool withinGuaranteedRange = guaranteedRange > 0f
-                                         && distanceSqr <= guaranteedRange * guaranteedRange;
-            float range = Mathf.Max(0f, spotter.ViewRange);
-            bool withinViewRange = range > 0f && distanceSqr <= range * range;
-            if (!withinGuaranteedRange && !withinViewRange)
+            bool fromA = a.ViewRange > 0f && distance <= a.ViewRange * a.ViewRange;
+            bool fromB = b.ViewRange > 0f && distance <= b.ViewRange * b.ViewRange;
+            if (!fromA && !fromB)
             {
+                _lineOfSightCache.Remove(key);
                 return false;
             }
+            if (!settings.requireLineOfSight) return true;
 
-            if (!settings.requireLineOfSight)
+            bool cached = _lineOfSightCache.TryGetValue(key, out var state);
+            int directions = (fromA ? 1 : 0) | (fromB ? 2 : 0);
+            float recheck = settings.lineOfSightRecheckSeconds;
+            if (!cached || state.Directions != directions)
+                state = new CachedLineOfSight { Directions = directions };
+            else if (state.NextProbe == 0 && now - state.CheckedAt < Mathf.Max(.05f, recheck))
+                return state.Visible;
+
+            if (budget <= 0)
             {
+                return null;
+            }
+
+            for (int i = state.NextProbe; i < 6; i++)
+            {
+                bool reverse = i >= 3;
+                if (reverse ? !fromB : !fromA) continue;
+                if (budget == 0)
+                {
+                    state.NextProbe = i;
+                    state.CheckedAt = now;
+                    _lineOfSightCache[key] = state;
+                    return null;
+                }
+                budget--;
+                var source = reverse ? b : a;
+                var target = reverse ? a : b;
+                var eye = source.SightPoint(0.82f, settings.spotterEyeHeight);
+                var point = target.SightPoint(0.68f, settings.targetProbeHeight);
+                int probe = i % 3;
+                if (probe != 0)
+                {
+                    // Probe the visible silhouette even when the hull is broadside.
+                    var right = Vector3.Cross(Vector3.up, point - eye).normalized;
+                    float radius = target.Body.size.y > 0f
+                        ? Mathf.Min(target.Body.extents.x, target.Body.extents.z) * 0.55f
+                        : Mathf.Max(0f, settings.targetProbeRadius);
+                    point += right * radius * (probe == 1 ? 1f : -1f);
+                }
+                if (!HasLineOfSight(eye, point, settings.lineOfSightMask)) continue;
+                state.Visible = true;
+                state.NextProbe = 0;
+                state.CheckedAt = now;
+                _lineOfSightCache[key] = state;
                 return true;
             }
 
-            Vector3 origin = spotter.Position + Vector3.up * Mathf.Max(0f, settings.spotterEyeHeight);
-            return HasCachedLineOfSight(
-                spotter.ObjectId,
-                target.ObjectId,
-                origin,
-                target.Position,
-                target.Yaw,
-                settings,
-                now,
-                ref lineOfSightChecksRemaining);
-        }
-
-        private bool HasCachedLineOfSight(
-            int spotterObjectId,
-            int targetObjectId,
-            Vector3 origin,
-            Vector3 targetPosition,
-            float targetYaw,
-            MatchVisibilityGlobalSettings settings,
-            float now,
-            ref int lineOfSightChecksRemaining)
-        {
-            long key = BuildLineOfSightKey(spotterObjectId, targetObjectId);
-            bool hasCached = _lineOfSightCache.TryGetValue(key, out CachedLineOfSight cached);
-            float recheckSeconds = Mathf.Max(0.05f, settings.lineOfSightRecheckSeconds);
-            if (hasCached && now - cached.CheckedAt < recheckSeconds)
-            {
-                return cached.Visible;
-            }
-
-            float probeHeight = Mathf.Max(0f, settings.targetProbeHeight);
-            float probeRadius = Mathf.Max(0f, settings.targetProbeRadius);
-            Vector3 targetRight = Quaternion.Euler(0f, targetYaw, 0f) * Vector3.right;
-            for (int probeIndex = 0; probeIndex < 3; probeIndex++)
-            {
-                if (lineOfSightChecksRemaining <= 0)
-                {
-                    return hasCached && cached.Visible;
-                }
-
-                Vector3 targetPoint = targetPosition + Vector3.up * probeHeight;
-                if (probeIndex == 1)
-                {
-                    targetPoint += targetRight * probeRadius;
-                }
-                else if (probeIndex == 2)
-                {
-                    targetPoint -= targetRight * probeRadius;
-                }
-
-                lineOfSightChecksRemaining--;
-                if (!HasLineOfSight(origin, targetPoint, settings.lineOfSightMask))
-                {
-                    continue;
-                }
-
-                _lineOfSightCache[key] = new CachedLineOfSight
-                {
-                    Visible = true,
-                    CheckedAt = now
-                };
-                return true;
-            }
-
-            _lineOfSightCache[key] = new CachedLineOfSight
-            {
-                Visible = false,
-                CheckedAt = now
-            };
+            _lineOfSightCache[key] = new CachedLineOfSight { Directions = directions, CheckedAt = now };
             return false;
         }
 
@@ -780,6 +777,12 @@ namespace RAV.Scripts.Networking.Lobby
             return MapVehicleVisibilityRelation.Hidden;
         }
 
+        private bool HasContact(VehicleRoot viewer, int targetId)
+        {
+            return viewer != null && viewer.networkObject != null && viewer.characterInit != null
+                   && GetTeamState(viewer.characterInit.Team.Value)?.HasSpotter(targetId, viewer.networkObject.ObjectId) == true;
+        }
+
         private void SendSnapshots(IMatchVisibilityUpdateSink updateSink)
         {
             _snapshotRecipients.SendSnapshots(
@@ -842,6 +845,7 @@ namespace RAV.Scripts.Networking.Lobby
                 viewRange = root.RuntimeStats.ViewRange;
             }
 
+            viewRange *= settings.viewRangeScale;
             if (settings.maxViewRange > 0f)
             {
                 viewRange = Mathf.Min(viewRange, settings.maxViewRange);
@@ -861,6 +865,16 @@ namespace RAV.Scripts.Networking.Lobby
             public Vector3 Position;
             public float Yaw;
             public float ViewRange;
+            public Bounds Body;
+
+            public Vector3 SightPoint(float fraction, float fallbackHeight)
+            {
+                if (Body.size.y <= 0f)
+                {
+                    return Position + Vector3.up * Mathf.Max(0f, fallbackHeight);
+                }
+                return Body.center + Vector3.up * ((fraction - 0.5f) * Body.size.y);
+            }
         }
 
         private struct MapVisibilityEntry
@@ -876,6 +890,8 @@ namespace RAV.Scripts.Networking.Lobby
         {
             public bool Visible;
             public float CheckedAt;
+            public int Directions;
+            public int NextProbe;
         }
 
         private struct SpottedMemoryState
@@ -888,7 +904,6 @@ namespace RAV.Scripts.Networking.Lobby
         private sealed class TeamVisibilityState
         {
             private readonly HashSet<int> _directlySpottedObjectIds = new HashSet<int>();
-            private readonly HashSet<int> _previouslyDirectlySpottedObjectIds = new HashSet<int>();
             private readonly Dictionary<int, HashSet<int>> _directSpotterObjectIdsByTarget =
                 new Dictionary<int, HashSet<int>>(16);
             private readonly Dictionary<int, SpottedMemoryState> _spottedMemory = new Dictionary<int, SpottedMemoryState>(16);
@@ -910,13 +925,10 @@ namespace RAV.Scripts.Networking.Lobby
                 Team = team;
             }
 
-            public void BeginFrame()
+            public bool HasSpotter(int targetId, int viewerId)
             {
-                _previouslyDirectlySpottedObjectIds.Clear();
-                foreach (int objectId in _directlySpottedObjectIds)
-                {
-                    _previouslyDirectlySpottedObjectIds.Add(objectId);
-                }
+                return _directSpotterObjectIdsByTarget.TryGetValue(targetId, out var sources)
+                       && sources.Contains(viewerId);
             }
 
             public void SetSpotterVisibility(
@@ -1044,8 +1056,7 @@ namespace RAV.Scripts.Networking.Lobby
                 {
                     VisibilityParticipant participant = participants[i];
                     if (participant.ObjectId == objectId
-                        && participant.Player != null
-                        && !participant.Player.leftBattle
+                        && ParticipatesInVision(participant.Player)
                         && MatchTeamUtility.AreOpposingAssignedTeams(Team, participant.Team))
                     {
                         return true;
@@ -1063,8 +1074,7 @@ namespace RAV.Scripts.Networking.Lobby
                     if (participant.ObjectId != objectId
                         || participant.Team != Team
                         || participant.IsDead
-                        || participant.Player == null
-                        || participant.Player.leftBattle)
+                        || !ParticipatesInVision(participant.Player))
                     {
                         continue;
                     }
@@ -1084,11 +1094,6 @@ namespace RAV.Scripts.Networking.Lobby
 
                 state.VisibleUntil = now + memorySeconds;
                 _spottedMemory[objectId] = state;
-            }
-
-            public bool WasDirectlySpotted(int objectId)
-            {
-                return _previouslyDirectlySpottedObjectIds.Contains(objectId);
             }
 
             public bool IsDirectlySpotted(int objectId)
@@ -1195,7 +1200,6 @@ namespace RAV.Scripts.Networking.Lobby
                 Version = 0;
                 Count = 0;
                 _directlySpottedObjectIds.Clear();
-                _previouslyDirectlySpottedObjectIds.Clear();
                 _directSpotterObjectIdsByTarget.Clear();
                 _spottedMemory.Clear();
                 _expiredObjectIds.Clear();

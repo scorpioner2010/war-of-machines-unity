@@ -63,6 +63,8 @@ namespace RAV.Editor.Tests
 
             Shader graphShader = AssetDatabase.LoadAssetAtPath<Shader>(GraphPath);
             Assert.That(graphShader, Is.Not.Null, GraphPath);
+            Assert.That(ShaderUtil.ShaderHasError(graphShader), Is.False, GraphPath);
+            Assert.That(graphText, Does.Contain("VertexDescription.GrassColorMultiplier#1"));
 
             for (int materialIndex = 0; materialIndex < DetailMaterialPaths.Length; materialIndex++)
             {
@@ -144,9 +146,20 @@ namespace RAV.Editor.Tests
             Assert.That(mapText, Does.Contain("guid: a4332afc78224f838439a1c7f652b7ae"));
             Assert.That(mapText, Does.Contain("guid: a06f8176328b4876b5b614efe465e4d5"));
             Assert.That(mapText, Does.Contain("terrainRoot: {fileID: 1153229274}"));
+            string reference = File.ReadAllText(Path.Combine(projectRoot,
+                "Assets/Game/Tests/Scenes/GrassInteraction/02_Independent_Variants/02_ComputeField_GPU/TerrainGrassComputeFieldTestScene.unity"));
+            foreach (string key in new[] { "fieldResolution", "directionSmoothingDuration", "standingPressure", "bendDuration", "recoveryDuration" })
+            {
+                string expected = Array.Find(reference.Split('\n'), line => line.StartsWith("  " + key + ":", StringComparison.Ordinal));
+                Assert.IsNotNull(expected, key);
+                CollectionAssert.Contains(mapText.Replace("\r", "").Split('\n'), expected.TrimEnd(), key);
+            }
             Assert.That(mapText, Does.Contain("standingPressure: 1"));
             Assert.That(mapText, Does.Contain("bendDuration: 0.4"));
-            Assert.That(mapText, Does.Contain("recoveryDuration: 30"));
+            Assert.That(mapText, Does.Contain("recoveryDuration: 180"));
+            // The visual tuning is independently authored for the production map.
+            Assert.That(mapText, Does.Match(@"(?m)^  darkeningStrength: (0(\.\d+)?|1)\r?$"));
+            Assert.That(mapText, Does.Match(@"(?m)^  darkeningPower: [0-9]+(\.\d+)?\r?$"));
             Assert.That(hlslText, Does.Contain("_RAV_MapGrassField"));
             Assert.That(hlslText, Does.Contain("_RAV_MapGrassFieldEnabled"));
             Assert.That(hlslText, Does.Not.Contain("_RAV_MapGrassContactZones"));

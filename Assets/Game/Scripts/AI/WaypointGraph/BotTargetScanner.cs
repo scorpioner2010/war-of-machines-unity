@@ -123,10 +123,18 @@ namespace RAV.Scripts.AI.WaypointGraph
 
             if (visibleEnemy.IsDirectlySpotted)
             {
-                hasLineOfFire = _lineOfFireChecker.HasLineOfFire(selfRoot, aimPoint, visibleEnemy.Root, settings);
+                hasLineOfFire = _lineOfFireChecker.TryGetFirstVisiblePoint(selfRoot, aimPoint, visibleEnemy.Root, settings, out var exposed);
+                if (hasLineOfFire)
+                {
+                    aimPoint = exposed;
+                    // A visible enemy behind an ally is not a usable firing lane.
+                    // Rank it below an unobstructed contact before committing the turret.
+                    hasLineOfFire = !BotCombatTacticSelector.HasFriendlyFireLaneBlocker(
+                        room, selfRoot, visibleEnemy.Root, selfPosition, BotCombatUtility.GetMovePosition(visibleEnemy.Root));
+                }
                 Vector3 aimForward = _aimController.ResolveAimForward(selfRoot, aimPoint);
                 VehicleAimInputResult aimResult = _aimController.SolveAim(selfRoot, aimPoint, aimForward);
-                hasAimSolution = aimResult.HasState;
+                hasAimSolution = _aimController.IsReachable(selfRoot, aimPoint, aimResult);
                 if (hasAimSolution)
                 {
                     aimErrorDeg = _aimController.EstimateAimErrorDeg(selfRoot, aimResult, aimPoint);
@@ -159,6 +167,19 @@ namespace RAV.Scripts.AI.WaypointGraph
 
             if (candidate.HasLineOfFire && best.HasLineOfFire)
             {
+                // Do not keep facing a distant contact while an exposed enemy closes in.
+                const float closeRangeSqr = 35f * 35f;
+                if (candidate.DistanceSqr < closeRangeSqr && candidate.DistanceSqr * 4f < best.DistanceSqr)
+                {
+                    return true;
+                }
+                if (best.DistanceSqr < closeRangeSqr && best.DistanceSqr * 4f < candidate.DistanceSqr)
+                {
+                    return false;
+                }
+                // Once aligned, finish settling instead of chasing small changes in scan ranking.
+                if (candidate.IsCurrentTarget && candidate.AimErrorDeg <= 8f) return true;
+                if (best.IsCurrentTarget && best.AimErrorDeg <= 8f) return false;
                 if (!candidate.IsCurrentTarget
                     && !best.IsCurrentTarget
                     && candidate.AlliedAttackers != best.AlliedAttackers)
@@ -237,6 +258,7 @@ namespace RAV.Scripts.AI.WaypointGraph
 
         private static int GetPriority(BotTargetCandidate candidate, BotCombatSettings settings)
         {
+            if (!candidate.IsDirectlySpotted) return 3;
             if (!settings.requireLineOfSightToAcquire)
             {
                 return candidate.HasAimSolution ? 0 : 1;

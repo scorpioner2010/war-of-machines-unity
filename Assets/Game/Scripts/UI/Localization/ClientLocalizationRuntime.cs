@@ -125,9 +125,40 @@ namespace RAV.Scripts.UI.Localization
             {
                 { "Server crosshair", new[] { "Приціл сервера", "Прицел сервера" } },
                 { "Hull Armor", new[] { "Броня корпусу", "Броня корпуса" } },
-                { "Turrel Travense Speed", new[] { "Швидкість повороту башти", "Скорость поворота башни" } },
+                { "Turret Traverse Speed", new[] { "Поворот башти", "Поворот башни" } },
                 { "SURVIVABILITY", new[] { "ЖИВУЧІСТЬ", "ЖИВУЧЕСТЬ" } },
                 { "FIREPOWER", new[] { "ВОГНЕВА МОГУТНІСТЬ", "ОГНЕВАЯ МОЩЬ" } },
+                { "DAMAGE", new[] { "ШКОДА", "УРОН" } },
+                { "To hangar", new[] { "В ангар", "В ангар" } },
+                { "Leaving the battle locks this robot until the match ends.", new[] { "Якщо вийти в ангар, робот буде недоступний до кінця бою.", "При выходе в ангар робот будет недоступен до конца боя." } },
+                { "High latency (over 150 ms). Check your internet connection.", new[] { "Затримка понад 150 мс. Перевірте з’єднання з інтернетом.", "Задержка больше 150 мс. Проверьте подключение к интернету." } },
+                { "ADAMANT", new[] { "АДАМАНТ", "АДАМАНТ" } },
+                { "IN BATTLE", new[] { "У БОЮ", "В БОЮ" } },
+                { "Robot is still in battle.", new[] { "Робот ще в бою. Виберіть іншого робота або дочекайтеся завершення бою.", "Робот ещё в бою. Выберите другого робота или дождитесь окончания боя." } },
+                { "Low", new[] { "Низька", "Низкое" } },
+                { "Medium", new[] { "Середня", "Среднее" } },
+                { "High", new[] { "Висока", "Высокое" } },
+                { "Current resolution", new[] { "Поточна роздільна здатність", "Текущее разрешение" } },
+                { "Penetrated", new[] { "Пробито", "Пробитие" } },
+                { "NoPenetration", new[] { "Не пробито", "Не пробито" } },
+                { "Miss", new[] { "Промах", "Промах" } },
+                { "km/h", new[] { "км/год", "км/ч" } },
+                { "FREE XP", new[] { "ВІЛЬНИЙ XP", "СВОБ. XP" } },
+                { "win rate", new[] { "перемоги, %", "победы, %" } },
+                { "PROFILE // LOADING...", new[] { "ПРОФІЛЬ // ЗАВАНТАЖЕННЯ...", "ПРОФИЛЬ // ЗАГРУЗКА..." } },
+                { "PROFILE // OFFLINE", new[] { "ПРОФІЛЬ // ПОЗА МЕРЕЖЕЮ", "ПРОФИЛЬ // ВНЕ СЕТИ" } },
+                { "PROFILE // ERROR", new[] { "ПРОФІЛЬ // ПОМИЛКА", "ПРОФИЛЬ // ОШИБКА" } },
+                { "RECORD (LOADING)", new[] { "СТАТИСТИКА ЗАВАНТАЖУЄТЬСЯ", "ЗАГРУЗКА СТАТИСТИКИ" } },
+                { "LOADING PLAYER DATA", new[] { "ЗАВАНТАЖЕННЯ ДАНИХ ГРАВЦЯ", "ЗАГРУЗКА ДАННЫХ ИГРОКА" } },
+                { "NO SERVER HISTORY", new[] { "НЕМАЄ ДАНИХ СЕРВЕРА", "НЕТ ДАННЫХ СЕРВЕРА" } },
+                { "STATISTICS UNAVAILABLE", new[] { "СТАТИСТИКА НЕДОСТУПНА", "СТАТИСТИКА НЕДОСТУПНА" } },
+                { "Unable to load server statistics.", new[] { "Не вдалося завантажити статистику.", "Не удалось загрузить статистику." } },
+                { "SELECT A ROBOT", new[] { "ВИБЕРІТЬ РОБОТА", "ВЫБЕРИТЕ РОБОТА" } },
+                { "NO BATTLE HISTORY", new[] { "БОЇВ ЩЕ НЕ БУЛО", "БОЁВ ПОКА НЕ БЫЛО" } },
+                { "Owned", new[] { "У наявності", "В наличии" } },
+                { "Unavailable", new[] { "Недоступно", "Недоступно" } },
+                { "--% WINS", new[] { "--% ПЕРЕМОГ", "--% ПОБЕД" } },
+                { "--% LOSSES", new[] { "--% ПОРАЗОК", "--% ПОРАЖЕНИЙ" } },
                 { "BATTLE", new[] { "БІЙ", "БОЙ" } },
                 { "MOBILITY", new[] { "МОБІЛЬНІСТЬ", "МОБИЛЬНОСТЬ" } },
                 { "Reload Status ", new[] { "Статус перезаряджання ", "Статус перезарядки " } },
@@ -138,23 +169,23 @@ namespace RAV.Scripts.UI.Localization
                 { "Research", new[] { "Досліджувати", "Исследовать" } },
                 { "Disconnect", new[] { "Від'єднатися", "Отключиться" } },
                 { "kills", new[] { "знищень", "убийств" } },
-                { "WIN RATE", new[] { "ВІДСОТОК ПЕРЕМОГ", "ПРОЦЕНТ ПОБЕД" } },
+                { "WIN RATE", new[] { "ПЕРЕМОГИ, %", "ПОБЕДЫ, %" } },
                 { "LOSSES", new[] { "ПОРАЗКИ", "ПОРАЖЕНИЯ" } },
                 { "WINS", new[] { "ПЕРЕМОГИ", "ПОБЕДЫ" } },
                 { "battles", new[] { "боїв", "боёв" } },
                 { "BATTLES", new[] { "БОЇ", "БОИ" } },
-                { "Camera shake", new[] { "Тряска камери", "Тряска камеры" } },
+                { "Camera shake", new[] { "Тремтіння камери", "Тряска камеры" } },
                 { "Damage", new[] { "Шкода", "Урон" } },
                 { "FRONT / SIDE / REAR", new[] { "ПЕРЕД / БІК / ЗАД", "ПЕРЕД / БОК / ЗАД" } },
                 { "XP", new[] { "ДОСВІД", "ОПЫТ" } },
                 { "XP amount", new[] { "Кількість досвіду", "Количество опыта" } },
                 { "Aim Time", new[] { "Час прицілювання", "Время прицеливания" } },
-                { "Top Speed", new[] { "Максимальна швидкість", "Максимальная скорость" } },
+                { "Top Speed", new[] { "Макс. швидкість", "Макс. скорость" } },
                 { "Buy", new[] { "Купити", "Купить" } },
                 { "Error", new[] { "Помилка", "Ошибка" } },
-                { "Save Login Info", new[] { "Зберегти дані входу", "Сохранить данные входа" } },
+                { "Save Login Info", new[] { "Запам’ятати мене", "Запомнить меня" } },
                 { "Resume", new[] { "Продовжити", "Продолжить" } },
-                { "Reload Time", new[] { "Час перезаряджання", "Время перезарядки" } },
+                { "Reload Time", new[] { "Перезаряджання", "Перезарядка" } },
                 { "PROFILE", new[] { "ПРОФІЛЬ", "ПРОФИЛЬ" } },
                 { "INACTIVE", new[] { "НЕАКТИВНИЙ", "НЕАКТИВЕН" } },
                 { "Confirm", new[] { "Підтвердити", "Подтвердить" } },
@@ -167,14 +198,14 @@ namespace RAV.Scripts.UI.Localization
                 { "Is Penetration", new[] { "Пробиття", "Пробитие" } },
                 { "Ammo Capacity", new[] { "Боєзапас", "Боекомплект" } },
                 { "Engine Power", new[] { "Потужність двигуна", "Мощность двигателя" } },
-                { "Hull Travense Speed", new[] { "Швидкість повороту корпусу", "Скорость поворота корпуса" } },
-                { "Turrel Armor", new[] { "Броня башти", "Броня башни" } },
+                { "Hull Traverse Speed", new[] { "Поворот корпусу", "Поворот корпуса" } },
+                { "Turret Armor", new[] { "Броня башти", "Броня башни" } },
                 { "Acceleration", new[] { "Прискорення", "Ускорение" } },
                 { "Hit Points", new[] { "Очки міцності", "Очки прочности" } },
                 { "Reticle Opacity", new[] { "Непрозорість прицілу", "Непрозрачность прицела" } },
-                { "Dropdown scroll sensitivity", new[] { "Чутливість прокручування списків", "Чувствительность прокрутки списков" } },
+                { "Dropdown scroll sensitivity", new[] { "Прокручування списків", "Прокрутка списков" } },
                 { "Mouse sensitivity", new[] { "Чутливість миші", "Чувствительность мыши" } },
-                { "Sniper sensitivity", new[] { "Чутливість снайперського прицілу", "Чувствительность снайперского прицела" } },
+                { "Sniper sensitivity", new[] { "Чутливість в оптиці", "Чувствительность в оптике" } },
                 { "Vertical sync", new[] { "Вертикальна синхронізація", "Вертикальная синхронизация" } },
                 { "FPS limit", new[] { "Ліміт FPS", "Лимит FPS" } },
                 { "resolution", new[] { "роздільна здатність", "разрешение" } },
@@ -287,6 +318,18 @@ namespace RAV.Scripts.UI.Localization
                 { "some text", new[] { "текст", "текст" } },
             };
 
+        static ClientLocalizationCatalog()
+        {
+            foreach (var pair in ExactTranslations)
+            {
+                foreach (string translated in pair.Value)
+                {
+                    // Preserve the first canonical spelling for shared translations.
+                    CanonicalSources.TryAdd(translated, pair.Key);
+                }
+            }
+        }
+
         public static string Translate(string source, ClientLanguage language)
         {
             if (string.IsNullOrEmpty(source))
@@ -320,27 +363,36 @@ namespace RAV.Scripts.UI.Localization
                 return false;
             }
 
-            if (language == ClientLanguage.English)
+            if (ExactTranslations.ContainsKey(value))
             {
                 return true;
             }
 
-            if (CanonicalSources.TryGetValue(value, out source))
+            if (CanonicalSources.TryGetValue(value, out string canonical))
+            {
+                source = canonical;
+                return true;
+            }
+
+            if (language == ClientLanguage.English || !ContainsCyrillic(value))
             {
                 return true;
             }
 
-            foreach (KeyValuePair<string, string[]> translation in ExactTranslations)
+            return TryGetDynamicSource(value, language, out source);
+        }
+
+        private static bool ContainsCyrillic(string value)
+        {
+            foreach (char character in value)
             {
-                if (string.Equals(translation.Value[0], value, StringComparison.Ordinal)
-                    || string.Equals(translation.Value[1], value, StringComparison.Ordinal))
+                if (character >= '\u0400' && character <= '\u04FF')
                 {
-                    source = translation.Key;
                     return true;
                 }
             }
 
-            return TryGetDynamicSource(value, language, out source);
+            return false;
         }
 
         private static bool TryGetDynamicSource(string value, ClientLanguage language, out string source)
@@ -511,6 +563,16 @@ namespace RAV.Scripts.UI.Localization
         private static string TranslateDynamic(string source, ClientLanguage language)
         {
             int translationIndex = (int)language - 1;
+            if (source.StartsWith("Research: ", StringComparison.Ordinal))
+            {
+                return (translationIndex == 0 ? "Дослідження: " : "Исследование: ") + source.Substring("Research: ".Length);
+            }
+
+            if (source.StartsWith("Purchase: ", StringComparison.Ordinal))
+            {
+                return (translationIndex == 0 ? "Купівля: " : "Покупка: ") + source.Substring("Purchase: ".Length);
+            }
+
             if (source.StartsWith("Available Free XP: ", StringComparison.Ordinal))
             {
                 string value = source.Substring("Available Free XP: ".Length);
@@ -666,6 +728,7 @@ namespace RAV.Scripts.UI.Localization
         {
             public string Source;
             public string Applied;
+            public ClientLanguage Language;
         }
 
         private static ClientLocalizationRuntime _instance;
@@ -800,9 +863,32 @@ namespace RAV.Scripts.UI.Localization
             }
         }
 
+        private readonly List<TMP_Text> _deadLabels = new List<TMP_Text>();
+        private readonly List<Text> _deadLegacyLabels = new List<Text>();
+
+        private static void RemoveDestroyed<T>(Dictionary<T, TrackedText> labels, List<T> removed) where T : Component
+        {
+            foreach (T label in labels.Keys)
+            {
+                if (label == null)
+                {
+                    removed.Add(label);
+                }
+            }
+            foreach (T label in removed)
+            {
+                labels.Remove(label);
+            }
+            removed.Clear();
+        }
+
         private void ScanAndApply()
         {
             ConfigureLanguageDropdowns();
+            _literalValues.RemoveWhere(text => text == null);
+            _languageDropdowns.RemoveWhere(dropdown => dropdown == null);
+            RemoveDestroyed(_tmpTexts, _deadLabels);
+            RemoveDestroyed(_legacyTexts, _deadLegacyLabels);
 
             TMP_Text[] tmpTexts = Resources.FindObjectsOfTypeAll<TMP_Text>();
             for (int index = 0; index < tmpTexts.Length; index++)
@@ -829,6 +915,17 @@ namespace RAV.Scripts.UI.Localization
             }
         }
 
+        // User-entered data must never be interpreted as menu labels, even for names like "High".
+        private readonly HashSet<TMP_Text> _literalValues = new HashSet<TMP_Text>();
+
+        public static void PreserveValue(TMP_Text text)
+        {
+            if (_instance != null && text != null)
+            {
+                _instance._literalValues.Add(text);
+            }
+        }
+
         private void ApplyToText(TMP_Text target)
         {
             if (target == null)
@@ -836,8 +933,19 @@ namespace RAV.Scripts.UI.Localization
                 return;
             }
 
+            if (_literalValues.Contains(target))
+            {
+                return;
+            }
+
             if (!_tmpTexts.TryGetValue(target, out TrackedText tracked))
             {
+                var input = target.GetComponentInParent<TMP_InputField>(true);
+                if (input != null && input.textComponent == target)
+                {
+                    return;
+                }
+
                 string currentText = target.text ?? string.Empty;
                 ClientLocalizationCatalog.TryGetSource(
                     currentText,
@@ -846,7 +954,14 @@ namespace RAV.Scripts.UI.Localization
                 tracked = new TrackedText { Source = sourceText, Applied = currentText };
                 _tmpTexts.Add(target, tracked);
             }
-            else if (!string.Equals(target.text, tracked.Applied, StringComparison.Ordinal))
+            else if (string.Equals(target.text, tracked.Applied, StringComparison.Ordinal))
+            {
+                if (tracked.Language == ClientLanguageService.Current)
+                {
+                    return;
+                }
+            }
+            else
             {
                 string currentText = target.text ?? string.Empty;
                 if (!ClientLocalizationCatalog.TryGetSource(
@@ -867,6 +982,7 @@ namespace RAV.Scripts.UI.Localization
             }
 
             tracked.Applied = translated;
+            tracked.Language = ClientLanguageService.Current;
         }
 
         private void ApplyToText(Text target)
@@ -878,6 +994,12 @@ namespace RAV.Scripts.UI.Localization
 
             if (!_legacyTexts.TryGetValue(target, out TrackedText tracked))
             {
+                var input = target.GetComponentInParent<InputField>(true);
+                if (input != null && input.textComponent == target)
+                {
+                    return;
+                }
+
                 string currentText = target.text ?? string.Empty;
                 ClientLocalizationCatalog.TryGetSource(
                     currentText,
@@ -886,7 +1008,14 @@ namespace RAV.Scripts.UI.Localization
                 tracked = new TrackedText { Source = sourceText, Applied = currentText };
                 _legacyTexts.Add(target, tracked);
             }
-            else if (!string.Equals(target.text, tracked.Applied, StringComparison.Ordinal))
+            else if (string.Equals(target.text, tracked.Applied, StringComparison.Ordinal))
+            {
+                if (tracked.Language == ClientLanguageService.Current)
+                {
+                    return;
+                }
+            }
+            else
             {
                 string currentText = target.text ?? string.Empty;
                 if (!ClientLocalizationCatalog.TryGetSource(
@@ -907,6 +1036,7 @@ namespace RAV.Scripts.UI.Localization
             }
 
             tracked.Applied = translated;
+            tracked.Language = ClientLanguageService.Current;
         }
 
         private void ConfigureLanguageDropdowns()
@@ -929,7 +1059,14 @@ namespace RAV.Scripts.UI.Localization
                 return;
             }
 
-            if (_languageDropdowns.Add(dropdown))
+            bool first = _languageDropdowns.Add(dropdown);
+            if (!first && dropdown.options.Count == 3)
+            {
+                dropdown.SetValueWithoutNotify((int)ClientLanguageService.Current);
+                return;
+            }
+
+            if (first)
             {
                 dropdown.onValueChanged.AddListener(OnLanguageDropdownChanged);
             }

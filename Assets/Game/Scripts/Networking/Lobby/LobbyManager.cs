@@ -380,7 +380,7 @@ namespace RAV.Scripts.Networking.Lobby
             room.isInGame = true;
             room.AssignTeams();
             room.BeginBattleSession();
-            StartApiMatch(room).Forget();
+            GameplaySpawner.In?.WatchBattleLoad(room);
             NotifyMatchStarting(connections);
             ContinueStartingGameAsync(room, requiresMatchmakingCompletion).Forget();
         }
@@ -445,47 +445,6 @@ namespace RAV.Scripts.Networking.Lobby
             {
                 TargetStartGameResponseRpc(connections[i]);
             }
-        }
-
-        private async UniTask StartApiMatch(ServerRoom room)
-        {
-            MatchRosterInput[] roster = BuildMatchRoster(room);
-            if (roster.Length == 0)
-            {
-                return;
-            }
-
-            (bool isSuccess, _, int matchId) = await MatchesManager.StartMatchAsDedicatedServer(room.selectedLocation, roster);
-            if (isSuccess)
-            {
-                room.matchId = matchId;
-            }
-        }
-
-        private static MatchRosterInput[] BuildMatchRoster(ServerRoom room)
-        {
-            List<MatchRosterInput> roster = new List<MatchRosterInput>();
-            if (room == null)
-            {
-                return roster.ToArray();
-            }
-
-            foreach (Player player in room.GetPlayers())
-            {
-                if (player == null || player.isBot || player.userId <= 0 || player.activeVehicleId <= 0 || player.team == MatchTeam.None)
-                {
-                    continue;
-                }
-
-                roster.Add(new MatchRosterInput
-                {
-                    userId = player.userId,
-                    vehicleId = player.activeVehicleId,
-                    team = (int)player.team
-                });
-            }
-
-            return roster.ToArray();
         }
 
         private void LoadScene(ServerRoom room, List<NetworkConnection> connections)

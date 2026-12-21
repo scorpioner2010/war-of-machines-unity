@@ -6,6 +6,7 @@ public sealed class VehicleScaleUtilityEditModeTests
 {
     [TestCase(1f, 5f, 5f)]
     [TestCase(3f, 5f, 15f)]
+    [TestCase(6f, 5f, 30f)]
     public void ScalesWorldLengthByUniformRootScale(float rootScale, float value, float expected)
     {
         GameObject vehicle = new GameObject("VehicleScaleUtilityTest");

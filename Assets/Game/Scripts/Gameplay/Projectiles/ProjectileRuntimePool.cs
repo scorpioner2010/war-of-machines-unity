@@ -253,11 +253,28 @@ public static class ProjectileRuntimePool
         }
     }
 
+    internal static void ReleaseMuzzleFx(PooledImpactFx prefab, Transform muzzle)
+    {
+        if (prefab == null || muzzle == null || !ImpactFxPools.TryGetValue(prefab.GetInstanceID(), out var pool))
+        {
+            return;
+        }
+        for (int i = pool.Active.Count - 1; i >= 0; i--)
+        {
+            var fx = pool.Active[i];
+            if (fx != null && fx.transform.IsChildOf(muzzle))
+            {
+                ReleaseImpactFx(fx);
+            }
+        }
+    }
+
     public static void SpawnMuzzleFx(
         PooledImpactFx prefab,
         Vector3 position,
         Quaternion rotation,
-        float scaleMultiplier)
+        float scaleMultiplier,
+        Transform muzzle = null)
     {
         if (prefab == null || IsServerOnlyProcess())
         {
@@ -268,7 +285,7 @@ public static class ProjectileRuntimePool
         using (SpawnImpactFxMarker.Auto())
 #endif
         {
-            SpawnVisualFxInternal(prefab, position, rotation, scaleMultiplier);
+            SpawnVisualFxInternal(prefab, position, rotation, scaleMultiplier, muzzle);
         }
     }
 
@@ -301,16 +318,24 @@ public static class ProjectileRuntimePool
         return true;
     }
 
-    private static void SpawnVisualFxInternal(PooledImpactFx prefab, Vector3 position, Quaternion rotation, float scaleMultiplier)
+    private static void SpawnVisualFxInternal(PooledImpactFx prefab, Vector3 position, Quaternion rotation, float scaleMultiplier, Transform attachment = null)
     {
         ImpactFxPool pool = GetImpactFxPool(prefab);
         PooledImpactFx fx = RentImpactFx(pool);
 
         fx.DetachFromImpactTarget(pool.Root);
-        Transform fxTransform = fx.transform;
-        fxTransform.SetParent(null, false);
-        fxTransform.SetPositionAndRotation(position, rotation);
-        fxTransform.localScale = ScaleVector(pool.DefaultScale, Mathf.Max(0.01f, scaleMultiplier));
+        Vector3 scale = ScaleVector(pool.DefaultScale, Mathf.Max(0.01f, scaleMultiplier));
+        if (attachment != null)
+        {
+            fx.AttachToImpactTarget(attachment, position, rotation, scale);
+        }
+        else
+        {
+            Transform fxTransform = fx.transform;
+            fxTransform.SetParent(null, false);
+            fxTransform.SetPositionAndRotation(position, rotation);
+            fxTransform.localScale = scale;
+        }
         fx.Play();
     }
 

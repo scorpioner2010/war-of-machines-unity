@@ -156,3 +156,5 @@ Autonomous control UI:
 - `Assets/Game/Scripts/UI/HUD/PauseMenu.cs` owns the inspector-wired green `Client.unity/Canvas/GameplayPausePopup/ButtonAutonomousControl` button. It mirrors the synchronized local vehicle state, changes its label between enable/disable, and closes the pause menu after a request.
 - `Assets/Game/Scripts/UI/HUD/GameplayGUI.cs` owns the inspector-wired `GameplayHUD/Crosshair/AutonomousControlIndicator` TMP label. It is hidden unless the local `VehicleInputController.IsAutonomous` state is active and pulses alpha with unscaled time, so the indicator remains smooth while pause/time presentation changes.
 - The static button and indicator are authored in `Assets/Game/Scenes/Client.unity`; neither is created or discovered at runtime.
+
+GunCrosshair translates the shot status at presentation time. Shot outcomes and the wire format remain owned by gameplay.

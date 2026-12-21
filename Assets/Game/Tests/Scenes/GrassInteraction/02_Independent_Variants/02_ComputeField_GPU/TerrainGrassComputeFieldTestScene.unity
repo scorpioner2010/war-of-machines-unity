@@ -292,7 +292,9 @@ MonoBehaviour:
   fieldBounds: {x: -4, y: -4, z: 8, w: 8}
   fieldResolution: 128
   bendDuration: 0.4
-  recoveryDuration: 30
+  recoveryDuration: 180
+  darkeningStrength: 0.2
+  darkeningPower: 1
 --- !u!114 &494979490
 MonoBehaviour:
   m_ObjectHideFlags: 0

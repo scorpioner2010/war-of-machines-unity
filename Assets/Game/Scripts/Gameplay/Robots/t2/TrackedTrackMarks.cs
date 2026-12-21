@@ -4,6 +4,7 @@ using UnityEngine.Rendering;
 
 namespace RAV.Scripts.Gameplay.Robots.t2
 {
+    [DefaultExecutionOrder(500)] // Sample the final client pose after PositionSync and the leg rig.
     [DisallowMultipleComponent]
     [RequireComponent(typeof(VehicleRoot))]
     public sealed class TrackedTrackMarks : MonoBehaviour, IVehicleRootAware
@@ -49,6 +50,7 @@ namespace RAV.Scripts.Gameplay.Robots.t2
 
         private struct TrackSample
         {
+            public bool startsSegment;
             public Vector3 leftCenter;
             public Vector3 rightCenter;
             public Vector3 leftNormal;
@@ -63,13 +65,15 @@ namespace RAV.Scripts.Gameplay.Robots.t2
         private TrackSample[] _samples;
         private int _oldestSampleIndex;
         private int _sampleCount;
+        private bool _breakTrail;
         private Mesh _mesh;
         private GameObject _meshObject;
         private MeshRenderer _meshRenderer;
         private MaterialPropertyBlock _materialPropertyBlock;
         private bool _materialSettingsDirty;
         private List<Vector3> _vertices;
-        private List<Color> _colors;
+        private bool _geometryDirty;
+        private List<Vector2> _timing;
         private List<Vector2> _uvs;
         private List<int> _indices;
 
@@ -184,9 +188,9 @@ namespace RAV.Scripts.Gameplay.Robots.t2
 
             _samples = new TrackSample[maxSamples];
             _vertices = new List<Vector3>(maxSamples * VerticesPerSample);
-            _colors = new List<Color>(maxSamples * VerticesPerSample);
+            _timing = new List<Vector2>(maxSamples * VerticesPerSample);
             _uvs = new List<Vector2>(maxSamples * VerticesPerSample);
-            _indices = new List<int>(Mathf.Max(0, (maxSamples - 1) * 6));
+            _indices = new List<int>(Mathf.Max(0, (maxSamples - 1) * TrackCount * 6));
             CreateMesh();
             ApplyMaterialSettings();
         }
@@ -204,6 +208,7 @@ namespace RAV.Scripts.Gameplay.Robots.t2
             stripeHeight = Mathf.Max(0.001f, stripeHeight);
             stripeGap = Mathf.Max(0f, stripeGap);
             _materialSettingsDirty = true;
+            _geometryDirty = true;
 
             if (Application.isPlaying)
             {
@@ -221,11 +226,21 @@ namespace RAV.Scripts.Gameplay.Robots.t2
             float now = Time.time;
             RemoveExpiredSamples(now);
 
-            if (CanSampleTrails())
+            if (vehicleRoot && vehicleRoot.clientVisibility && !vehicleRoot.clientVisibility.CanShowGroundEffects)
+            {
+                _breakTrail = true;
+            }
+            else if (CanSampleTrails())
             {
                 if (TryGetTrackSample(out TrackSample sample))
                 {
-                    if (_sampleCount == 0 || !IsTeleport(sample))
+                    if (_breakTrail)
+                    {
+                        sample.startsSegment = true;
+                        AddSample(sample, now);
+                        _breakTrail = false;
+                    }
+                    else if (_sampleCount == 0 || !IsTeleport(sample))
                     {
                         if (_sampleCount == 0 || ShouldAppendCurrentSample(sample))
                         {
@@ -238,9 +253,17 @@ namespace RAV.Scripts.Gameplay.Robots.t2
                         AddSample(sample, now);
                     }
                 }
+                else
+                {
+                    _breakTrail = true;
+                }
             }
 
-            RebuildMesh(now);
+            if (_geometryDirty)
+            {
+                RebuildMesh();
+                _geometryDirty = false;
+            }
 
         }
 
@@ -311,6 +334,12 @@ namespace RAV.Scripts.Gameplay.Robots.t2
                 return false;
             }
 
+            if (samplePoint.y - hit.point.y > .18f * scale)
+            {
+                position = normal = default;
+                return false;
+            }
+
             normal = hit.normal;
             position = hit.point + hit.normal * (surfaceOffset * scale);
             return true;
@@ -346,7 +375,7 @@ namespace RAV.Scripts.Gameplay.Robots.t2
                 _sampleCount--;
             }
 
-            if (_sampleCount > 0)
+            if (_sampleCount > 0 && !sample.startsSegment)
             {
                 TrackSample previous = GetNewestSample();
                 sample.leftDistance = previous.leftDistance + Vector3.Distance(previous.leftCenter, sample.leftCenter);
@@ -357,6 +386,7 @@ namespace RAV.Scripts.Gameplay.Robots.t2
             int writeIndex = (_oldestSampleIndex + _sampleCount) % _samples.Length;
             _samples[writeIndex] = sample;
             _sampleCount++;
+            _geometryDirty = true;
         }
 
         private TrackSample GetNewestSample()
@@ -377,13 +407,14 @@ namespace RAV.Scripts.Gameplay.Robots.t2
 
                 _oldestSampleIndex = (_oldestSampleIndex + 1) % _samples.Length;
                 _sampleCount--;
+                _geometryDirty = true;
             }
         }
 
-        private void RebuildMesh(float now)
+        private void RebuildMesh()
         {
             _vertices.Clear();
-            _colors.Clear();
+            _timing.Clear();
             _uvs.Clear();
             _indices.Clear();
 
@@ -393,12 +424,16 @@ namespace RAV.Scripts.Gameplay.Robots.t2
             for (int i = 0; i < _sampleCount; i++)
             {
                 TrackSample sample = GetSampleAt(i);
-                float fadeAlpha = EvaluateFadeAlpha(now - sample.time, markLifetime);
-                Color color = new Color(1f, 1f, 1f, fadeAlpha);
+                Vector2 timing = new Vector2(sample.time, markLifetime);
+                if (sample.startsSegment)
+                {
+                    previousLeftLateral = previousRightLateral = Vector3.zero;
+                }
                 Vector3 leftLateral = GetRibbonLateral(i, false, previousLeftLateral);
                 Vector3 rightLateral = GetRibbonLateral(i, true, previousRightLateral);
-                AddRibbon(sample.leftCenter, leftLateral, sample.leftDistance, color, i > 0);
-                AddRibbon(sample.rightCenter, rightLateral, sample.rightDistance, color, i > 0);
+                bool connect = i > 0 && !sample.startsSegment;
+                AddRibbon(sample.leftCenter, leftLateral, sample.leftDistance, timing, connect);
+                AddRibbon(sample.rightCenter, rightLateral, sample.rightDistance, timing, connect);
                 previousLeftLateral = leftLateral;
                 previousRightLateral = rightLateral;
             }
@@ -412,7 +447,7 @@ namespace RAV.Scripts.Gameplay.Robots.t2
 
             _mesh.Clear();
             _mesh.SetVertices(_vertices);
-            _mesh.SetColors(_colors);
+            _mesh.SetUVs(1, _timing);
             _mesh.SetUVs(0, _uvs);
             _mesh.SetIndices(_indices, MeshTopology.Triangles, 0, false);
             _mesh.RecalculateBounds();
@@ -431,13 +466,13 @@ namespace RAV.Scripts.Gameplay.Robots.t2
             Vector3 previousCenter = center;
             Vector3 nextCenter = center;
 
-            if (sampleIndex > 0)
+            if (sampleIndex > 0 && !sample.startsSegment)
             {
                 TrackSample previous = GetSampleAt(sampleIndex - 1);
                 previousCenter = rightTrack ? previous.rightCenter : previous.leftCenter;
             }
 
-            if (sampleIndex + 1 < _sampleCount)
+            if (sampleIndex + 1 < _sampleCount && !GetSampleAt(sampleIndex + 1).startsSegment)
             {
                 TrackSample next = GetSampleAt(sampleIndex + 1);
                 nextCenter = rightTrack ? next.rightCenter : next.leftCenter;
@@ -454,7 +489,7 @@ namespace RAV.Scripts.Gameplay.Robots.t2
             Vector3 center,
             Vector3 lateral,
             float distance,
-            Color color,
+            Vector2 timing,
             bool connectToPrevious)
         {
             int currentOffset = _vertices.Count;
@@ -462,8 +497,8 @@ namespace RAV.Scripts.Gameplay.Robots.t2
             Vector3 halfWidth = lateral * (trackWidth * scale * 0.5f);
             _vertices.Add(center - halfWidth);
             _vertices.Add(center + halfWidth);
-            _colors.Add(color);
-            _colors.Add(color);
+            _timing.Add(timing);
+            _timing.Add(timing);
             float u = distance / CalculateTexturePeriod(stripeHeight * scale, stripeGap * scale);
             _uvs.Add(new Vector2(u, 0f));
             _uvs.Add(new Vector2(u, 1f));

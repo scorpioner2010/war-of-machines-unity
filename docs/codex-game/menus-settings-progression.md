@@ -1,6 +1,26 @@
-﻿# Menus Settings And Progression UI
+# Menus Settings And Progression UI
 
 Read this file before changing main menu, settings screens, development tree, vehicle selection UI, profile display, or menu state transitions.
+
+## Map graphics
+
+VideoTabView lists Unity quality indices 0/1/2 as Low, Medium and High. SettingsController saves the selection and ClientVideoSettings applies it. Keep the index order for existing preferences.
+
+MapGraphicsQuality on PostProcess applies the Map volume, gameplay camera antialiasing and terrain detail distances/densities on load and quality changes. Low disables details and post-processing. Medium uses FXAA and a partial volume. High uses temporal antialiasing, slight sharpening and full grading. TerrainGrassMapComputeFieldInteraction stays registered on Low to suppress legacy emitters, releases its buffers and starts a fresh field when details return.
+
+MapGraphicsQualityTests exercises 0/1/2/0 with six static models and a 1920x1080 camera. See MapBench in the Unity log and Logs/MapQuality for captures. Editor timings exclude network match simulation.
+
+High uses native instanced Terrain details at 165 m and 0.19 density. MapGraphicsQuality publishes the range to TerrainGrassInteraction.hlsl for a stable per-clump fade. The distant grass mesh uses alpha-tested cards with per-vertex lighting from approximately 110 to 263 m. Medium uses 90 m and 0.16 density. The shared Grass_Dry material limits shadow transmission to 0.85 and raises the AO floor to 0.64. The border line and collision geometry stay active with the four border and ten factory obstacle cube renderers hidden.
+
+High uses native render scale, a 4096 shadow atlas and four cascades over 178 m. The directional cookie casts broad cloud shadows. The river shader uses the High renderer's depth and opaque color textures to refract the riverbed and reflect visible banks, with the calibrated sky filling missing samples. MapGraphicsQuality restores the original water material and light cookie on the lower presets.
+
+RAV/Map/Rebuild High Landscape in MapHighFidelityBuilder regenerates the serialized High Landscape child of MapGrassComputeField. The editor samples Terrain and the playable bounds for distant woods, shrubs, bank stones and a single interactive reed mesh. The placement adds no colliders. MapGroundShade stores ground cover and projected tree shade relative to the terrain grid, so the mask follows a shifted match. The bank variant in MapFarGrass reads the same GPU pressure field as Terrain grass.
+
+MapGraphicsStressPlayModeTests records uncapped and 60 FPS-limited sweeps at 1920x1080 with twenty static model contacts. It uses two Team B angles, the factory and Team A bridge. Team spawns are local to MapFull. Map compute stamps skip pages outside the conservative swept footprint, retaining the same contact math for intersecting pages.
+
+High uses the serialized MapHigh asset set, with a separate ACES volume, terrain PBR material with tonal variation, calibrated sky, warm directional light, ambient fill, contact SSAO, and three baked reflection probes. MapGraphicsQuality applies the environment to an active Map or additive Client scene and restores the environment when disabled. The editor builder is MapHighFidelityBuilder. MapLightProbeOffset translates baked probe positions alongside map roots during a match offset. CPU lightmapping hit a Unity native assertion. Progressive GPU saved reflection data but failed to initialize irradiance probes. High uses a custom spherical-harmonic ambient probe for indirect fill; no irradiance lightmaps are available. The local FishNet host benchmark MeasureHighInLiveTwentyRobotHostBattle creates a temporary Client scene, spawns a player and 19 moving bots with local registry stats, and records 90 seconds of uncapped 1920x1080 frame times and shots.
+
+## Menu ownership
 
 Current owner scripts:
 - `Assets/Game/Scripts/MenuController/MenuManager.cs`
@@ -169,3 +189,7 @@ Rules when editing menus:
 - If profile fields or vehicle selection changes, update `api-resources.md` too.
 - If gameplay HUD behavior changes, update `ui-hud.md`.
 - Add a Ukrainian explanation with a practical example to `Assets/Editor/ClientSettingsEditor.cs` whenever `ClientSettings` gains a serialized field, including nested settings.
+
+## In-battle presentation and language ownership
+
+BattleSessionClientState remains the source for local lock snapshots. RobotView supplies IsBattleLocked on the same vehicle data used by VehicleSlotView and RightInfoPanel. VehicleItemView owns a serialized in-battle label. The panel owns the battle button and its caption. The server still validates matchmaking. ClientLocalizationCatalog owns display strings, VideoTabView owns translated option labels and indices. Editable values and player names are data, not localization keys.

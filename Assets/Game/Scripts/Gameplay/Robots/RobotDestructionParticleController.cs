@@ -154,7 +154,7 @@ namespace RAV.Scripts.Gameplay.Robots
             Transform fireTransform = fire.transform;
             fireTransform.SetParent(part.transform, true);
             fireTransform.SetPositionAndRotation(partCenter, part.transform.rotation);
-            SetWorldScale(fireTransform, Vector3.one);
+            SetWorldScale(fireTransform, partFirePrefab.transform.localScale);
             Destroy(fire, Mathf.Max(0.1f, partFireLifetime));
         }
 

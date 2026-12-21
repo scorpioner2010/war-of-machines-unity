@@ -60,6 +60,8 @@ namespace RAV.Scripts.UI.Settings
             ApplyButton.onClick.AddListener(OnApplyClicked);
             BackButton.onClick.AddListener(OnBackClicked);
 
+            MenuManager.OnEnable += HandleMenuOpened;
+            MenuManager.OnDisable += HandleMenuClosed;
             ShowTab(TabType.Video);
         }
 
@@ -73,6 +75,23 @@ namespace RAV.Scripts.UI.Settings
             }
 
             UpdateApplyButtonState();
+        }
+
+        // Normal navigation closes sibling panels directly, without raising OnDisable.
+        private void HandleMenuOpened(MenuType menu)
+        {
+            if (menu != MenuType.Settings && MenuManager.PreviousType == MenuType.Settings)
+            {
+                VideoTab.DiscardPendingChanges(_model);
+            }
+        }
+
+        private void HandleMenuClosed(MenuType menu)
+        {
+            if (menu == MenuType.Settings)
+            {
+                VideoTab.DiscardPendingChanges(_model);
+            }
         }
 
         private void OnBackClicked()
@@ -124,6 +143,8 @@ namespace RAV.Scripts.UI.Settings
 
         private void OnDestroy()
         {
+            MenuManager.OnEnable -= HandleMenuOpened;
+            MenuManager.OnDisable -= HandleMenuClosed;
             if (VideoTab != null)
             {
                 VideoTab.PendingChangesChanged -= OnVideoPendingChangesChanged;

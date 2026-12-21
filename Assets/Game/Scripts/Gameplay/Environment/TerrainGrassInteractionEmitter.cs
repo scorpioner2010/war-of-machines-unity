@@ -70,6 +70,17 @@ namespace RAV.Scripts.Gameplay.Grass
             state.IsActive = false;
             state.SampleCount = 0;
             state.LastSmoothingFrame = -1;
+            // Only registered sensors tick recovery. Never leave frozen shader
+            // points behind when the last sensor is hidden or despawned.
+            bool hasDriver = false;
+            foreach (SourceState candidate in Sources.Values)
+            {
+                if (!candidate.IsActive) continue;
+                hasDriver = true;
+                break;
+            }
+            if (!hasDriver)
+                Sources.Clear();
             Publish();
         }
 

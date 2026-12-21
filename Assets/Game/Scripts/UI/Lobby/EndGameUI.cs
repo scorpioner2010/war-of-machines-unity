@@ -148,7 +148,7 @@ namespace RAV.Scripts.UI.Lobby
                 $"<align=center><size=30><color={GoldColor}><b>{ClientLocalizationRuntime.Translate("BATTLE COMPLETE")}</b></color></size>\n" +
                 $"<size=28><color={outcomeColor}><b>{outcome}</b></color></size>\n" +
                 $"<size=10><color={OliveColor}>------------------------------</color></size>\n" +
-                $"<size=11><color={MutedColor}>{ClientLocalizationRuntime.Translate("TACTICAL SNAPSHOT")}</color></size>\n" +
+                $"<size=15><color={MutedColor}>{ClientLocalizationRuntime.Translate("TACTICAL SNAPSHOT")}</color></size>\n" +
                 BuildSnapshotLine("MAP", FormatMapName(snapshot.MapName)) + "\n" +
                 BuildSnapshotLine("MODE", mode) + "\n" +
                 BuildSnapshotLine("DURATION", FormatDuration(snapshot.DurationSeconds)) + "\n" +
@@ -158,7 +158,7 @@ namespace RAV.Scripts.UI.Lobby
 
         private static string BuildSnapshotLine(string label, string value)
         {
-            return $"<size=14><color={LabelColor}>{ClientLocalizationRuntime.Translate(label)}</color> <color={OliveColor}>:</color> <color={ValueColor}><b>{value}</b></color></size>";
+            return $"<size=17><color={LabelColor}>{ClientLocalizationRuntime.Translate(label)}</color> <color={OliveColor}>:</color> <color={ValueColor}><b>{value}</b></color></size>";
         }
 
         private static string FormatResult(EndGameResult result)

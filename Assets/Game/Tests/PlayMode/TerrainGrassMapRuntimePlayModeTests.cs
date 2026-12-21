@@ -23,7 +23,7 @@ namespace RAV.Gameplay.Tests
         private GameObject _robot;
         private BoxCollider _box;
 
-        [UnityTest]
+        [UnityTest, Timeout(300000)]
         public IEnumerator RobotPressesHoldsAndLeavesInstancedGrassInShiftedMap()
         {
             yield return SceneManager.LoadSceneAsync("Map", LoadSceneMode.Additive);
@@ -41,14 +41,25 @@ namespace RAV.Gameplay.Tests
             Debug.Log($"Map sample {spot} box={_box.bounds.center} grid={Shader.GetGlobalVector("_RAV_MapGrassGrid")} contacts={_owner.GetType().GetProperty("ActiveContactCount").GetValue(_owner)} pressure={Pressure(spot)}");
             Assert.That(Pressure(spot), Is.GreaterThan(0.95f));
 
+            var bakedProbes = LightProbes.GetInstantiatedLightProbesForScene(_map);
+            Assert.IsNotNull(bakedProbes, "Map should load its own baked light probes");
+            Vector3[] originalProbes = bakedProbes.GetPositionsSelf();
+            // A reflection-only bake can have no irradiance probes. In that case,
+            // the ambient fallback owns indirect illumination.
             Type service = Type.GetType("RAV.Scripts.Networking.Lobby.MatchSceneOffsetService, Assembly-CSharp", true);
             service.GetMethod("ApplyOffset").Invoke(Activator.CreateInstance(service), new object[] { _map, 500 });
+            var shiftedProbes = LightProbes.GetInstantiatedLightProbesForScene(_map).GetPositionsSelf();
+            Assert.AreEqual(originalProbes.Length, shiftedProbes.Length);
+            if (originalProbes.Length > 0)
+                Assert.That(Vector3.Distance(shiftedProbes[0], originalProbes[0] + Vector3.right * 500), Is.LessThan(.01f));
+            Debug.Log("Map baked probe count="+shiftedProbes.Length);
             spot.x += 500;
             yield return null;
             Debug.Log($"Map sample {spot} box={_box.bounds.center} grid={Shader.GetGlobalVector("_RAV_MapGrassGrid")} contacts={_owner.GetType().GetProperty("ActiveContactCount").GetValue(_owner)} pressure={Pressure(spot)}");
             Assert.That(Pressure(spot), Is.GreaterThan(0.95f));
             Assert.That(Pressure(spot - Vector3.right * 500), Is.Zero);
             ((Behaviour)_owner).enabled = false;
+            _robot.SetActive(false);
             PlaceContact(spot - Vector3.right * 6);
             ((Behaviour)_owner).enabled = true;
             yield return null;
@@ -65,11 +76,14 @@ namespace RAV.Gameplay.Tests
             Capture("warmup");
             yield return null;
             var before = Capture("before");
+            long standingShade = MeasureShade("before", before);
+            Assert.That(standingShade, Is.Zero, "Unpressed grass should retain its original lighting.");
             yield return new WaitForSecondsRealtime(0.25f);
             int wind = Differences(before, Capture("wind"));
             Debug.Log($"MapGrass wind pixels={wind}");
             Assert.That(Pressure(spot), Is.Zero);
 
+            _robot.SetActive(true);
             for (int i = 0; i <= 12; i++)
             {
                 PlaceContact(spot + Vector3.right * (i * 0.5f - 6));
@@ -79,10 +93,12 @@ namespace RAV.Gameplay.Tests
             Capture("moving");
             yield return new WaitForSecondsRealtime(0.65f);
             float held = Pressure(spot);
+            Assert.That(Pressure(spot - Vector3.right * 5), Is.GreaterThan(0.98f), "Fast pass must finish bending after release.");
             Capture("robot");
             foreach (var renderer in _robot.GetComponentsInChildren<Renderer>(true))
                 renderer.enabled = false;
             Color32[] pressed = Capture("held");
+            long heldShade = MeasureShade("held", pressed);
             RenderPipelineManager.beginCameraRendering += WithoutField;
             Color32[] control;
             try { control = Capture("control"); }
@@ -100,14 +116,35 @@ namespace RAV.Gameplay.Tests
                 yield return new WaitForSecondsRealtime(0.035f);
             }
             float released = Pressure(spot);
-            Capture("departed");
             _robot.SetActive(false);
-            yield return new WaitForSecondsRealtime(14.5f);
+            double departure = Time.realtimeSinceStartupAsDouble;
+            // The last cells finish their 0.4-second bending ramp after release.
+            // Compare recovery against the completed trail, not against the moving front.
+            yield return new WaitForSecondsRealtime(0.5f);
+            long trailShade = MeasureShade("departed", Capture("departed"));
+            yield return new WaitUntil(() => Time.realtimeSinceStartupAsDouble - departure >= 30);
+            float after30 = Pressure(spot);
+            long shade30 = MeasureShade("after30", Capture("after30"));
+            Debug.Log($"Grass after 30s: pressure={after30:F3}, shading={shade30}");
+            yield return new WaitUntil(() => Time.realtimeSinceStartupAsDouble - departure >= 90);
             float partial = Pressure(spot);
-            Capture("half");
-            yield return new WaitForSecondsRealtime(15.6f);
+            long halfShade = MeasureShade("half", Capture("half"));
+            Debug.Log($"Grass after 90s: pressure={partial:F3}, shading={halfShade}");
+            yield return new WaitUntil(() => Time.realtimeSinceStartupAsDouble - departure >= 180.5);
             float recovered = Pressure(spot);
-            Capture("recovered");
+            long recoveredShade = MeasureShade("recovered", Capture("recovered"));
+            Debug.Log($"Grass color held={heldShade} trail={trailShade} half={halfShade} recovered={recoveredShade}");
+            Assert.That(heldShade, Is.GreaterThan(10000L));
+            Assert.That(trailShade, Is.GreaterThan(10000L));
+            Assert.That(after30, Is.InRange(0.80f, 0.86f));
+            // The visible area of grass increases as the blades stand back up.
+            // Total image delta is not a monotonic measure of per-blade darkening.
+            // Measure monotonic recovery in the field and verify that the rendered
+            // darkening is present during recovery and absent after it completes.
+            Assert.That(shade30, Is.GreaterThan(1000L));
+            Assert.That(halfShade, Is.GreaterThan(1000L));
+            Assert.That(partial, Is.LessThan(after30));
+            Assert.That(Math.Abs(recoveredShade), Is.LessThan(heldShade / 100));
             Debug.Log($"MapGrass moving={moving:F3} held={held:F3} departed={released:F3} half={partial:F3} recovered={recovered:F3} changed={changed}");
             Assert.That(wind, Is.GreaterThan(100));
             Assert.That(moving, Is.InRange(0.01f, 0.99f));
@@ -130,7 +167,7 @@ namespace RAV.Gameplay.Tests
             {
                 var child = new GameObject("GroundContact_" + i);
                 child.transform.SetParent(group.transform);
-                child.transform.position = spot + new Vector3(3 * i, 0, 12);
+                child.transform.position = spot + new Vector3(8 * i, 0, 12);
                 child.transform.rotation = Quaternion.Euler(0, 35, 0);
                 boxes[i] = child.AddComponent<BoxCollider>();
                 boxes[i].size = new Vector3(0.6f, 1, 1.6f);
@@ -144,10 +181,45 @@ namespace RAV.Gameplay.Tests
                 Assert.That(Pressure(box.transform.position), Is.GreaterThan(0.95f));
                 Assert.That(Pressure(box.transform.position + box.transform.right * 0.55f), Is.Zero);
             }
+            // Cross the initial page budget and verify the previous footprint survives GPU growth.
+            Vector3 previous = boxes[0].transform.position;
+            group.transform.position += Vector3.forward * 4;
+            yield return null;
+            group.transform.position += Vector3.forward * 28;
+            yield return new WaitForSecondsRealtime(0.6f);
+            Assert.That(Pressure(previous), Is.InRange(0.9f, 0.9999f));
+            Assert.That(Pressure(previous + Vector3.forward * 2), Is.GreaterThan(0.99f));
+            Assert.That(Pressure(previous + Vector3.forward * 16), Is.Zero);
+            Assert.That(Pressure(boxes[0].transform.position), Is.GreaterThan(0.95f));
             Object.Destroy(group);
             yield return null;
             yield return null;
             Assert.That(_owner.GetType().GetProperty("ActiveContactCount").GetValue(_owner), Is.EqualTo(0));
+        }
+
+        // Render twice in one frame with identical wind, camera and deformation.
+        private long MeasureShade(string stage, Color32[] shaded)
+        {
+            var field = _owner.GetType().GetField("darkeningStrength", BindingFlags.Instance | BindingFlags.NonPublic);
+            float strength = (float)field.GetValue(_owner);
+            Vector4 settings = Shader.GetGlobalVector("_RAV_MapGrassDarkening");
+            Color32[] unshaded;
+            try
+            {
+                field.SetValue(_owner, 0f);
+                unshaded = Capture(stage + "-original");
+            }
+            finally
+            {
+                field.SetValue(_owner, strength);
+                Shader.SetGlobalVector("_RAV_MapGrassDarkening", settings);
+            }
+
+            long delta = 0;
+            for (int i = 0; i < shaded.Length; i++)
+                delta += unshaded[i].r + unshaded[i].g + unshaded[i].b
+                    - shaded[i].r - shaded[i].g - shaded[i].b;
+            return delta;
         }
 
         private static void WithoutField(ScriptableRenderContext context, Camera camera)
@@ -180,7 +252,8 @@ namespace RAV.Gameplay.Tests
                 for (int x = n / 3; x < n * 2 / 3; x++)
                 {
                     var instances = data.ComputeDetailInstanceTransforms(x, z, layer, terrain.detailObjectDensity, out _);
-                    if (instances.Length < 120)
+                    // Select a painted patch at the current quality's density.
+                    if (instances.Length < Mathf.Max(20, Mathf.RoundToInt(120 * terrain.detailObjectDensity / 0.44f)))
                         continue;
                     var t = instances[instances.Length / 2];
                     if (data.GetSteepness(t.posX / data.size.x, t.posZ / data.size.z) > 10)
@@ -224,19 +297,23 @@ namespace RAV.Gameplay.Tests
         private float Pressure(Vector3 p)
         {
             var grid = Shader.GetGlobalVector("_RAV_MapGrassGrid");
-            int x = Mathf.FloorToInt((p.x - grid.x) * 8);
-            int z = Mathf.FloorToInt((p.z - grid.y) * 8);
+            int side = Mathf.RoundToInt(Shader.GetGlobalFloat("_RAV_MapGrassResolution"));
+            Assert.That(side, Is.EqualTo(128));
+            int x = Mathf.FloorToInt((p.x - grid.x) * (side / 8f));
+            int z = Mathf.FloorToInt((p.z - grid.y) * (side / 8f));
             if (x < 0 || z < 0)
                 return 0;
             ComputeBuffer Buffer(string name) => (ComputeBuffer)_owner.GetType()
                 .GetField(name, BindingFlags.Instance | BindingFlags.NonPublic).GetValue(_owner);
             int[] slot = new int[1];
-            Buffer("_lookup").GetData(slot, 0, z / 64 * (int)grid.z + x / 64, 1);
+            Buffer("_lookup").GetData(slot, 0, z / side * (int)grid.z + x / side, 1);
             if (slot[0] == 0)
                 return 0;
             var state = new Vector2[1];
-            Buffer("_field").GetData(state, 0, (slot[0] - 1) * 4096 + z % 64 * 64 + x % 64, 1);
-            return Mathf.Clamp01(state[0].x - grid.w);
+            Buffer("_field").GetData(state, 0, ((slot[0] - 1) * side + z % side) * side + x % side, 1);
+            Vector4 ramp = Shader.GetGlobalVector("_RAV_MapGrassRamp");
+            float remaining = state[0].x - grid.w;
+            return Mathf.Clamp01(remaining > ramp.x ? ramp.x - (remaining - ramp.x) * ramp.y : remaining);
         }
 
         private Color32[] Capture(string stage)

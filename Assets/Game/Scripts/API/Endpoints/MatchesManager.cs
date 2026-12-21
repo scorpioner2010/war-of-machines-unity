@@ -13,7 +13,7 @@ namespace RAV.Scripts.API.Endpoints
     {
         public static async UniTask<(bool isSuccess, string message, int matchId)> StartMatchAsDedicatedServer(
             string map,
-            MatchRosterInput[] participants)
+            MatchRosterInput[] participants, string roomKey)
         {
             if (!TryGetServerCredentials(out string serverId, out string credential))
             {
@@ -24,12 +24,13 @@ namespace RAV.Scripts.API.Endpoints
             string requestId = Guid.NewGuid().ToString("N");
             var payload = new StartMatchRequest
             {
+                roomKey = roomKey,
                 map = string.IsNullOrWhiteSpace(map) ? "default_map" : map,
                 participants = participants ?? Array.Empty<MatchRosterInput>()
             };
             string json = JsonUtility.ToJson(payload);
 
-            var req = new UnityWebRequest(url, UnityWebRequest.kHttpVerbPOST)
+            using var req = new UnityWebRequest(url, UnityWebRequest.kHttpVerbPOST)
             {
                 uploadHandler = new UploadHandlerRaw(Encoding.UTF8.GetBytes(json)),
                 downloadHandler = new DownloadHandlerBuffer(),
@@ -39,6 +40,7 @@ namespace RAV.Scripts.API.Endpoints
             SetServerHeaders(req, serverId, credential);
 
             Stopwatch stopwatch = Stopwatch.StartNew();
+            req.timeout = 10;
             try { await req.SendWebRequest(); } catch (UnityWebRequestException) { }
             stopwatch.Stop();
 
@@ -56,7 +58,7 @@ namespace RAV.Scripts.API.Endpoints
 
         public static async UniTask<(bool isSuccess, string message, EndMatchResponse response)> EndMatchAsDedicatedServer(
             int matchId,
-            ParticipantInput[] participants)
+            ParticipantInput[] participants, string roomKey, bool cancel)
         {
             if (!TryGetServerCredentials(out string serverId, out string credential))
             {
@@ -66,10 +68,10 @@ namespace RAV.Scripts.API.Endpoints
             string url = GetApiBase() + "/matches/" + matchId + "/end";
             string requestId = Guid.NewGuid().ToString("N");
 
-            var body = new EndMatchRequest { participants = participants ?? Array.Empty<ParticipantInput>() };
+            var body = new EndMatchRequest { roomKey = roomKey, cancel = cancel, participants = participants ?? Array.Empty<ParticipantInput>() };
             string json = JsonUtility.ToJson(body);
 
-            var req = new UnityWebRequest(url, UnityWebRequest.kHttpVerbPOST)
+            using var req = new UnityWebRequest(url, UnityWebRequest.kHttpVerbPOST)
             {
                 uploadHandler = new UploadHandlerRaw(Encoding.UTF8.GetBytes(json)),
                 downloadHandler = new DownloadHandlerBuffer(),
@@ -79,6 +81,7 @@ namespace RAV.Scripts.API.Endpoints
             SetServerHeaders(req, serverId, credential);
 
             Stopwatch stopwatch = Stopwatch.StartNew();
+            req.timeout = 10;
             try { await req.SendWebRequest(); } catch (UnityWebRequestException) { }
             stopwatch.Stop();
 
@@ -104,7 +107,7 @@ namespace RAV.Scripts.API.Endpoints
             string url = HttpLink.APIBase + "/matches/" + matchId + "/participants";
             string requestId = Guid.NewGuid().ToString("N");
 
-            var req = new UnityWebRequest(url, UnityWebRequest.kHttpVerbGET)
+            using var req = new UnityWebRequest(url, UnityWebRequest.kHttpVerbGET)
             {
                 downloadHandler = new DownloadHandlerBuffer(),
             };
@@ -112,6 +115,7 @@ namespace RAV.Scripts.API.Endpoints
             req.SetRequestHeader("X-RAV-Request-Id", requestId);
 
             Stopwatch stopwatch = Stopwatch.StartNew();
+            req.timeout = 10;
             try { await req.SendWebRequest(); } catch (UnityWebRequestException) { }
             stopwatch.Stop();
 
@@ -194,6 +198,9 @@ namespace RAV.Scripts.API.Endpoints
             return string.IsNullOrWhiteSpace(value) ? Environment.GetEnvironmentVariable(legacyName) ?? string.Empty : value;
         }
 
+        internal static string SettlementServerId =>
+            TryGetServerCredentials(out string id, out _) ? id : null;
+
         private static bool TryGetServerCredentials(out string serverId, out string credential)
         {
             serverId = GetEnvironmentValue("RAV_SERVER_ID", "WOM_SERVER_ID");
@@ -212,6 +219,7 @@ namespace RAV.Scripts.API.Endpoints
     [Serializable]
     public class StartMatchRequest
     {
+        public string roomKey;
         public string map;
         public MatchRosterInput[] participants;
     }
@@ -233,6 +241,8 @@ namespace RAV.Scripts.API.Endpoints
     [Serializable]
     public class EndMatchRequest
     {
+        public string roomKey;
+        public bool cancel;
         public ParticipantInput[] participants;
     }
 

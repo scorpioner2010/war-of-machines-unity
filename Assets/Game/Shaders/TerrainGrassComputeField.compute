@@ -57,7 +57,8 @@ void CSMain(uint3 dispatchThreadId : SV_DispatchThreadID)
     float2 uv = (float2(pixel) + 0.5f) / float2(_FieldSize);
     float4 previous = _PreviousField[pixel];
     float influence = BoxInfluence(uv);
-    float targetPressure = saturate(_StampStrength * influence);
+    // Keep the target in alpha until the bend completes.
+    float targetPressure = max(previous.a, saturate(_StampStrength * influence));
     float currentPressure = saturate(previous.r);
     float pressureSpeed = targetPressure > currentPressure ? _BendSpeed : _RecoverySpeed;
     float pressure = MoveTowards(
@@ -81,5 +82,5 @@ void CSMain(uint3 dispatchThreadId : SV_DispatchThreadID)
         pressure,
         direction.x * 0.5f + 0.5f,
         direction.y * 0.5f + 0.5f,
-        1.0f);
+        pressure < targetPressure ? targetPressure : 0.0f);
 }

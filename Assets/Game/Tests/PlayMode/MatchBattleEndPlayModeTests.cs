@@ -68,7 +68,7 @@ namespace RAV.Tests.PlayMode
 
             if (hasConnection)
             {
-                Type connectionType = Type.GetType("FishNet.Connection.NetworkConnection, Assembly-CSharp");
+                Type connectionType = Type.GetType("FishNet.Connection.NetworkConnection, FishNet.Runtime");
                 Assert.IsNotNull(connectionType);
                 object connection = Activator.CreateInstance(connectionType);
                 connectionType.GetField("ClientId", BindingFlags.Public | BindingFlags.Instance).SetValue(connection, 7);

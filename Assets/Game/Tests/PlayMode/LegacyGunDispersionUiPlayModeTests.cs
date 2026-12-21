@@ -86,6 +86,7 @@ namespace RAV.Tests.PlayMode
             SetField(settings, "uiMinDiameter", 20f);
             SetField(settings, "uiMaxDiameter", 200f);
 
+            SetField(settings, "uiBloomPixelsPerDegreeAtMaxZoom", 15f);
             const float configuredDiameter = 0.000001f;
             float diameter = GetUiDiameter(settings, 10f, 1f, 1f, configuredDiameter);
 

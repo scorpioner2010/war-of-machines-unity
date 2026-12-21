@@ -1,4 +1,5 @@
 #pragma kernel CSMain
+#pragma kernel CopyPages
 
 struct Contact
 {
@@ -7,15 +8,27 @@ struct Contact
 StructuredBuffer<Contact> _Contacts;
 StructuredBuffer<float4> _Pages;
 RWStructuredBuffer<float2> _Field;
+StructuredBuffer<float2> _PreviousPages;
+int _RAV_MapGrassResolution;
 int _Count;
+float _RampClock;
 float4 _Step; // previous and current recovery clocks, bend increment, target pressure
+
+[numthreads(256, 1, 1)]
+void CopyPages(uint3 id : SV_DispatchThreadID)
+{
+    uint side = _RAV_MapGrassResolution;
+    uint index = id.y * side * side + id.x;
+    _Field[index] = _PreviousPages[index];
+}
 
 [numthreads(8, 8, 1)]
 void CSMain(uint3 id : SV_DispatchThreadID)
 {
     float4 page = _Pages[id.z];
-    uint index = (uint)page.z * 4096 + id.y * 64 + id.x;
-    float2 position = page.xy + (float2(id.xy) + 0.5) / 8.0;
+    uint side = _RAV_MapGrassResolution;
+    uint index = ((uint)page.z * side + id.y) * side + id.x;
+    float2 position = page.xy + (float2(id.xy) + 0.5) * (8.0 / side);
     float2 state = 0;
     if (page.w == 0)
         state = _Field[index];
@@ -25,15 +38,39 @@ void CSMain(uint3 id : SV_DispatchThreadID)
     for (int i = 0; i < _Count; ++i)
     {
         Contact box = _Contacts[i];
+        // Reject the entire page if the conservatively swept footprint cannot reach it.
+        // This condition is uniform across all threads in the page.
+        if (any(abs(page.xy + 4.0 - box.centreAngle.xy) > box.centreAngle.w + 4.0))
+            continue;
         float2 delta = position - box.centreAngle.xy;
         float3 local = float3(dot(delta, box.rowX.xz), dot(delta, box.rowY.xz), dot(delta, box.rowZ.xz));
-        if (all(abs(local) <= 1.0))
+        // Intersect the segment from current to previous sample with the unit box.
+        float3 travel = float3(box.rowX.w, box.rowY.w, box.rowZ.w);
+        bool hit = all(abs(local) <= 1.0);
+        if (!hit && any(abs(travel) > 1e-6))
+        {
+            float3 inv = rcp(float3(travel.x == 0 ? 1e-8 : travel.x,
+                                    travel.y == 0 ? 1e-8 : travel.y,
+                                    travel.z == 0 ? 1e-8 : travel.z));
+            float3 a = (-1.0 - local) * inv;
+            float3 b = (1.0 - local) * inv;
+            float3 enter = min(a, b), leave = max(a, b);
+            if (travel.x == 0 && abs(local.x) <= 1) leave.x = 1;
+            if (travel.y == 0 && abs(local.y) <= 1) leave.y = 1;
+            if (travel.z == 0 && abs(local.z) <= 1) leave.z = 1;
+            hit = max(max(enter.x, enter.y), max(enter.z, 0.0)) <= min(min(leave.x, leave.y), min(leave.z, 1.0));
+        }
+        if (hit)
         {
             float pressure = saturate(state.x - _Step.x);
             float angle = box.centreAngle.z;
             float turn = angle - state.y;
             state.y = pressure > 0 ? state.y + atan2(sin(turn), cos(turn)) * saturate(_Step.z) : angle;
-            state.x = _Step.y + clamp(_Step.w, pressure - (_Step.y - _Step.x), pressure + _Step.z);
+            // Expiry beyond the target encodes time left until peak pressure.
+            if (state.x <= _Step.x + _Step.w)
+                state.x = _Step.y + _Step.w + max(0.0, _Step.w - pressure - _Step.z) * _RampClock;
+            else
+                state.x = max(state.x, _Step.y + _Step.w);
             break;
         }
     }

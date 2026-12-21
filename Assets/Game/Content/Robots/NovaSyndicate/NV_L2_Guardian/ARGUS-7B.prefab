@@ -1064,7 +1064,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 3, y: 3, z: 3}
+  m_LocalScale: {x: 6, y: 6, z: 6}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 8654641833767836936}
@@ -1586,18 +1586,22 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::RAV.Scripts.Gameplay.Robots.t1.WalkerFootMarks
   vehicleRoot: {fileID: 5798367828239414435}
   walkerAnimationController: {fileID: 770931407294341477}
+  leftSole: {fileID: 7191925473301647407}
+  rightSole: {fileID: 514166795001960376}
+  leftFootMesh: {fileID: 3280505859469764476}
+  rightFootMesh: {fileID: 1789093374590149682}
   markLifetime: 30
-  forwardBackwardContactTime: 0.5
+  forwardBackwardContactTime: 0.06
   turnContactTime: 0.06
-  markWidth: 0.3
-  markLength: 0.42
+  markWidth: 0.31
+  markLength: 0.3
   markSize: 2.2
   markSpawnOffsetXZ: {x: 0, y: 0}
   maxMarks: 256
   raycastHeight: 0.5
   raycastDistance: 2
   surfaceOffset: 0.012
-  contactThreshold: 0.16
+  contactThreshold: 0.055
   groundLayer:
     serializedVersion: 2
     m_Bits: 264

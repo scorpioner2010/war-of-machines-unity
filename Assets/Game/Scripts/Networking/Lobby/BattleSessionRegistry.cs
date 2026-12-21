@@ -24,7 +24,7 @@ namespace RAV.Scripts.Networking.Lobby
                 }
             }
 
-            return BattleResultInbox.IsVehicleLocked(userId, vehicleId);
+            return false;
         }
 
         public static List<int> GetLockedVehicleIds(int userId)
@@ -48,7 +48,6 @@ namespace RAV.Scripts.Networking.Lobby
                 }
             }
 
-            BattleResultInbox.GetLockedVehicleIds(userId, vehicleIds);
             return vehicleIds;
         }
     }

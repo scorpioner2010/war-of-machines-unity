@@ -1,3 +1,4 @@
+using RAV.Scripts.UI.Localization;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -56,6 +57,7 @@ namespace RAV.Scripts.UI
 
         [Header("Actions")]
         [SerializeField] private Button battleButton;
+        [SerializeField] private TMP_Text battleCaption;
         [SerializeField] private Button buyButton;
         [SerializeField] private Button researchButton;
 
@@ -266,6 +268,17 @@ namespace RAV.Scripts.UI
         private void RenderMainMenu()
         {
             VehicleSlotVehicleData vehicle = _mainMenuVehicle;
+            bool locked = vehicle != null && vehicle.IsBattleLocked;
+            if (battleButton != null)
+            {
+                battleButton.interactable = vehicle != null && !locked;
+            }
+
+            if (battleCaption != null)
+            {
+                battleCaption.text = ClientLocalizationRuntime.Translate(locked ? "IN BATTLE" : "BATTLE");
+            }
+
             SetMainMenuText(vehicleName, vehicle?.Name);
             SetMainMenuText(faction, vehicle?.FactionName);
             SetLevelIcon(vehicle != null ? vehicle.Level : 0);

@@ -76,6 +76,7 @@ namespace RAV.Scripts.AI.WaypointGraph
         private const float OccupiedPositionRadiusSqr = OccupiedPositionRadius * OccupiedPositionRadius;
         private const float FireLaneBlockerRadiusSqr = FireLaneBlockerRadius * FireLaneBlockerRadius;
 
+        internal const float MinimumFiringRange = 20f;
         private const float CloseRange = 34f;
         private const float MediumRange = 105f;
         private const float FarRange = 180f;
@@ -94,6 +95,7 @@ namespace RAV.Scripts.AI.WaypointGraph
         private const float PrecisionFireReadiness = 0.95f;
 
         private BotCombatTactic _currentTactic;
+        private readonly BotFiringPositionSearch _firingPositions = new();
         private readonly Vector3[] _navigationCandidates = new Vector3[13];
         private BotCombatTactic _cachedNavigationTactic;
         private Vector3 _cachedNavigationPosition;
@@ -106,6 +108,7 @@ namespace RAV.Scripts.AI.WaypointGraph
 
         public void Reset()
         {
+            _firingPositions.Reset();
             _currentTactic = BotCombatTactic.FiringPosition;
             _cachedNavigationTactic = BotCombatTactic.FiringPosition;
             _cachedNavigationPosition = Vector3.zero;
@@ -117,8 +120,27 @@ namespace RAV.Scripts.AI.WaypointGraph
             _hasCachedNavigationPosition = false;
         }
 
-        public BotCombatTacticDecision Tick(BotCombatTacticContext context)
+        public BotCombatTacticDecision Tick(BotCombatTacticContext context, Vector3 aimPoint, BotLineOfFireChecker fire)
         {
+            if (context.TargetIsDirectlySpotted && context.Settings.moveTowardTarget &&
+                (!context.HasLineOfFire || !context.HasAimSolution || context.FriendlyBlocksFireLane ||
+                 (!context.CanFire && fire.FacingStrongArmor)))
+            {
+                if (_firingPositions.TryFind(context, aimPoint, fire, out var position))
+                {
+                    // Do not shift a verified node through the ordinary formation offsets.
+                    _hasCachedNavigationPosition = false;
+                    return new BotCombatTacticDecision
+                    {
+                        Tactic = BotCombatTactic.FiringPosition,
+                        NavigationPosition = position,
+                        AllowFire = false,
+                        RequiredAimReadiness01 = PrecisionFireReadiness
+                    };
+                }
+            }
+            else _firingPositions.Reset();
+
             if (!_hasTactic)
             {
                 SetTactic(ChooseBestTactic(context, out _), context);
@@ -129,7 +151,63 @@ namespace RAV.Scripts.AI.WaypointGraph
                 _nextEvaluationTime = context.Now + EvaluationIntervalSeconds;
             }
 
-            return BuildDecision(context);
+            var decision = BuildDecision(context);
+            return ApplySpacing(context, decision);
+        }
+
+        internal static BotCombatTacticDecision ApplySpacing(BotCombatTacticContext context, BotCombatTacticDecision decision)
+        {
+            bool clear = context.TargetIsDirectlySpotted && context.HasLineOfFire
+                         && context.HasAimSolution && !context.FriendlyBlocksFireLane;
+            bool crowded = context.Distance < MinimumFiringRange;
+            if (clear && context.Distance <= PreferredFireMinRange)
+            {
+                // Do not wait for a flank while the enemy is already in front of the gun.
+                decision.AllowFire = true;
+            }
+
+            decision.HoldPosition = clear && context.Settings.holdPositionWithLineOfFire
+                                    && (context.Distance <= PreferredFireMinRange
+                                        || (decision.HoldPosition && context.Distance <= KiteDangerRange))
+                                    && (!crowded || context.CanFire);
+            if (decision.HoldPosition)
+            {
+                decision.NavigationPosition = context.SelfPosition;
+            }
+            else if (crowded && context.Settings.moveTowardTarget)
+            {
+                // Open space during reload or when the gun cannot depress far enough.
+                Vector3 away = Vector3.ProjectOnPlane(context.SelfPosition - context.TargetPosition, Vector3.up);
+                decision.NavigationPosition = context.TargetPosition +
+                    (away.sqrMagnitude > 0.01f ? away.normalized : -context.SelfForward) * CloseRange;
+            }
+            else
+            {
+                decision.NavigationPosition = KeepApproachDistance(context.SelfPosition, context.TargetPosition,
+                    decision.NavigationPosition);
+            }
+            return decision;
+        }
+
+        internal static Vector3 KeepApproachDistance(Vector3 self, Vector3 target, Vector3 destination)
+        {
+            // Stop a direct approach short of the target. If the lane is blocked,
+            // approach from the side instead of routing through the enemy hull.
+            Vector3 away = Vector3.ProjectOnPlane(self - target, Vector3.up);
+            Vector3 travel = Vector3.ProjectOnPlane(destination - self, Vector3.up);
+            if (travel.sqrMagnitude < 0.01f || away.sqrMagnitude < 0.01f)
+            {
+                return destination;
+            }
+            Vector3 nearest = away + travel * Mathf.Clamp01(-Vector3.Dot(away, travel) / travel.sqrMagnitude);
+            if (nearest.sqrMagnitude >= MinimumFiringRange * MinimumFiringRange)
+            {
+                return destination;
+            }
+            Vector3 outward = away.normalized;
+            Vector3 side = Vector3.Cross(Vector3.up, outward);
+            float lateral = Vector3.Dot(side, travel);
+            return target + outward * MinimumFiringRange + side * (lateral < 0f ? -MinimumFiringRange : MinimumFiringRange);
         }
 
         public static BotCombatTacticContext BuildContext(
@@ -811,7 +889,7 @@ namespace RAV.Scripts.AI.WaypointGraph
             return score;
         }
 
-        private static float ScorePositionOccupancy(BotCombatTacticContext context, Vector3 candidate)
+        internal static float ScorePositionOccupancy(BotCombatTacticContext context, Vector3 candidate)
         {
             if (context.Room == null)
             {
@@ -992,7 +1070,7 @@ namespace RAV.Scripts.AI.WaypointGraph
             return direction.normalized;
         }
 
-        private static bool HasFriendlyFireLaneBlocker(
+        internal static bool HasFriendlyFireLaneBlocker(
             ServerRoom room,
             VehicleRoot selfRoot,
             VehicleRoot targetRoot,

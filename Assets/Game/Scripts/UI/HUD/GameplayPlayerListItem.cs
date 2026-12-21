@@ -1,3 +1,4 @@
+using RAV.Scripts.UI.Localization;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -127,6 +128,8 @@ namespace RAV.Scripts.UI.HUD
         {
             if (nicknameText != null)
             {
+                ClientLocalizationRuntime.PreserveValue(nicknameText);
+                ClientLocalizationRuntime.PreserveValue(nicknameText);
                 nicknameText.text = string.IsNullOrEmpty(_nickname) ? "-" : _nickname;
             }
 

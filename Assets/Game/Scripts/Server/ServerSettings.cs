@@ -168,7 +168,7 @@ namespace RAV.Scripts.Server
 
         [Header("Movement")]
         [Tooltip("How often the bot reevaluates its movement and target.")]
-        public float thinkInterval = 0.25f;
+        public float thinkInterval = 0.12f;
         [Tooltip("Minimum duration of one bot movement decision.")]
         public float minMoveDuration = 1.2f;
         [Tooltip("Maximum duration of one bot movement decision.")]
@@ -198,9 +198,9 @@ namespace RAV.Scripts.Server
         [Tooltip("Angle to the target at which the bot applies full turn input.")]
         public float turnFullInputAngle = 90f;
         [Tooltip("Angle after which the bot stops moving forward and turns in place toward the waypoint.")]
-        public float turnInPlaceEnterAngle = 48f;
+        public float turnInPlaceEnterAngle = 62f;
         [Tooltip("Angle below which the bot finishes turning in place and moves forward again.")]
-        public float turnInPlaceExitAngle = 18f;
+        public float turnInPlaceExitAngle = 28f;
         [Tooltip("Angle to the target after which the bot starts reducing forward movement while turning.")]
         public float slowTurnAngle = 55f;
         [Tooltip("Angle to the target after which the bot nearly stops to turn around.")]
@@ -410,12 +410,12 @@ namespace RAV.Scripts.Server
         public bool holdPositionWithLineOfFire = true;
 
         [Header("Aiming")]
-        [Tooltip("Use the turret bounds as the aiming point when available.")]
-        public bool preferTurretAimPoint = true;
+        [Tooltip("Favor turret over hull when penetration and effective armor are similar.")]
+        public bool preferTurretAimPoint = false;
         [Tooltip("Fallback vertical target offset when collider bounds are unavailable.")]
         public float fallbackTargetHeight = 1.2f;
         [Tooltip("Small random aiming offset so bots do not hit the exact center every time.")]
-        public float randomAimRadius = 0.25f;
+        public float randomAimRadius = 0f;
         [Tooltip("Predict a moving target's position using projectile speed.")]
         public bool leadMovingTargets = true;
         [Tooltip("Moving-target lead multiplier. 1 means full physical leading.")]
@@ -439,15 +439,15 @@ namespace RAV.Scripts.Server
 
         [Header("Fire Permission")]
         [Tooltip("Maximum yaw error between the current and desired turret rotation before firing.")]
-        public float maxAimYawErrorDeg = 6f;
+        public float maxAimYawErrorDeg = 1f;
         [Tooltip("Maximum pitch error between the current and desired gun elevation before firing.")]
-        public float maxAimPitchErrorDeg = 6f;
+        public float maxAimPitchErrorDeg = 1f;
         [Tooltip("Maximum angle between the barrel direction and selected aiming point before firing.")]
-        public float maxMuzzleAimErrorDeg = 7f;
+        public float maxMuzzleAimErrorDeg = 1.5f;
         [Tooltip("The bot may fire when current dispersion does not exceed minimum dispersion multiplied by this value.")]
-        public float maxFireDispersionMultiplier = 8f;
+        public float maxFireDispersionMultiplier = 1f;
         [Tooltip("Additional absolute allowed-dispersion margin in degrees.")]
-        public float maxFireDispersionAddDeg = 2.5f;
+        public float maxFireDispersionAddDeg = 0.001f;
         [Tooltip("Minimum time to keep the same target before firing is allowed.")]
         public float minTargetHoldBeforeFire = 0.08f;
         [Tooltip("Minimum human-like reaction delay after acquiring a target.")]
@@ -695,26 +695,30 @@ namespace RAV.Scripts.Server
         [Tooltip("Enable server-side team spotting and map-visibility snapshots.")]
         public bool enabled = true;
         [Tooltip("How often the server recalculates spotting and sends map snapshots.")]
-        public float tickInterval = 0.5f;
+        public float tickInterval = 0.25f;
         [Tooltip("Fallback view range for vehicles without runtime statistics.")]
         public float fallbackViewRange = 120f;
+        [Tooltip("Shared multiplier for vehicle and fallback spotting distances, before the maximum range cap.")]
+        public float viewRangeScale = 3.6f;
         [Tooltip("Maximum effective view range. Set to 0 to disable the limit.")]
-        public float maxViewRange = 450f;
-        [Tooltip("Enemies within this distance ignore the view-range stat, but walls still block detection when requireLineOfSight is enabled.")]
-        public float guaranteedDetectionRange = 35f;
+        public float maxViewRange = 445f;
+        [Tooltip("Mutual proximity spotting in metres through cover. Zero disables proximity spotting. Does not affect projectile collision.")]
+        public float guaranteedDetectionRange = 50f;
+        [Tooltip("Seconds both vehicles stay visible after their last reciprocal sight line is lost.")]
+        public float contactRetentionSeconds = 5f;
         [Tooltip("How many seconds an enemy remains visible on the team map after the entire team loses direct spotting.")]
         public float spottedMemorySeconds = 3f;
-        [Tooltip("When enabled, terrain and static obstacles can block spotting rays.")]
+        [Tooltip("Require clear sight beyond the proximity radius.")]
         public bool requireLineOfSight = true;
         [Tooltip("Layers that can block spotting rays. Do not add vehicle layers to this mask.")]
         public LayerMask lineOfSightMask = DefaultLineOfSightMaskBits;
         [Tooltip("Maximum number of visibility raycast checks per tick for one match room.")]
-        public int maxLineOfSightChecksPerTick = 24;
+        public int maxLineOfSightChecksPerTick = 192;
         [Tooltip("How many seconds a watcher-target visibility result can be reused before another raycast.")]
         public float lineOfSightRecheckSeconds = 0.5f;
-        [Tooltip("Vertical offset of the ray origin from the observer's ground position.")]
+        [Tooltip("Fallback eye height when the observer has no active character capsule.")]
         public float spotterEyeHeight = 2f;
-        [Tooltip("Vertical offset of the ray endpoint from the target's ground position.")]
+        [Tooltip("Fallback probe height when the target has no active character capsule.")]
         public float targetProbeHeight = 1.4f;
         [Tooltip("Horizontal radius of extra spotting points around the target for partial peeks from cover.")]
         public float targetProbeRadius = 0.75f;
@@ -731,8 +735,10 @@ namespace RAV.Scripts.Server
         {
             tickInterval = ClampFinite(tickInterval, 0.05f, Default.tickInterval);
             fallbackViewRange = ClampFinite(fallbackViewRange, 0f, Default.fallbackViewRange);
+            viewRangeScale = ClampFinite(viewRangeScale, 0.1f, Default.viewRangeScale);
             maxViewRange = ClampFinite(maxViewRange, 0f, Default.maxViewRange);
             guaranteedDetectionRange = ClampFinite(guaranteedDetectionRange, 0f, Default.guaranteedDetectionRange);
+            contactRetentionSeconds = ClampFinite(contactRetentionSeconds, 0f, Default.contactRetentionSeconds);
             spottedMemorySeconds = ClampFinite(spottedMemorySeconds, 0f, Default.spottedMemorySeconds);
             lineOfSightMask = NormalizeLineOfSightMask(lineOfSightMask);
             maxLineOfSightChecksPerTick = Mathf.Max(1, maxLineOfSightChecksPerTick);
@@ -752,8 +758,10 @@ namespace RAV.Scripts.Server
             enabled = source.enabled;
             tickInterval = source.tickInterval;
             fallbackViewRange = source.fallbackViewRange;
+            viewRangeScale = source.viewRangeScale;
             maxViewRange = source.maxViewRange;
             guaranteedDetectionRange = source.guaranteedDetectionRange;
+            contactRetentionSeconds = source.contactRetentionSeconds;
             spottedMemorySeconds = source.spottedMemorySeconds;
             requireLineOfSight = source.requireLineOfSight;
             lineOfSightMask = source.lineOfSightMask;
@@ -798,9 +806,12 @@ namespace RAV.Scripts.Server
     {
         private static readonly MatchSceneGlobalSettings DefaultSettings = new MatchSceneGlobalSettings();
 
+        // Map terrain spans [-2000, 2000]. Add a gap because all additive rooms share Physics.
+        public const int MinimumSlotSpacingX = 4096;
+
         [Header("Match Scenes")]
         [Tooltip("X-axis distance between simultaneously loaded battle-scene instances on the server.")]
-        public int sceneSlotSpacingX = 500;
+        public int sceneSlotSpacingX = MinimumSlotSpacingX;
         [Tooltip("How many seconds the server waits for a valid battle scene before canceling vehicle spawn.")]
         public float sceneValidationTimeout = 10f;
         [Tooltip("Delay before showing the result screen after battle completion, in milliseconds.")]
@@ -818,7 +829,7 @@ namespace RAV.Scripts.Server
 
         public void Validate()
         {
-            sceneSlotSpacingX = Mathf.Max(1, sceneSlotSpacingX);
+            sceneSlotSpacingX = Mathf.Max(MinimumSlotSpacingX, sceneSlotSpacingX);
             sceneValidationTimeout = ClampFinite(sceneValidationTimeout, 0.1f, Default.sceneValidationTimeout);
             endGameDelayMilliseconds = Mathf.Max(0, endGameDelayMilliseconds);
             matchDurationSeconds = ClampFinite(matchDurationSeconds, 1f, Default.matchDurationSeconds);

@@ -1,4 +1,4 @@
-﻿# Match Lobby Spawn
+# Match Lobby Spawn
 
 Read this file before changing matchmaking, rooms, additive scene loading, player/bot population, vehicle spawn, teams, battle end, or match visibility.
 
@@ -35,14 +35,17 @@ Current owner scripts:
 - `Assets/Game/Scripts/Networking/Lobby/PlayerBattleResult.cs`, `BattleResultInbox.cs`, `BattleSessionState.cs`
   - Carry the post-battle payload and its `RewardsAvailable` state across the FishNet TargetRpc and reconnect queue.
 - `Assets/Game/Scripts/Networking/Lobby/MatchVisibilityService.cs`
-  - Builds team visibility from room participants, view range, line of sight, and spotted memory.
+  - Owns reciprocal contacts for living opponents. CheckContact considers each unordered pair once per pass. Either eligible direction can establish mutual visibility using the original center and side rays. Outside the proximity radius, a wall blocking both directions prevents a new contact. A partial ray check resumes without changing either side.
   - Sends snapshots to real players only, but also exposes server-side `MatchVisibleEnemy` results for bot target acquisition and last-known-position navigation.
   - Marks whether a visible enemy is directly spotted or memory-only so bots do not shoot using hidden live transforms.
-  - Emits `MapVehicleVisibilityRelation.Enemy` for direct team spotting and `EnemyLastKnown` for spotted-memory entries. Both relations keep the client map marker, but only `Enemy` keeps the live 3D vehicle visible; `EnemyLastKnown` is map-only until direct spotting returns or memory expires.
-  - Tracks the direct spotting source object IDs for each target, so team visibility is the union of all valid allied spotters. Losing one ally's line of sight does not hide an enemy still seen by another ally.
+  - MatchVisibilitySnapshotRecipients sends the same team snapshot to live players and spectators. Any active allied source makes the opponent an Enemy in 3D for that team. Only expired contacts become EnemyLastKnown map markers.
+  - Sharing a contact never adds a new spotter. Bots use reciprocal pair membership for direct targeting. Losing one contact does not remove another pair's contact.
+  - MatchVisibilityService keeps a single deadline per opposing pair. The first confirmed loss of sight or range starts contactRetentionSeconds (5 s in ServerSettings). Repeated misses cannot extend it. Reacquisition cancels it. Both live models and their current map positions remain available until the first visibility tick at or after expiry. Physical cover still blocks fire. Death, departure and match teardown cancel retention.
   - Starts `spottedMemorySeconds` only after every tracked direct spotting source is lost. A raycast-budget-limited pair keeps its last result until that pair is actually evaluated, preventing an unprocessed pair from becoming a false hidden transition.
-  - Prioritizes rechecks for targets that were directly spotted on the previous visibility frame, while the circular pair cursor and shared raycast budget still control new acquisition throughput.
-  - `guaranteedDetectionRange` bypasses the vehicle view-range limit only. When line of sight is required, terrain and walls still block spotting at close range.
+  - Bot queries and the network tick share the same refresh interval. When the bot query runs first, the network tick publishes its snapshot. Discovery can immediately reacquire a target that lost its last source at the maintenance ray budget boundary.
+  - The MapClientRendersSpottedVehicles PlayMode test disables the editor harness override after spawning 20 vehicles on Map. It checks server spotting, client relations, enabled renderers and ground-effect permissions for live bots.
+  - Maintenance and discovery rotate independently through the shared ray budget. Every pair still receives a distance check each tick, even after all rays are spent. The host regression compares every live opposing pair in both directions.
+  - `guaranteedDetectionRange` grants both live opponents contact at or below 50 m in 3D regardless of cover or optics. Leaving proximity requires normal sight or the existing retention timer. This never authorizes a shot through cover.
 - `Assets/Game/Scripts/Networking/Lobby/MatchVehicleSpawner.cs`
   - Spawns player and bot vehicles in loaded match scenes.
   - Applies runtime stats, assigns `player.playerRoot`, initializes teams/identity, and starts bot brain.
@@ -127,3 +130,8 @@ Player auto-control:
 - A real player's robot keeps its normal owner connection and `PlayerType.Player`; only the server-side input source changes when the owner requests autonomous control.
 - The request resolves the active `ServerRoom` from the existing player-to-vehicle mapping, then starts the prefab's configured `VehicleBotBrain`. Disabling stops that brain and clears its external input without despawning or respawning the robot.
 - Visibility snapshots use reliable ordered TargetRpc delivery. The client still rejects stale versions and expires spotted-memory entries locally, but a direct `Enemy` transition cannot be lost as an unreliable packet while bots are already firing from the authoritative state.
+
+## Battle interruption and settlement
+ServerRoom owns readiness. GameplaySpawner orchestrates rollback and teardown. A disconnected pilot returns to the hangar only. The original roster retains the pilot and vehicle while a bot drives. An empty room is cancelled during loading or incomplete spawn. Once the roster and timer are spawned, ServerRoom keeps the match running even after the last pilot leaves. GameplaySpawner returns the vehicle to server ownership before connection teardown and starts its bot. BattleSessionRegistry derives each user’s vehicle locks from unfinished rooms, including after reconnect. RobotView validates both selection and sale on the server. Leaving a match never grants re-entry. Victory or timer expiry releases that match’s lock and publishes the remaining locks before result delivery. MatchSettlement owns durable server-to-API delivery independent of the room lifetime. MatchesController owns idempotent writes keyed by server and room GUID. BattleStatisticsService credits actual enemy HP only.
+
+MatchSceneGlobalSettings protects the shared physics world from overlapping 4000 m Map terrains, including old server profiles. MatchVisibilityService owns range, controller-relative probes and reciprocal proximity detection. The existing snapshot recipient and client visibility components consume its results. BotLineOfFireChecker and projectile collisions independently enforce cover.

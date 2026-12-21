@@ -156,6 +156,9 @@ namespace RAV.Scripts.Gameplay.Robots
             EnginePower = ResolveEnginePower(EnginePower);
         }
 
+        // Keep replicated and catalog stats in their original units. Convert once at use.
+        public static float FlightSpeed(float value) => ResolveShellSpeed(value) * 1.5f;
+
         public static float ResolveShellSpeed(float value)
         {
             if (value > 0f)

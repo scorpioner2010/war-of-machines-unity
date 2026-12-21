@@ -269,7 +269,7 @@ public class DeathLogic : MonoBehaviour, IVehicleRootAware
             RegisterDetachedDebris(visual.root, visual.collider, debrisCenter);
 
             DisableConfiguredBehaviours(visual.behavioursToDisable);
-            visual.rigidbody.isKinematic = false;
+            DetachedPartGravity.Release(visual.rigidbody);
             visual.collider.enabled = true;
 
             if (visual.renderer != null)
@@ -348,7 +348,7 @@ public class DeathLogic : MonoBehaviour, IVehicleRootAware
             MapScopedObjectRegistry.MoveRootToScene(mapScene, debrisObject);
             SetLayerRecursively(coll.transform, debrisLayer);
 
-            rigidbody.isKinematic = false;
+            DetachedPartGravity.Release(rigidbody);
             coll.enabled = true;
 
             Renderer obj = debrisRenderers != null && i < debrisRenderers.Length

@@ -31,6 +31,7 @@ namespace RAV.Scripts.Networking.Lobby
         public NetworkGameplayTimer gameplayTimer;
         public bool isGameFinished;
         public bool spawnStarted;
+        public bool spawnComplete;
         public bool matchEndSubmitted;
         public bool matchRewardsSent;
         public int matchId;
@@ -44,6 +45,10 @@ namespace RAV.Scripts.Networking.Lobby
 
         public bool IsEmpty => players.Count == 0;
         public bool IsActiveMatch => isInGame && !matchRewardsSent;
+        // A fully spawned battle has its own timer and can finish with bots alone.
+        public bool ShouldCancelEmptyStartup => IsActiveMatch && !spawnComplete
+            && !isGameFinished && !matchEndSubmitted && !HasConnectedRealPlayers();
+
         public bool HasSceneSlot => sceneSlotIndex != NoSceneSlot;
         public bool HasLoadedScene => handle != 0;
         public MatchVisibilityService Visibility
@@ -390,7 +395,7 @@ namespace RAV.Scripts.Networking.Lobby
             for (int i = 0; i < players.Count; i++)
             {
                 Player player = players[i];
-                if (player == null || player.isBot)
+                if (player == null || player.isBot || player.leftBattle)
                 {
                     continue;
                 }

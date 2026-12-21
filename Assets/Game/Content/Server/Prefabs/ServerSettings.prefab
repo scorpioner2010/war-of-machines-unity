@@ -52,7 +52,7 @@ MonoBehaviour:
   botMmr: 1000
   botNamePrefix: 'Bot '
   botWander:
-    thinkInterval: 0.25
+    thinkInterval: 0.12
     minMoveDuration: 1.2
     maxMoveDuration: 3.2
     forwardInput: 1
@@ -66,8 +66,8 @@ MonoBehaviour:
     repathCooldown: 0.75
     targetRepathDistance: 5
     turnFullInputAngle: 90
-    turnInPlaceEnterAngle: 48
-    turnInPlaceExitAngle: 18
+    turnInPlaceEnterAngle: 62
+    turnInPlaceExitAngle: 28
     slowTurnAngle: 55
     stopTurnAngle: 115
     turnDeadZoneAngle: 4
@@ -107,9 +107,9 @@ MonoBehaviour:
       m_Bits: 4294967295
     moveTowardTarget: 1
     holdPositionWithLineOfFire: 1
-    preferTurretAimPoint: 1
+    preferTurretAimPoint: 0
     fallbackTargetHeight: 1.2
-    randomAimRadius: 0.25
+    randomAimRadius: 0
     leadMovingTargets: 1
     leadPredictionMultiplier: 1
     maxLeadSeconds: 1.5
@@ -120,11 +120,11 @@ MonoBehaviour:
     noTargetTravelAimDistance: 220
     noTargetTravelDirectionMaxAgeSeconds: 0.8
     aimForwardWhenNoTargetIdle: 1
-    maxAimYawErrorDeg: 6
-    maxAimPitchErrorDeg: 6
-    maxMuzzleAimErrorDeg: 7
-    maxFireDispersionMultiplier: 8
-    maxFireDispersionAddDeg: 2.5
+    maxAimYawErrorDeg: 1
+    maxAimPitchErrorDeg: 1
+    maxMuzzleAimErrorDeg: 1.5
+    maxFireDispersionMultiplier: 1
+    maxFireDispersionAddDeg: 0.001
     minTargetHoldBeforeFire: 0.08
     reactionDelayMin: 0.08
     reactionDelayMax: 0.18
@@ -178,22 +178,24 @@ MonoBehaviour:
     aimPointSendDeadzoneMeters: 0.02
   matchVisibility:
     enabled: 1
-    tickInterval: 0.5
+    tickInterval: 0.25
     fallbackViewRange: 120
-    maxViewRange: 450
-    guaranteedDetectionRange: 35
+    viewRangeScale: 3.6
+    maxViewRange: 445
+    guaranteedDetectionRange: 50
+    contactRetentionSeconds: 5
     spottedMemorySeconds: 3
     requireLineOfSight: 1
     lineOfSightMask:
       serializedVersion: 2
       m_Bits: 265
-    maxLineOfSightChecksPerTick: 96
+    maxLineOfSightChecksPerTick: 192
     lineOfSightRecheckSeconds: 0.5
     spotterEyeHeight: 2
     targetProbeHeight: 1.4
     targetProbeRadius: 0.75
   matchScene:
-    sceneSlotSpacingX: 500
+    sceneSlotSpacingX: 4096
     sceneValidationTimeout: 10
     endGameDelayMilliseconds: 5000
     matchDurationSeconds: 600

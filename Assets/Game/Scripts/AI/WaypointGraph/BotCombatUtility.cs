@@ -41,15 +41,15 @@ namespace RAV.Scripts.AI.WaypointGraph
         {
             if (root != null && root.shooterNet != null)
             {
-                return Mathf.Max(0f, root.shooterNet.projectileSpeed);
+                return VehicleRuntimeStats.FlightSpeed(root.shooterNet.projectileSpeed);
             }
 
             if (root != null && root.HasRuntimeStats)
             {
-                return VehicleRuntimeStats.ResolveShellSpeed(root.RuntimeStats.ShellSpeed);
+                return VehicleRuntimeStats.FlightSpeed(root.RuntimeStats.ShellSpeed);
             }
 
-            return VehicleRuntimeStats.DefaultShellSpeed;
+            return VehicleRuntimeStats.FlightSpeed(VehicleRuntimeStats.DefaultShellSpeed);
         }
 
         public static Vector3 BuildAimOffset(BotCombatSettings settings)

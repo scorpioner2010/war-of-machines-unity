@@ -115,14 +115,19 @@ namespace RAV.Scripts.Networking.Lobby
                 additiveServerScene,
                 spawnPoint.transform.position,
                 spawnPoint.transform.rotation);
-            VehicleRoot vehicleRoot = UnityEngine.Object.Instantiate(vehicle, spawnPoint.transform.position, spawnRotation);
             VehicleRuntimeStats stats = await VehicleStatsProvider.GetAsync(player.activeVehicleId, vehicleCode);
+            if (!serverRoom || serverRoom.isGameFinished || !additiveServerScene.isLoaded)
+            {
+                return null;
+            }
+            VehicleRoot vehicleRoot = UnityEngine.Object.Instantiate(vehicle, spawnPoint.transform.position, spawnRotation);
+            player.playerRoot = vehicleRoot;
             if (stats != null)
             {
                 vehicleRoot.ServerApplyRuntimeStats(stats, syncObservers: false);
             }
 
-            serverManager.Spawn(vehicleRoot.networkObject, connection, additiveServerScene);
+            serverManager.Spawn(vehicleRoot.networkObject, player.leftBattle ? null : connection, additiveServerScene);
             if (stats != null)
             {
                 vehicleRoot.ServerApplyRuntimeStats(stats, syncObservers: true);
@@ -134,8 +139,12 @@ namespace RAV.Scripts.Networking.Lobby
                 onVehicleSpawned(vehicleRoot);
             }
 
-            player.playerRoot.characterInit.ServerInit(serverRoom.maxPlayers, PlayerType.Player, player.loginName, player.team, additiveServerScene);
+            player.playerRoot.characterInit.ServerInit(serverRoom.maxPlayers, player.leftBattle ? PlayerType.Bot : PlayerType.Player, player.loginName, player.team, additiveServerScene);
             MatchSpawnOrientationResolver.ApplyMapCenterRotation(additiveServerScene, vehicleRoot.transform);
+            if (player.leftBattle)
+            {
+                vehicleRoot.botBrain.StartBrain(vehicleRoot, serverRoom);
+            }
             GameplayRuntimeDiagnostics.Record(
                 "player_spawn_completed",
                 "client_id", clientId,
@@ -181,7 +190,7 @@ namespace RAV.Scripts.Networking.Lobby
                 return null;
             }
 
-            if (serverRoom == null || player == null || !player.isBot)
+            if (serverRoom == null || player == null || (!player.isBot && !player.leftBattle))
             {
                 GameplayRuntimeDiagnostics.Record("bot_spawn_failed", "reason", "invalid_bot_player");
                 return null;
@@ -234,8 +243,13 @@ namespace RAV.Scripts.Networking.Lobby
                 additiveServerScene,
                 spawnPoint.transform.position,
                 spawnPoint.transform.rotation);
-            VehicleRoot vehicleRoot = UnityEngine.Object.Instantiate(vehicle, spawnPoint.transform.position, spawnRotation);
             VehicleRuntimeStats stats = await VehicleStatsProvider.GetAsync(player.activeVehicleId, vehicleCode);
+            if (!serverRoom || serverRoom.isGameFinished || !additiveServerScene.isLoaded)
+            {
+                return null;
+            }
+            VehicleRoot vehicleRoot = UnityEngine.Object.Instantiate(vehicle, spawnPoint.transform.position, spawnRotation);
+            player.playerRoot = vehicleRoot;
             if (stats != null)
             {
                 vehicleRoot.ServerApplyRuntimeStats(stats, syncObservers: false);

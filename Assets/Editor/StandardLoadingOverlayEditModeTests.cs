@@ -71,7 +71,10 @@ namespace RAV.Editor.Tests
 
             try
             {
-                viewObject.AddComponent<MatchmakingStatusView>();
+                var view = viewObject.AddComponent<MatchmakingStatusView>();
+                // EditMode does not invoke MonoBehaviour.Awake on AddComponent.
+                typeof(MatchmakingStatusView).GetMethod("Awake",
+                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).Invoke(view, null);
                 MatchmakingStatusView.OnGameTransitionStarted += startedHandler;
                 MatchmakingStatusView.OnGameTransitionReady += readyHandler;
 
@@ -84,6 +87,9 @@ namespace RAV.Editor.Tests
             {
                 MatchmakingStatusView.OnGameTransitionStarted -= startedHandler;
                 MatchmakingStatusView.OnGameTransitionReady -= readyHandler;
+                typeof(MatchmakingStatusView).GetMethod("OnDestroy",
+                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+                    .Invoke(viewObject.GetComponent<MatchmakingStatusView>(), null);
                 UnityEngine.Object.DestroyImmediate(viewObject);
             }
         }

@@ -41,6 +41,7 @@ namespace RAV.Scripts.Networking.Lobby
                     continue;
                 }
 
+                // Every teammate sees active contacts. Only the spotting service expires them to map memory.
                 Send(updateSink, player.Connection, snapshot);
             }
         }

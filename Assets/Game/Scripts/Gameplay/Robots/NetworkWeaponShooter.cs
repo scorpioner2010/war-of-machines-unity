@@ -499,7 +499,7 @@ namespace RAV.Scripts.Gameplay.Robots
                 Damage = Mathf.RoundToInt(Mathf.Max(0f, damageMax)),
                 StartPosition = startPos,
                 AimPoint = aimPoint,
-                InitialSpeed = projectileSpeed,
+                InitialSpeed = VehicleRuntimeStats.FlightSpeed(projectileSpeed),
                 Gravity = GetProjectileGravity(),
                 LifeTime = projectileLifeTime,
                 CollisionRadius = GetProjectileCollisionRadius(),
@@ -1743,10 +1743,12 @@ namespace RAV.Scripts.Gameplay.Robots
             }
 
             PrepareClientVisualPools();
-            Vector3 direction = targetPoint - startPos;
+            // Observers can receive a shot after the visual gun has already moved.
+            // Only the flash and smoke use the current muzzle, never the projectile.
+            Vector3 direction = muzzleTransform != null ? GetMuzzleForward() : targetPoint - startPos;
             if (!IsFinite(direction) || direction.sqrMagnitude <= 0.000001f)
             {
-                direction = muzzleTransform != null ? muzzleTransform.forward : transform.forward;
+                direction = transform.forward;
             }
 
             if (!IsFinite(direction) || direction.sqrMagnitude <= 0.000001f)
@@ -1756,7 +1758,8 @@ namespace RAV.Scripts.Gameplay.Robots
 
             direction.Normalize();
             Quaternion rotation = CreateDirectionRotation(direction);
-            Vector3 position = startPos + direction * visualSettings.muzzleForwardOffset;
+            Vector3 origin = muzzleTransform != null ? muzzleTransform.position : startPos;
+            Vector3 position = origin + direction * visualSettings.muzzleForwardOffset;
             SpawnMuzzleFxPrefab(visualSettings.muzzleFlashPrefab, position, rotation, visualSettings.muzzleFlashScale);
             SpawnMuzzleFxPrefab(visualSettings.muzzleSmokePrefab, position, rotation, visualSettings.muzzleSmokeScale);
         }
@@ -1774,14 +1777,39 @@ namespace RAV.Scripts.Gameplay.Robots
                    && vehicleRoot.cameraController.IsSniperModeActive;
         }
 
-        private static void SpawnMuzzleFxPrefab(PooledImpactFx prefab, Vector3 position, Quaternion rotation, float scale)
+        internal void ClearMuzzleFxForScope()
+        {
+            var settings = GetClientProjectileVisualSettings();
+            if (ShouldHideMuzzleFxForSniperMode(settings))
+            {
+                ReleaseMuzzleFx(settings);
+            }
+        }
+
+        public override void OnStopClient()
+        {
+            ReleaseMuzzleFx(GetClientProjectileVisualSettings());
+            base.OnStopClient();
+        }
+
+        private void ReleaseMuzzleFx(ClientProjectileVisualSettings settings)
+        {
+            if (settings == null || muzzleTransform == null)
+            {
+                return;
+            }
+            ProjectileRuntimePool.ReleaseMuzzleFx(settings.muzzleFlashPrefab, muzzleTransform);
+            ProjectileRuntimePool.ReleaseMuzzleFx(settings.muzzleSmokePrefab, muzzleTransform);
+        }
+
+        private void SpawnMuzzleFxPrefab(PooledImpactFx prefab, Vector3 position, Quaternion rotation, float scale)
         {
             if (prefab == null)
             {
                 return;
             }
 
-            ProjectileRuntimePool.SpawnMuzzleFx(prefab, position, rotation, scale);
+            ProjectileRuntimePool.SpawnMuzzleFx(prefab, position, rotation, scale, muzzleTransform);
         }
 
         private static Quaternion CreateDirectionRotation(Vector3 direction)

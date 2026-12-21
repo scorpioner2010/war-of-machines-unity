@@ -34,10 +34,10 @@ Current owner scripts:
 - `Assets/Game/Scripts/AI/WaypointGraph/BotTargetValidator.cs`
   - Filters invalid targets: null, self, dead, or same assigned team.
 - `Assets/Game/Scripts/AI/WaypointGraph/BotAimPointResolver.cs`
-  - Resolves target aim points from the centralized turret armor array, health/all-armor bounds, turret transform, or fallback height.
+  - Starts at hull bounds by default. Falls back to other armor, health bounds or configured height.
 - `Assets/Game/Scripts/AI/WaypointGraph/BotLineOfFireChecker.cs`
   - Performs combat line-of-fire raycasts and accepts hits on the expected target while ignoring the shooter's own colliders.
-  - When the center aim point is blocked, tests small target-side and vertical exposure offsets so a partially exposed robot can be engaged instead of being treated as completely hidden.
+  - Samples the visible hull and turret against the first shell-blocking surface. Uses the existing armor solver, penetration, normalization, a preference for comparable hull armor and a short lock on the selected point. Checks the led path separately.
 - `Assets/Game/Scripts/AI/WaypointGraph/BotTargetMotionTracker.cs`
   - Samples target movement at the combat settings interval, smooths the velocity estimate, and iteratively solves projectile travel time before applying lead prediction.
   - `BotLeadPrediction` is a pure intercept helper used by runtime code and regression tests.
@@ -53,7 +53,7 @@ Current owner scripts:
   - Sends combat and movement-only server input through `VehicleInputController.ServerSetExternalInput`.
   - The server remains authoritative for bot decisions and movement; the owning client consumes the replicated command only for local presentation, so client-side AI cannot diverge from server collision, visibility, or fire validation.
 - `Assets/Game/Scripts/AI/WaypointGraph/BotIdleAimController.cs`
-  - Aims the turret along travel direction or forward when no map-visible target is selected.
+  - Aims along the planned route with a small heading dead band while exploring or following a map-only contact. Brief reversing and avoidance inputs do not flip the turret.
 - `Assets/Game/Scripts/AI/WaypointGraph/BotCombatState.cs`
   - Holds current target, map target position, randomized aim offset, scan/think timers, and fire delay state.
 - `Assets/Game/Scripts/AI/WaypointGraph/BotCombatUtility.cs`
@@ -64,7 +64,7 @@ Current owner scripts:
   - Owns logical map visibility and spotted-memory state used by both player map HUD snapshots and bot target acquisition.
   - Provides `MatchVisibleEnemy` results with the position/yaw visible to the bot's team and whether the target is directly spotted this frame.
   - Bot navigation uses map/last-known positions instead of omniscient live transforms.
-  - Team spotting uses a circular ordered-pair cursor and reserves part of each tick for reacquisition, preventing old spotted pairs from starving newly visible enemies.
+  - The server checks each opposing pair in both directions. Map reports from allies do not enable shooting. The mutual contact hold survives a brief break in sight while physical cover still blocks fire.
 - `Assets/Game/Scripts/Testing/VehicleTestSceneController.cs`
   - Test-only UI can add a random enemy bot or random ally bot into the spawned test player's current scene.
   - It creates bot `Player` entries in the test `ServerRoom` and spawns them through `MatchVehicleSpawner.SpawnBotAsync`; it does not implement movement, combat, or waypoint behavior itself.
@@ -78,14 +78,14 @@ Current owner scripts:
 
 Bot movement behavior:
 - `BotNavigator.Initialize` receives `VehicleRoot`, `ServerRoom`, and `WaypointGraphRuntime`.
-- If a graph is built, navigator finds a path from nearest node to either an explicit target or a random destination node.
+- The opening plan spreads explorers across reachable lanes near the scene center. The opening uses the local starting position and the authored scene center. Up to three lateral retries after reversing keep a blocked start from immediately reverting to wandering. It uses no hidden enemy information. Explicit targets override that plan. Subsequent exploration prefers unvisited graph nodes.
 - If no graph exists, navigator uses fallback random wander input.
 - Movement input is always sent as player-like input: forward and turn through `VehicleInputController.ApplyBotInput`.
 - When a bot reverses its travel direction, the shared `VehicleMovementController` combines the faction stopping multiplier with `directionReversalBrakingMultiplier`, so the current value `2.0` makes the stopping distance approximately half of neutral coasting before accelerating in the opposite direction.
 - `nvStoppingAccelerationMultiplier` and `iaStoppingAccelerationMultiplier` are braking-strength multipliers, not inertia values: higher values create shorter coasting and less inertia. The current server profile uses NV `10.0` and IA `2.0`, which is five times softer than the previous `50.0`/`10.0` profile and ten times stronger than the original `1.0`/`0.2` profile while keeping IA at five times the NV stopping time before vehicle-specific speed/acceleration stats are considered.
 - Reverse bot input is still sent as normal negative movement input, but `VehicleMovementController` caps all reverse movement to 50% of the vehicle's forward max speed.
 - Navigator publishes a desired travel direction through `TryGetDesiredTravelDirection` so combat/idle aim can point the turret where the bot is driving.
-- Movement can be suppressed by combat via `SetMovementSuppressed(true)`. While suppressed, navigator still refreshes proximity sensing on its configured cadence and applies a local escape maneuver if another live robot is too close; otherwise it sends zero movement input.
+- A firing hold suppresses movement including local avoidance. The navigator resumes route following when combat releases the hold.
 - Exploration is per-bot state: `BotNavigator` increments a visit count when the nearest graph node changes. With `exploreUnvisitedNodes` enabled, destination selection first searches unvisited nodes at least `minDestinationDistance` away, then least-visited nodes.
 - Steering uses a 4-degree `turnDeadZoneAngle` by default, so tiny waypoint or avoidance errors do not flip the body between left and right. `turnInputSmoothing` defaults to 7 and exponentially smooths steering at the decision cadence, while large-angle pivot turns still stop forward movement normally.
 - Proximity avoidance is server-side and does not use scene-wide searches or runtime component creation. It casts eight horizontal directions at three vertical offsets, ignores the bot's own hierarchy, and recognizes registered live `VehicleRoot` colliders plus any server-side `Chassis` obstacles. Death debris is client-only, so server bots do not scan or simulate detached visual parts.
@@ -93,7 +93,7 @@ Bot movement behavior:
 - `SetTarget` and `SetTargetPosition` clear the current path and allow an immediate repath so bots do not wait on `repathCooldown` before reacting to a new combat navigation command.
 - `UpdateTargetPosition` refreshes a moving target's path without resetting steering smoothing or pivot state, preventing target-motion updates from producing artificial left/right body oscillation.
 - Progress tracking resets whenever a target or movement suppression state changes. Stuck recovery compares both traveled distance and real chassis yaw progress; a pivot that is not actually rotating can now trigger the reverse/turn escape maneuver instead of spinning indefinitely.
-- `BotNavigator` scales its direct world-space route, arrival, stuck, dynamic-avoidance, and proximity-ray distances by the vehicle root scale through `VehicleScaleUtility`; think intervals, steering angles, weights, and combat ranges remain unchanged.
+- Arrival, pass, approach, repath and stuck thresholds use map metres. Avoidance still accounts for vehicle size. Oversteer braking, delayed sign reversal and rear-angle hysteresis reduce repeated pivots.
 - Dead `VehicleRoot` entries are removed from combat and visibility participants when the server despawns the network root. Client-only detached Chassis parts remain pushable for local physics but are intentionally outside server bot navigation.
 
 Current waypoint arrival behavior:
@@ -109,12 +109,12 @@ Current waypoint arrival behavior:
 Bot combat behavior:
 - Target scan reads map-visible enemies from `ServerRoom.Visibility`, not raw `ServerRoom.GetPlayers()` and not the waypoint graph.
 - A bot can target only enemies currently visible in its team's logical map visibility state, including spotted-memory entries while the map still exposes their last-known position. Direct visibility remains stable when the server's raycast budget defers a pair check, and the team union remains visible while any allied spotting source is still valid.
-- Memory-only targets are navigation targets only: the bot may aim at and move toward the last-known map position, but it does not line-of-fire check, lead, or shoot using the hidden vehicle's live transform until the target is directly spotted again.
+- Memory-only targets guide navigation. The turret follows the route until personal contact resumes.
 - Candidate filters: not null, not self, not dead, enemy team when team data is available.
 - If several map-visible enemies exist, candidates with clean line of fire and an aim solution are preferred, then candidates requiring less turret/gun correction, then closer candidates. The current target receives a small sticky bonus to avoid excessive target flipping.
-- If no candidate has clean line of fire, the bot still selects a map-visible enemy and moves toward the position provided by map visibility.
+- BotFiringPositionSearch searches at most 128 connected nodes and tests up to 24 candidates per search. It checks room for the chassis, occupied positions, allies in the lane and first armor impact from estimated muzzle height. Estimated penetrable angles take priority. Against thick armor the bot looks for an improved angle during reload. Cached goals are rechecked every 0.85 seconds. If no local lane exists the current tactic provides a fallback maneuver.
 - `requireLineOfSightToAcquire` now controls line-of-fire priority during target scoring; it no longer prevents the bot from moving toward an obstructed map-visible enemy when no better firing target exists.
-- Aim points prefer turret bounds, then health colliders/armor maps, then turret transform, then root fallback height.
+- Prefer a hittable thin surface. Comparable armor favors the hull. A clear turret can win if the hull is covered or has materially greater effective thickness.
 - Bot aim is solved with `VehicleAimInputSolver.SolveForAimPoint` so turret/gun constraints are respected.
 - The resolved yaw, pitch, aim point, and aim forward are written through `VehicleInputController.ServerSetExternalInput`. The server stores those targets in synchronized aim state so the owning autonomous client and remote observers render the same turret/gun direction instead of retaining the last manual owner aim.
 - Line-of-fire is evaluated against the motion-led aim point before firing. If the center is behind a corner, `BotLineOfFireChecker` selects a clear exposed candidate around the target and the same point is used for aim readiness and the shot request.
@@ -122,16 +122,16 @@ Bot combat behavior:
 - Bot firing goes through reload and shooter systems, not direct damage calls.
 - Bot combat is now tactic-driven after target selection:
   - `CloseMobileAssault`: at close range, drives toward side/rear orbit points during approach or reload, then stops before every precision shot.
-  - `FiringPosition`: at medium/far range, holds a clean firing position when allowed and fires only at 95%+ aim readiness.
+  - `FiringPosition` holds a clean firing position at medium and long range before the full dispersion gate.
   - `PeekFromCover`: at medium range, holds to fire when loaded, but backs/side-steps while reloading before peeking again; this is geometric fallback behavior, not full cover-object discovery.
   - `KiteStrongTarget`: when a stronger or healthier target is close, drives away diagonally during repositioning/reload, then stops before firing.
     - If the target is not currently reachable by line of fire, the bot switches to a rear-side approach instead of retreating farther away from the fight.
   - `FlankDistractedTarget`: when the target is looking away, routes to side/rear positions and delays firing until it has a side/rear or close shot.
   - `FinishWeakTarget`: prioritizes finishing low-HP targets, but still uses the stopped-shot workflow unless it is only repositioning.
-  - `DefensiveAnchor`: when low HP or under pressure, prefers holding distance and fires only at 95%+ aim readiness.
-- A directly spotted target with a clean line of fire and a fire-permitted tactic enters `Settle`, suppresses chassis movement, waits for the authoritative movement speed to reach zero plus a short settle window, and only then enters `ReadyToFire`. This applies across mobile and firing-position tactics so hull steering cannot compete with aim. The hold is released during authoritative reload or repositioning, allowing controlled navigation to move again; shots always send zero movement in the same server command.
+  - `DefensiveAnchor` prefers holding distance at low HP. All tactics use the same final shot gate.
+- A directly spotted target with a clean line of fire and a fire-permitted tactic enters `Settle`, suppresses chassis movement, waits for the authoritative movement speed to reach zero plus a short settle window, and only then enters `ReadyToFire`. This applies across mobile and firing-position tactics so hull steering cannot compete with aim. During reload a clear lane is held from 20 to 48 m (up to 58 m for a holding tactic). Inside 20 m the bot tries to open space, and farther out it can maneuver. Blocked lanes and improved armor angles allow repositioning. Direct approaches to stale reports aim beside the last known position. Shots always send zero movement in the same server command.
 - Tactical navigation positions remain committed for 1.8 seconds or until the desired position moves by 10 meters, which prevents alternating side candidates from producing left/right combat oscillation.
-- Tactical fire gates use `NetworkWeaponShooter.ServerCurrentDispersionDeg` and `MinDispersionDeg` to estimate aim readiness. Position/defense tactics require 95%+ readiness; close/mobile/finisher tactics can fire earlier when their tactic allows it.
+- All tactics pass through BotFireDecision. Stationary targets normally require full settling to within 0.001 degrees. Within 28 m, a settled and aligned shot after 0.6 s is also permitted if the dispersion radius is at most 35 cm and bloom is below 22% of the span. For targets moving at least 0.5 m/s, BotCombatEngagementController times a continuous firing opportunity. BotFireDecision widens the allowed dispersion after 0.45 s, up to the turret-only bloom envelope after 1.1 to 2.1 s depending on range. Movement, cover, reload and server authority still gate firing. BotTargetMotionTracker predicts one command interval ahead for steering only. The current intercept remains the firing reference. Micro-corrections under 0.18 degrees and 12 cm are held during settling.
 - Tactical navigation candidates are now adjusted for nearby robots before being sent to `BotNavigator`. The selector checks fixed side/back/forward candidates around the desired tactical point, penalizes positions too close to any active robot, and strongly rejects candidates where a same-team robot sits in the firing segment to the target.
 - If a same-team robot blocks the bot's current firing lane, the bot will not keep `holdPosition`; it disables firing through that ally and drives to a side-step candidate so it can get a cleaner angle instead of sitting behind the ally. The tactical prediction uses a 2.5 m blocker radius; the authoritative line-of-fire raycast remains the final shot check.
 - If the current target disappears from logical map visibility, the target is cleared. Target forgetting is now driven by match visibility/spotted-memory settings instead of direct line-of-fire loss alone.
@@ -139,7 +139,7 @@ Bot combat behavior:
 - Team target spreading uses only `VehicleBotBrain.CurrentTargetRoot` from allied bots already in the room. It does not reveal hidden enemies or replace `MatchVisibilityService`.
 
 No-target turret behavior:
-- If no enemy target is selected, `BotCombatController.ApplyNoTargetTravelAim` points the turret along navigator travel direction.
+- BotIdleAimController.ApplyNoTargetTravelAim follows the navigator heading while there is no direct contact.
 - If there is no fresh navigator direction, it derives direction from current movement input.
 - If idle and `aimForwardWhenNoTargetIdle` is true, it aims forward.
 - This uses the same server input path as combat aim and never fires.
@@ -185,8 +185,8 @@ Important settings:
 - `MatchVisibilityGlobalSettings.guaranteedDetectionRange`
 - `MatchVisibilityGlobalSettings.requireLineOfSight`
 - `MatchVisibilityGlobalSettings.spottedMemorySeconds`
-- `MatchVisibilityGlobalSettings.maxLineOfSightChecksPerTick` (the server profile uses `96`; the budget is shared between maintenance and new-pair acquisition)
-- `MatchVisibilityGlobalSettings.targetProbeRadius` (the server profile uses `0.75`; visibility checks probe the target center and two horizontal side points)
+- `MatchVisibilityGlobalSettings.maxLineOfSightChecksPerTick` (the server profile uses `192`; the budget is shared between maintenance and new-pair acquisition)
+- `MatchVisibilityGlobalSettings.targetProbeRadius` (fallback radius 0.75 m without a capsule. Close contacts bypass detection rays but still need a clear firing lane)
 
 Rules when editing bots:
 - Do not add runtime `AddComponent`, `GetComponent*`, `FindObject*`, tag searches, or scene-wide searches.
@@ -199,3 +199,7 @@ Player autonomous control:
 - `VehicleInputController` reuses the same `VehicleBotBrain`/`BotNavigator`/`BotCombatController` used by match bots. It does not add components or move the player transform directly.
 - While `_autonomousControl` is synchronized as active, owner control RPCs are ignored and local input is blocked. Disabling stops the brain and clears server input, restoring manual input after the synchronized state changes.
 - `VehicleBotBrain.StopBrain` is the explicit lifecycle counterpart to `StartBrain`; normal bot spawn still starts it from `MatchVehicleSpawner`.
+
+BotTargetScanner ranks clear close threats before distant ones and checks the tactical friendly lane before locking on. MatchVisibilityService includes living AI takeovers after disconnect. MatchVisibilitySnapshotRecipients still excludes departed clients. PlayMode tests in BotBattle10v9PlayModeTests measure authoritative shots on Map with and without a pilot.
+
+BotCombatTacticSelector owns engagement spacing and close manoeuvres. BotCombatEngagementController owns settling and firing phases. BotCombatController combines them with the tactical reload hold. BotFiringPositionSearch filters unsafe firing distances. BotFireDecision owns shot tolerance while tracking and at short range. BotNavigator still owns steering.

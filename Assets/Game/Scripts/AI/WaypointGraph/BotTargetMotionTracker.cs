@@ -11,6 +11,15 @@ namespace RAV.Scripts.AI.WaypointGraph
         private float _lastTargetSampleTime;
         private bool _hasTargetPositionSample;
 
+        internal bool IsMoving => _targetVelocity.sqrMagnitude >= 0.25f;
+
+        // Aim the next command one decision tick ahead. Fire checks still use the
+        // current intercept, so a turn or a sudden stop cannot authorize a stale shot.
+        internal Vector3 NextTrackingPoint(Vector3 intercept, float interval)
+        {
+            return intercept + _targetVelocity * Mathf.Clamp(interval, 0f, 0.15f);
+        }
+
         public void Start(VehicleRoot targetRoot, float now)
         {
             _targetVelocity = Vector3.zero;

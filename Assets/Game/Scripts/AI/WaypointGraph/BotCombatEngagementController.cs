@@ -18,6 +18,7 @@ namespace RAV.Scripts.AI.WaypointGraph
         public BotCombatEngagementPhase Phase;
         public bool HoldPosition;
         public bool AllowFire;
+        public float TrackingSeconds;
     }
 
     internal sealed class BotCombatEngagementController
@@ -93,7 +94,12 @@ namespace RAV.Scripts.AI.WaypointGraph
                 _phase = BotCombatEngagementPhase.ReadyToFire;
             }
 
-            return BuildDecision();
+            BotCombatEngagementDecision decision = BuildDecision();
+            if (decision.AllowFire)
+            {
+                decision.TrackingSeconds = now - _settleStartedAt;
+            }
+            return decision;
         }
 
         public void MarkShot()

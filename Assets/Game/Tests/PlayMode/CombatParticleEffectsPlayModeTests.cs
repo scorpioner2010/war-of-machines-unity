@@ -66,9 +66,12 @@ namespace RAV.Tests.PlayMode
         [Test]
         public void ImpactPrefabsKeepAuthoredRootScale()
         {
-            Assert.AreEqual(Vector3.one, LoadPrefab(GroundImpactPath).transform.localScale);
+            Assert.AreEqual(Vector3.one * 3.84f, LoadPrefab(GroundImpactPath).transform.localScale);
+            Assert.AreEqual(Vector3.one * 1.8f, LoadPrefab(MainExplosionPath).transform.localScale);
+            Assert.AreEqual(Vector3.one * 3f, LoadPrefab(PartFirePath).transform.localScale);
+            Assert.AreEqual(Vector3.one * 7.2f, LoadPrefab(GunShootPath).transform.localScale);
             Assert.AreEqual(
-                new Vector3(0.05f, 0.05f, 0.05f),
+                Vector3.one * 0.17f,
                 LoadPrefab(RobotHitPath).transform.localScale);
         }
 

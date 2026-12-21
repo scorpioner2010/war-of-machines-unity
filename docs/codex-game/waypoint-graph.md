@@ -44,7 +44,8 @@ Scene-slot offset contract:
 - The scene-offset owner is responsible for moving map presentation, terrain, colliders, boundary, and graph notification together. `WaypointGraphRuntime` owns only its coordinate correction; it must not move scene objects or boundary presentation itself.
 
 Bot path-progress safeguards:
-- `BotNavigator` resets progress/stuck timers when a transform target, position target, or movement-suppression state changes, so a newly issued combat command starts with a clean progress window.
+- WaypointGraphRuntime labels connected components when the graph is built. BotNavigator limits goals to reachable nodes. A* follows the resulting route. World-space waypoint thresholds do not scale with vehicle prefabs. BotFiringPositionSearch consumes the same offset graph for local firing positions. BotNavigator looks ahead up to six more nodes within 26 m. The shortcut must pass a chassis-width capsule check against Obstacle and stay close to the original path and elevation.
+- BotNavigator resets progress tracking when explicit control or suppression changes.
 - Stuck recovery does not trigger during an intentional pivot turn or when the navigator has no valid desired travel direction. This prevents planned in-place alignment from being mistaken for a blocked route and repeatedly reversing the vehicle.
 
 Important constraints:

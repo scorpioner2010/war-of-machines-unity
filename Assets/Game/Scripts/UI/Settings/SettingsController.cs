@@ -40,7 +40,10 @@ namespace RAV.Scripts.UI.Settings
         {
             ClientLanguage language = ClientLanguageUtility.FromDropdownIndex(index);
             _model.Language = ClientLanguageUtility.ToPreferenceValue(language);
-            ClientLanguageService.SetLanguage(language);
+            if (ClientLanguageService.Current != language)
+            {
+                ClientLanguageService.SetLanguage(language);
+            }
         }
 
         
@@ -142,7 +145,8 @@ namespace RAV.Scripts.UI.Settings
         {
             _model.CameraShakeEnabled = isOn;
             ClientGameplaySettings.SetCameraShakeEnabled(isOn);
-            _model.Save();
+            _model.Language = ClientLanguageUtility.ToPreferenceValue(ClientLanguageService.Current);
+            _model.SaveGeneral();
         }
 
         public void HandleWalkKeyChanged(string newKey)
@@ -160,6 +164,7 @@ namespace RAV.Scripts.UI.Settings
             switch (tabType)
             {
                 case SettingsView.TabType.General:
+                    _model.Language = ClientLanguageUtility.ToPreferenceValue(ClientLanguageService.Current);
                     _model.SaveGeneral();
                     break;
                 case SettingsView.TabType.Video:
@@ -169,7 +174,6 @@ namespace RAV.Scripts.UI.Settings
                 case SettingsView.TabType.Sounds:
                     _model.SaveAudio();
                     SoundCaller.GetAudioManager()?.UpdateVolume();
-                    PlayerPrefs.Save();
                     break;
                 case SettingsView.TabType.Controls:
                     _model.SaveControls();
@@ -177,8 +181,6 @@ namespace RAV.Scripts.UI.Settings
                 default:
                     throw new ArgumentOutOfRangeException(nameof(tabType), tabType, null);
             }
-            
-            _model.Save();
 
         }
 

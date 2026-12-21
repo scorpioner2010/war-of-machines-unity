@@ -27,7 +27,11 @@ namespace RAV.Scripts.Gameplay.Grass
         [SerializeField] private Vector4 fieldBounds = new Vector4(-4f, -4f, 8f, 8f);
         [SerializeField, Range(32, 512)] private int fieldResolution = 128;
         [SerializeField, Min(0.01f)] private float bendDuration = TerrainGrassVariantGlobals.DefaultBendDuration;
-        [SerializeField, Min(0.01f)] private float recoveryDuration = TerrainGrassVariantGlobals.DefaultRecoveryDuration;
+        [SerializeField, Min(0.01f)] private float recoveryDuration = 180f;
+        [Tooltip("Fraction of grass color removed at full pressure. Set to zero to disable.")]
+        [SerializeField, Range(0f, 1f)] private float darkeningStrength = 0.2f;
+        [Tooltip("1 is linear. Higher values concentrate darkening on fully pressed grass.")]
+        [SerializeField, Range(0.25f, 4f)] private float darkeningPower = 1f;
 
         private float CurrentBendSpeed => 1f / Mathf.Max(0.01f, bendDuration);
         private float CurrentRecoverySpeed => 1f / Mathf.Max(0.01f, recoveryDuration);
@@ -38,6 +42,7 @@ namespace RAV.Scripts.Gameplay.Grass
         private uint _threadsX;
         private uint _threadsY;
         private float _debugPressure;
+        private float _pendingPeak;
 
         public void Configure(GrassVariantContactSensor source, ComputeShader compute, Vector4 bounds)
         {
@@ -68,9 +73,11 @@ namespace RAV.Scripts.Gameplay.Grass
             float deltaTime = Mathf.Max(Time.unscaledDeltaTime, 0f);
             Vector3 direction = hasSample ? sample.Direction : Vector3.forward;
             float pressure = hasSample ? sample.Pressure : 0f;
-            _debugPressure = hasSample
-                ? Mathf.MoveTowards(_debugPressure, pressure, CurrentBendSpeed * deltaTime)
-                : Mathf.MoveTowards(_debugPressure, 0f, CurrentRecoverySpeed * deltaTime);
+            _pendingPeak = Mathf.Max(_pendingPeak, pressure);
+            float speed = _pendingPeak > _debugPressure ? CurrentBendSpeed : CurrentRecoverySpeed;
+            _debugPressure = Mathf.MoveTowards(_debugPressure, _pendingPeak, speed * deltaTime);
+            if (_debugPressure >= _pendingPeak)
+                _pendingPeak = 0f;
 
             fieldCompute.SetTexture(_kernel, PreviousFieldId, _readField);
             fieldCompute.SetTexture(_kernel, ResultFieldId, _writeField);
@@ -108,6 +115,7 @@ namespace RAV.Scripts.Gameplay.Grass
         private void OnDisable()
         {
             ReleaseResources();
+            Shader.SetGlobalVector("_RAV_CS_Darkening", Vector4.zero);
             TerrainGrassVariantGlobals.Clear();
         }
 
@@ -144,6 +152,7 @@ namespace RAV.Scripts.Gameplay.Grass
             fieldCompute.GetKernelThreadGroupSizes(_kernel, out _threadsX, out _threadsY, out _);
             _readField = CreateField("RAV_CS_Read");
             _writeField = CreateField("RAV_CS_Write");
+            _debugPressure = _pendingPeak = 0f;
             ClearField(_readField);
             ClearField(_writeField);
         }
@@ -188,6 +197,7 @@ namespace RAV.Scripts.Gameplay.Grass
                 return;
             }
 
+            Shader.SetGlobalVector("_RAV_CS_Darkening", new Vector4(darkeningStrength, darkeningPower, 0f, 0f));
             Shader.SetGlobalTexture(FieldId, _readField);
             Shader.SetGlobalVector(BoundsId, fieldBounds);
             Shader.SetGlobalFloat("_RAV_CS_Count", 1f);

@@ -49,6 +49,7 @@ namespace RAV.Scripts.Networking.Lobby
         public override void OnStartServer()
         {
             base.OnStartServer();
+            MatchSettlement.Resume();
             GameplayRuntimeDiagnostics.BeginServerSession();
             GameplayRuntimeDiagnostics.Record("gameplay_spawner_server_started", "object", name);
             GameplayRuntimeDiagnostics.RecordServer("gameplay_spawner_server_started_role", "object", name);
@@ -62,6 +63,7 @@ namespace RAV.Scripts.Networking.Lobby
         {
             GameplayRuntimeDiagnostics.Record("gameplay_spawner_server_stopped", "object", name);
             GameplayRuntimeDiagnostics.RecordServer("gameplay_spawner_server_stopped_role", "object", name);
+            MatchSettlement.Stop();
             base.OnStopServer();
             SceneManager.OnLoadEnd -= HandleServerLoadEnd;
             SceneManager.OnUnloadEnd -= SceneManagerOnUnloadEnd;
@@ -154,6 +156,18 @@ namespace RAV.Scripts.Networking.Lobby
             ServerRoom serverRoom = GetLoadedServerRoom(args);
             if (serverRoom == null)
             {
+                // The last pilot can disconnect while FishNet still has this stacked load queued.
+                if (args.QueueData.SceneLoadData.Params.ServerParams is { Length: > 0 } payload
+                    && payload[0] is ServerRoom)
+                {
+                    foreach (Scene orphan in args.LoadedScenes)
+                    {
+                        if (orphan.IsValid() && !_roomsBySceneHandle.ContainsKey(orphan.handle))
+                        {
+                            SceneManager.UnloadConnectionScenes(new SceneUnloadData(orphan));
+                        }
+                    }
+                }
                 GameplayRuntimeDiagnostics.Record("server_scene_load_ignored", "reason", "room_missing");
                 return;
             }
@@ -170,6 +184,10 @@ namespace RAV.Scripts.Networking.Lobby
                         "player_count", serverRoom.GetPlayers().Count);
                     AudioListenerRoot.TrySetGameplayTarget(scene);
                     RegisterRoomScene(serverRoom, scene);
+                    if (serverRoom.AreAllRealPlayersLoaded())
+                    {
+                        SpawnBattleVehiclesAsync(serverRoom).Forget();
+                    }
                     return;
                 }
             }
@@ -233,7 +251,7 @@ namespace RAV.Scripts.Networking.Lobby
             {
                 if (serverParams[i] is ServerRoom roomInfo)
                 {
-                    return LobbyRooms.GetRoomById(roomInfo.roomId);
+                    return roomInfo ? LobbyRooms.GetRoomById(roomInfo.roomId) : null;
                 }
             }
 
@@ -703,7 +721,28 @@ namespace RAV.Scripts.Networking.Lobby
                 player.playerRoot.inputManager.SetControlsBlocked(true);
             }
 
+            // FishNet despawns objects still owned by the connection after its disconnect callback.
+            // Voluntary leave also has to revoke the old pilot's authority before a second battle.
+            NetworkObject vehicle = player.playerRoot != null ? player.playerRoot.networkObject : null;
+            if (vehicle != null && vehicle.IsSpawned && vehicle.Owner == player.Connection && player.Connection != null)
+            {
+                vehicle.RemoveOwnership(includeNested: true);
+            }
+
             player.Connection = null;
+            if (serverRoom.matchRewardsSent)
+            {
+                serverRoom.RemovePlayer(player);
+                if (serverRoom.RealPlayersCount() == 0)
+                {
+                    RemoveFinishedRoom(serverRoom);
+                }
+                return false;
+            }
+            if (!serverRoom.isGameFinished && !serverRoom.spawnStarted && serverRoom.HasLoadedScene && serverRoom.AreAllRealPlayersLoaded())
+            {
+                SpawnBattleVehiclesAsync(serverRoom).Forget();
+            }
             bool abandonedMatch = ShouldCleanupAbandonedMatch(serverRoom);
             bool botStarted = false;
             if (!abandonedMatch && !serverRoom.isGameFinished && vehicleAlive && player.playerRoot.botBrain != null)
@@ -735,17 +774,13 @@ namespace RAV.Scripts.Networking.Lobby
 
         private static bool ShouldCleanupAbandonedMatch(ServerRoom serverRoom)
         {
-            return serverRoom != null
-                && serverRoom.isInGame
-                && !serverRoom.isGameFinished
-                && !serverRoom.matchEndSubmitted
-                && !serverRoom.HasConnectedRealPlayers();
+            return serverRoom != null && serverRoom.ShouldCancelEmptyStartup;
         }
 
         [Server]
         private void CleanupAbandonedMatch(ServerRoom serverRoom)
         {
-            if (!ShouldCleanupAbandonedMatch(serverRoom))
+            if (serverRoom == null || serverRoom.isGameFinished)
             {
                 return;
             }
@@ -764,13 +799,31 @@ namespace RAV.Scripts.Networking.Lobby
                 "connected_real_players", serverRoom.ConnectedRealPlayersCount(),
                 "active_vehicle_count_before", VehicleRoot.ActiveVehicleCount);
 
+            if (serverRoom.spawnComplete)
+            {
+                MatchSettlement.Finish(serverRoom, MatchResultService.BuildParticipantInputs(serverRoom), true).Forget();
+            }
             serverRoom.isGameFinished = true;
             serverRoom.Visibility.Stop();
             BattleCountdownGate.EndServer(roomId);
 
+            serverRoom.BattleSession.Clear();
             for (int i = 0; i < roomPlayers.Count; i++)
             {
                 Player player = roomPlayers[i];
+                if (player != null && !player.isBot)
+                {
+                    RefreshBattleSessionSnapshot(player.userId);
+                    if (player.Connection != null && player.Connection.IsActive)
+                    {
+                        TargetBattleCancelledRpc(player.Connection);
+                    }
+                }
+                if (player != null && player.playerRoot && (!player.playerRoot.networkObject || !player.playerRoot.networkObject.IsSpawned))
+                {
+                    Destroy(player.playerRoot.gameObject);
+                    player.playerRoot = null;
+                }
                 NetworkObject networkObject = player != null && player.playerRoot != null
                     ? player.playerRoot.networkObject
                     : null;
@@ -798,7 +851,7 @@ namespace RAV.Scripts.Networking.Lobby
                 serverRoom.gameplayTimer = null;
             }
 
-            SceneUnloadData sceneUnloadData = CreateRoomSceneUnloadData(serverRoom);
+            SceneUnloadData sceneUnloadData = serverRoom.HasLoadedScene ? CreateRoomSceneUnloadData(serverRoom) : null;
             if (sceneUnloadData != null)
             {
                 SceneManager.UnloadConnectionScenes(sceneUnloadData);
@@ -873,16 +926,44 @@ namespace RAV.Scripts.Networking.Lobby
                     "client_id", sender.ClientId,
                     "room_id", serverRoom.roomId,
                     "all_real_players_loaded", allLoaded);
-                if (allLoaded)
+                if (allLoaded && serverRoom.HasLoadedScene)
                 {
                     SpawnBattleVehiclesAsync(serverRoom).Forget();
                 }
             }
         }
 
+        [TargetRpc]
+        private void TargetBattleCancelledRpc(NetworkConnection target)
+        {
+            GameplayMapVisibilityState.Clear();
+            BattleCountdownGate.EndClient();
+            MatchmakingStatusView.CancelSearch();
+            MenuManager.OpenMenu(MenuType.MainMenu);
+            MainMenu.In?.SetActive(true);
+            RobotView.GenerateIcons();
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+        }
+
+        public void WatchBattleLoad(ServerRoom room)
+        {
+            WatchBattleLoadAsync(room).Forget();
+        }
+
+        private async UniTask WatchBattleLoadAsync(ServerRoom room)
+        {
+            await UniTask.Delay(90000, ignoreTimeScale: true);
+            if (this && IsServerInitialized && room && !room.spawnComplete && !room.isGameFinished
+                && LobbyRooms.GetRoomById(room.roomId) == room)
+            {
+                CleanupAbandonedMatch(room);
+            }
+        }
+
         private async UniTask SpawnBattleVehiclesAsync(ServerRoom serverRoom)
         {
-            if (serverRoom == null || serverRoom.spawnStarted)
+            if (serverRoom == null || serverRoom.spawnStarted || serverRoom.isGameFinished)
             {
                 return;
             }
@@ -894,29 +975,54 @@ namespace RAV.Scripts.Networking.Lobby
                 "player_count", serverRoom.GetPlayers().Count);
             serverRoom.spawnStarted = true;
             BattleCountdownGate.BeginServer(serverRoom.roomId);
-            await VehicleStatsProvider.PreloadAsync();
-
-            foreach (Player player in serverRoom.GetPlayers())
+            try
             {
-                if (player == null)
+                await VehicleStatsProvider.PreloadAsync();
+                if (!serverRoom || serverRoom.isGameFinished)
                 {
-                    continue;
+                    return;
                 }
-
-                if (player.isBot)
+                foreach (Player player in serverRoom.GetPlayers())
                 {
-                    await SpawnBotAsync(serverRoom, player);
-                    await UniTask.Yield(PlayerLoopTiming.LastPostLateUpdate);
+                    if (player == null)
+                    {
+                        throw new InvalidOperationException("Missing roster member.");
+                    }
+                    if (player.isBot || player.leftBattle)
+                    {
+                        await SpawnBotAsync(serverRoom, player);
+                        await UniTask.Yield(PlayerLoopTiming.LastPostLateUpdate);
+                    }
+                    else
+                    {
+                        await SpawnPlayerAsync(serverRoom, player.Connection);
+                    }
+                    if (!serverRoom || serverRoom.isGameFinished)
+                    {
+                        return;
+                    }
+                    if (!player.playerRoot || !player.playerRoot.networkObject || !player.playerRoot.networkObject.IsSpawned
+                        || ((player.isBot || player.leftBattle) && !player.playerRoot.botBrain))
+                    {
+                        throw new InvalidOperationException("Vehicle spawn incomplete.");
+                    }
                 }
-                else
+                serverRoom.Visibility.Start(serverRoom);
+                LobbyRooms.UpdateRoomStatusInGame(serverRoom.roomId);
+                SpawnTimer(serverRoom);
+                if (!serverRoom.gameplayTimer || !serverRoom.gameplayTimer.networkObject.IsSpawned)
                 {
-                    await SpawnPlayerAsync(serverRoom, player.Connection);
+                    throw new InvalidOperationException("Battle timer missing.");
                 }
+                serverRoom.spawnComplete = true;
+                MatchSettlement.Begin(serverRoom);
             }
-                
-            serverRoom.Visibility.Start(serverRoom);
-            LobbyRooms.UpdateRoomStatusInGame(serverRoom.roomId);
-            SpawnTimer(serverRoom);
+            catch (Exception error)
+            {
+                Debug.LogWarning("Battle startup cancelled: " + error.Message);
+                CleanupAbandonedMatch(serverRoom);
+                return;
+            }
             GameplayRuntimeDiagnostics.Record(
                 "battle_spawn_completed",
                 "room_id", serverRoom.roomId,
@@ -1116,6 +1222,10 @@ namespace RAV.Scripts.Networking.Lobby
                 "spawn_started", serverRoom.spawnStarted,
                 "battle_session_started", serverRoom.BattleSession.IsStarted);
             serverRoom.isGameFinished = true;
+            foreach (var pilot in serverRoom.GetRealPlayers())
+            {
+                RefreshBattleSessionSnapshot(pilot.userId);
+            }
             GameplayRuntimeDiagnostics.RecordServer(
                 "battle_finished",
                 "room_id", serverRoom.roomId,
@@ -1265,6 +1375,10 @@ namespace RAV.Scripts.Networking.Lobby
             {
                 RemoveFinishedRoom(serverRoom);
             }
+            else
+            {
+                ExpireResultRoom(serverRoom).Forget();
+            }
 
             GameplayRuntimeDiagnostics.RecordServer(
                 "battle_result_pipeline_completed",
@@ -1276,6 +1390,21 @@ namespace RAV.Scripts.Networking.Lobby
                 "match_end_submitted", serverRoom.matchEndSubmitted,
                 "match_rewards_sent", serverRoom.matchRewardsSent,
                 "room_real_players_after_cleanup", serverRoom.RealPlayersCount());
+        }
+
+        private async UniTask ExpireResultRoom(ServerRoom room)
+        {
+            await UniTask.Delay(120000, ignoreTimeScale: true);
+            if (!this || !IsServerInitialized || !room || !room.matchRewardsSent
+                || LobbyRooms.GetRoomById(room.roomId) != room)
+            {
+                return;
+            }
+            foreach (Player player in room.GetRealPlayers())
+            {
+                room.RemovePlayer(player);
+            }
+            RemoveFinishedRoom(room);
         }
 
         private void RemoveFinishedRoom(ServerRoom serverRoom)
@@ -1508,7 +1637,7 @@ namespace RAV.Scripts.Networking.Lobby
                 "menu_before", MenuManager.CurrentType,
                 "active_scene", UESceneManager.GetActiveScene().name,
                 "client_initialized", IsClientInitialized);
-            BattleSessionClientState.Resolve(vehicleId);
+            RequestBattleSessionServerRpc();
             GameResultUI.Enqueue(roomId, result, kills, damage, xpEarned, bolts, freeXp, mmrDelta, rewardsAvailable);
             GameplayRuntimeDiagnostics.RecordClient(
                 "battle_result_enqueued_client",
