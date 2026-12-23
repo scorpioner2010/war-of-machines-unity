@@ -1,4 +1,7 @@
+using System.Linq;
 using NUnit.Framework;
+using UnityEditor.SceneManagement;
+using UnityEngine.SceneManagement;
 using RAV.Scripts.UI.Localization;
 using RAV.Scripts.UI.MainMenu;
 using TMPro;
@@ -55,10 +58,77 @@ public sealed class HangarUiEditModeTests
         }
     }
 
+    [Test]
+    public void ClientCaptionsReserveSpaceForBordersAndHeadingDividers()
+    {
+        const string path = "Assets/Game/Scenes/Client.unity";
+        var scene = SceneManager.GetSceneByPath(path);
+        bool opened = !scene.isLoaded;
+        if (opened)
+            scene = EditorSceneManager.OpenScene(path, OpenSceneMode.Additive);
+
+        try
+        {
+            var canvas = scene.GetRootGameObjects()
+                .SelectMany(root => root.GetComponentsInChildren<Canvas>(true))
+                .Single(c => c.transform.Find("Auth/AnimationPanel/ButtonRegister")).transform;
+            foreach (string name in new[] { "ButtonLogin", "ButtonRegister" })
+            {
+                var button = canvas.Find("Auth/AnimationPanel/" + name).GetComponent<Image>();
+                Assert.AreEqual(Image.Type.Sliced, button.type, name);
+                CheckCaption(button.GetComponentInChildren<TMP_Text>(true), button.rectTransform);
+            }
+
+            var panel = canvas.Find("RightInfoPanel");
+            void CheckHeading(string column, string divider)
+            {
+                var title = panel.Find(column + "/Name/Text").GetComponent<TMP_Text>();
+                var line = (RectTransform)panel.Find("Lines/" + divider);
+                float right = line.InverseTransformPoint(title.rectTransform.TransformPoint(
+                    new Vector3(title.rectTransform.rect.xMax, 0))).x;
+                Assert.LessOrEqual(right + 6f, line.rect.xMin, column);
+            }
+
+            CheckHeading("LaftUp", "Image");
+            CheckHeading("LaftDown", "Image (16)");
+            CheckHeading("RightDown", "Image (1)");
+
+            foreach (string reticle in new[] { "CrosshairType1", "CrosshairType2" })
+            {
+                var scope = canvas.Find("GameplayHUD/GameplayHudContent/" + reticle);
+                foreach (string label in new[] { "Back/AimStatus", "Back/ReloadStatusText", "Back2/IsPenetration" })
+                {
+                    var caption = scope.Find(label).GetComponent<TMP_Text>();
+                    CheckCaption(caption, (RectTransform)caption.transform.parent.Find("Back"));
+                }
+            }
+        }
+        finally
+        {
+            if (opened)
+                EditorSceneManager.CloseScene(scene, true);
+        }
+    }
+
+    private static void CheckCaption(TMP_Text caption, RectTransform frame)
+    {
+        Assert.IsTrue(caption.enableAutoSizing, caption.name);
+        Assert.AreEqual(TextWrappingModes.NoWrap, caption.textWrappingMode, caption.name);
+        var corners = new Vector3[4];
+        caption.rectTransform.GetWorldCorners(corners);
+        foreach (var corner in corners)
+        {
+            Vector3 point = frame.InverseTransformPoint(corner);
+            Assert.LessOrEqual(Mathf.Abs(point.x) + 12f, frame.rect.width / 2f, caption.name);
+            Assert.LessOrEqual(Mathf.Abs(point.y) + 6f, frame.rect.height / 2f, caption.name);
+        }
+    }
+
+
     [TestCase("IN BATTLE", "У БОЮ", "В БОЮ")]
     [TestCase("High", "Висока", "Высокое")]
     [TestCase("Miss", "Промах", "Промах")]
-    [TestCase("NoPenetration", "Не пробито", "Не пробито")]
+    [TestCase("No penetration", "Не пробито", "Не пробито")]
     [TestCase("DAMAGE", "ШКОДА", "УРОН")]
     [TestCase("NO BATTLE HISTORY", "БОЇВ ЩЕ НЕ БУЛО", "БОЁВ ПОКА НЕ БЫЛО")]
     public void DisplayLabelsSwitchLanguages(string key, string ukrainian, string russian)

@@ -216728,10 +216728,13 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   daylight: {fileID: 1752049260}
   cameraData: {fileID: 514516218}
-  mediumDistance: 90
-  mediumDensity: 0.16
+  mediumDistance: 105
+  mediumDensity: 0.17
   highDistance: 165
-  highDensity: 0.19
+  highDensity: 0.21
+  veryHighDistance: 205
+  veryHighDensity: 0.34
+  veryHighDaylight: {fileID: 11400000, guid: 3704ec92d3e5580e903eefdc894fc907, type: 2}
   distantGrass: {fileID: 437803788}
   highDaylight: {fileID: 11400000, guid: 901def4d4b8b6ed4f82bb77dc84f9478, type: 2}
   highTerrainMaterial: {fileID: 2100000, guid: d760a2ea67709ab4fba06f92e43d768c, type: 2}

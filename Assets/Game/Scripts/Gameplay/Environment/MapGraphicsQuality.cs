@@ -9,10 +9,13 @@ namespace RAV.Scripts.Gameplay.MapPresentation
     {
         [SerializeField] private Volume daylight;
         [SerializeField] private UniversalAdditionalCameraData cameraData;
-        [SerializeField, Min(0)] private float mediumDistance = 90;
-        [SerializeField, Range(0,1)] private float mediumDensity = 0.16f;
+        [SerializeField, Min(0)] private float mediumDistance = 105;
+        [SerializeField, Range(0,1)] private float mediumDensity = 0.17f;
         [SerializeField, Min(0)] private float highDistance = 165;
-        [SerializeField, Range(0,1)] private float highDensity = 0.19f;
+        [SerializeField, Range(0,1)] private float highDensity = 0.21f;
+        [SerializeField, Min(0)] private float veryHighDistance = 205;
+        [SerializeField, Range(0,1)] private float veryHighDensity = 0.34f;
+        [SerializeField] private VolumeProfile veryHighDaylight;
         [SerializeField] private GameObject distantGrass;
         [SerializeField] private VolumeProfile highDaylight;
         [SerializeField] private Material highTerrainMaterial;
@@ -36,6 +39,8 @@ namespace RAV.Scripts.Gameplay.MapPresentation
         private float _nextCull;
         private readonly System.Collections.Generic.Dictionary<int, EnvironmentState> _savedEnvironments = new();
         private int _quality = -1;
+        private const int VeryHigh = 3;
+        private static readonly int VeryHighId = Shader.PropertyToID("_RAV_MapVeryHigh");
 
         private struct EnvironmentState
         {
@@ -81,6 +86,8 @@ namespace RAV.Scripts.Gameplay.MapPresentation
             foreach(var pair in _terrainMaterials)
                 if(pair.Key) pair.Key.materialTemplate=pair.Value;
             _terrainMaterials.Clear();
+            if (_quality >= 0 && SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null)
+                Shader.SetGlobalFloat(VeryHighId, 0f);
             if (landscape) landscape.SetActive(false);
             if (river && _originalRiver) river.sharedMaterial = _originalRiver;
             if (_sunData && sun)
@@ -129,7 +136,9 @@ namespace RAV.Scripts.Gameplay.MapPresentation
                 Bounds bounds = chunk.bounds;
                 float nearest = Vector3.Distance(eye,bounds.ClosestPoint(eye));
                 float furthest = Vector3.Distance(eye,bounds.center)+bounds.extents.magnitude;
-                chunk.enabled = nearest < 280f && furthest > 92f;
+                chunk.enabled = _quality == VeryHigh
+                    ? nearest < 355f && furthest > 125f
+                    : nearest < 280f && furthest > 92f;
             }
         }
 
@@ -139,7 +148,15 @@ namespace RAV.Scripts.Gameplay.MapPresentation
             if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null)
                 return;
             bool high = _quality >= 2;
-            float distance = _quality == 0 ? 0 : high ? highDistance : mediumDistance;
+            bool veryHigh = _quality == VeryHigh;
+            var (distance, density) = _quality switch
+            {
+                VeryHigh => (veryHighDistance, veryHighDensity),
+                2 => (highDistance, highDensity),
+                1 => (mediumDistance, mediumDensity),
+                _ => (0f, 0f)
+            };
+            Shader.SetGlobalFloat(VeryHighId, veryHigh ? 1f : 0f);
             Shader.SetGlobalFloat("_RAV_MapGrassRange", distance);
             Shader.SetGlobalVector("_RAV_MapGrassFade", high ? new Vector4(.70f,.82f,.93f,.99f) : new Vector4(.48f,.64f,.87f,.96f));
             if (distantGrass) distantGrass.SetActive(high);
@@ -151,7 +168,8 @@ namespace RAV.Scripts.Gameplay.MapPresentation
                 Shader.SetGlobalVector("_RAV_ShadeBounds", shadeBounds);
             }
             if (high) CullDistantGrass();
-            if (highDaylight) daylight.sharedProfile = high ? highDaylight : _mediumDaylight;
+            daylight.sharedProfile = veryHigh && veryHighDaylight ? veryHighDaylight
+                : high && highDaylight ? highDaylight : _mediumDaylight;
             if (sun)
             {
                 if (_sunData && clouds)
@@ -159,14 +177,15 @@ namespace RAV.Scripts.Gameplay.MapPresentation
                     _sunData.lightCookieSize = high ? new Vector2(420, 310) : _originalCookieSize;
                     sun.cookie = high ? clouds : _originalCookie;
                 }
-                sun.intensity = high ? 3.35f : 2.25f;
-                sun.color = high ? new Color(1f,.944f,.851f) : new Color(1f,.954f,.884f);
-                sun.shadowStrength = high ? .87f : .77f;
-                sun.transform.rotation = high ? Quaternion.Euler(31,-118,0) : new Quaternion(.2831936f,-.6333565f,.2195793f,.6858906f);
+                // Keep the sun azimuth aligned with the baked canopy mask on every tier.
+                sun.transform.rotation = Quaternion.Euler(veryHigh ? 28f : 31f, -118f, 0f);
+                sun.intensity = _quality switch { VeryHigh => 4.18f, 2 => 3.52f, 1 => 2.65f, _ => 1.72f };
+                sun.color = veryHigh ? new Color(1f,.935f,.81f) : new Color(1f,.948f,.859f);
+                sun.shadowStrength = veryHigh ? .96f : high ? .89f : .81f;
             }
             ApplyEnvironment(high);
             daylight.enabled = _quality > 0;
-            daylight.weight = high ? 1f : 0.55f;
+            daylight.weight = high ? 1f : 0.82f;
             ApplyCameraQuality(cameraData);
             foreach (var root in gameObject.scene.GetRootGameObjects())
             foreach (var terrain in root.GetComponentsInChildren<Terrain>(true))
@@ -176,7 +195,7 @@ namespace RAV.Scripts.Gameplay.MapPresentation
                 if (highTerrainMaterial)
                     terrain.materialTemplate = high ? highTerrainMaterial : _terrainMaterials[terrain];
                 terrain.detailObjectDistance = distance;
-                terrain.detailObjectDensity = _quality == 0 ? 0 : high ? highDensity : mediumDensity;
+                terrain.detailObjectDensity = density;
             }
         }
 
@@ -190,8 +209,10 @@ namespace RAV.Scripts.Gameplay.MapPresentation
             }
 
             camera.antialiasing = AntialiasingMode.TemporalAntiAliasing;
-            camera.taaSettings.baseBlendFactor = .79f;
-            camera.taaSettings.contrastAdaptiveSharpening = .27f;
+            bool veryHigh = _quality == VeryHigh;
+            camera.taaSettings.quality = veryHigh ? TemporalAAQuality.VeryHigh : TemporalAAQuality.High;
+            camera.taaSettings.baseBlendFactor = veryHigh ? .68f : .79f;
+            camera.taaSettings.contrastAdaptiveSharpening = veryHigh ? .41f : .27f;
             camera.resetHistory = true;
         }
 
@@ -212,23 +233,18 @@ namespace RAV.Scripts.Gameplay.MapPresentation
             RenderSettings.skybox = high ? highSky : _mediumSky;
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Exponential;
-            RenderSettings.fogColor = high ? new Color(.60f,.687f,.75f) : new Color(.9292453f,.95911235f,1f);
-            RenderSettings.fogDensity = high ? .00072f : .0005f;
+            bool veryHigh = _quality == VeryHigh;
+            RenderSettings.fogColor = high ? new Color(.595f,.684f,.757f) : new Color(.571f,.643f,.699f);
+            // Sunlit air integrates the first 210 m in the Very High renderer.
+            RenderSettings.fogDensity = veryHigh ? .00053f : high ? .00069f : .00065f;
             RenderSettings.ambientMode = AmbientMode.Skybox;
-            RenderSettings.ambientSkyColor = high ? new Color(.46f,.53f,.60f) : new Color(.212f,.227f,.259f);
-            RenderSettings.ambientEquatorColor = high ? new Color(.31f,.34f,.32f) : new Color(.114f,.125f,.133f);
-            RenderSettings.ambientGroundColor = high ? new Color(.19f,.16f,.12f) : new Color(.047f,.043f,.035f);
             RenderSettings.ambientIntensity = 1f;
-            if (high)
-            {
-                var probe = new SphericalHarmonicsL2();
-                probe.AddAmbientLight(new Color(.177f,.218f,.264f));
-                probe.AddDirectionalLight(Vector3.up,new Color(.49f,.658f,.86f),.4f);
-                probe.AddDirectionalLight(Vector3.down,new Color(.35f,.28f,.19f),.12f);
-                RenderSettings.ambientProbe = probe;
-            }
-            else
-                RenderSettings.ambientProbe = _savedEnvironments[active.handle].AmbientProbe;
+            var probe = new SphericalHarmonicsL2();
+            float sky = veryHigh ? .51f : high ? .43f : .35f;
+            probe.AddAmbientLight(veryHigh ? new Color(.158f,.186f,.213f) : new Color(.174f,.207f,.242f));
+            probe.AddDirectionalLight(Vector3.up, new Color(.51f,.69f,.88f), sky);
+            probe.AddDirectionalLight(Vector3.down, new Color(.44f,.335f,.209f), veryHigh ? .26f : .17f);
+            RenderSettings.ambientProbe = probe;
         }
     }
 }

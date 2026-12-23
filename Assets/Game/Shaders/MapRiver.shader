@@ -58,6 +58,8 @@ Shader "RAV/Map/River"
                 return o;
             }
 
+            float _RAV_MapVeryHigh;
+
             float SceneDepth(float2 uv)
             {
                 return LinearEyeDepth(SampleSceneDepth(uv), _ZBufferParams);
@@ -67,14 +69,17 @@ Shader "RAV/Map/River"
             // and reject hits with a large depth discontinuity in front of the ray.
             half3 ReflectedBank(float3 origin, float3 direction, half3 sky)
             {
-                float stepSize = .75;
+                bool fine = _RAV_MapVeryHigh > .5;
+                float stepSize = fine ? .31 : .75;
+                int steps = fine ? 26 : 12;
                 float travel = 0;
                 float2 hit = 0;
                 half weight = 0;
-                [loop] for (int i = 0; i < 12; i++)
+                [loop] for (int i = 0; i < steps; i++)
                 {
                     travel += stepSize;
                     float4 clip = TransformWorldToHClip(origin + direction * travel);
+                    if (clip.w <= 0) break;
                     float2 uv = clip.xy * float2(.5, .5 * _ProjectionParams.x) / clip.w + .5;
                     if (any(abs(uv - .5) >= .5)) break;
                     float gap = clip.w - SceneDepth(uv);
@@ -85,7 +90,7 @@ Shader "RAV/Map/River"
                         hit = uv;
                         break;
                     }
-                    stepSize *= 1.39;
+                    stepSize *= fine ? 1.18 : 1.39;
                 }
                 return lerp(sky, SampleSceneColor(hit), weight);
             }
@@ -100,6 +105,12 @@ Shader "RAV/Map/River"
                 half2 a = UnpackNormal(SAMPLE_TEXTURE2D(_Normal_Map, sampler_Normal_Map, input.uv + flow)).xy;
                 half2 b = UnpackNormal(SAMPLE_TEXTURE2D(_Normal_Map, sampler_Normal_Map, input.uv.yx * 2.31 - flow)).yx;
                 half2 slope = (a + b * .48h) * _Normal_Strength;
+                if (_RAV_MapVeryHigh > .5)
+                {
+                    half2 ripple = UnpackNormal(SAMPLE_TEXTURE2D(_Normal_Map, sampler_Normal_Map,
+                        input.uv * 5.13 - flow.yx * 2.4)).xy;
+                    slope += ripple * _Normal_Strength * .26h * (1 - smoothstep(16, 68, eyeDepth));
+                }
                 half3 normal = normalize(half3(slope.x, 1, slope.y));
                 float2 refracted = uv + slope * min(.08, depth * .08);
                 if (SceneDepth(refracted) < eyeDepth) refracted = uv;

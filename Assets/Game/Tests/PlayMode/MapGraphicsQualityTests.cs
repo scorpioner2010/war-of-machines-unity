@@ -79,7 +79,7 @@ public sealed class MapGraphicsQualityTests
         group.SetActive(true);
         try
         {
-            foreach (int q in new[]{0,1,2,0,1,1})
+            foreach (int q in new[]{0,1,2,3,2,0})
             {
                 if (QualitySettings.GetQualityLevel()!=q)
                     QualitySettings.SetQualityLevel(q,true);
@@ -87,11 +87,17 @@ public sealed class MapGraphicsQualityTests
                 yield return null;
                 yield return null;
                 Assert.AreEqual(q>0, volume.isActiveAndEnabled);
-                Assert.AreEqual(q==2,far.activeSelf);
-                Assert.AreEqual(q==2,landscape.gameObject.activeSelf);
-                Assert.AreEqual(q==2,water.sharedMaterial.name=="MapRiver");
-                Assert.AreEqual(q==2, sun.cookie && sun.cookie.name=="MapClouds");
-                if (q==2)
+                Assert.AreEqual(q == 3 ? 1f : 0f, Shader.GetGlobalFloat("_RAV_MapVeryHigh"));
+                if (q >= 2)
+                {
+                    var profile = volume.GetType().GetField("sharedProfile").GetValue(volume) as Object;
+                    Assert.AreEqual(q == 3 ? "MapVeryHighDaylight" : "MapHighDaylight", profile.name);
+                }
+                Assert.AreEqual(q>=2,far.activeSelf);
+                Assert.AreEqual(q>=2,landscape.gameObject.activeSelf);
+                Assert.AreEqual(q>=2,water.sharedMaterial.name=="MapRiver");
+                Assert.AreEqual(q>=2, sun.cookie && sun.cookie.name=="MapClouds");
+                if (q>=2)
                 {
                     Assert.IsNotNull(Shader.GetGlobalTexture("_RAV_GroundShade"));
                     Assert.IsNotNull(water.sharedMaterial.GetTexture("_Sky"));
@@ -104,9 +110,10 @@ public sealed class MapGraphicsQualityTests
                 {
                     if(t.gameObject.scene!=scene) continue;
                     count++;
-                    Assert.AreEqual(q>0,t.detailObjectDistance>0);
+                    Assert.AreEqual(new[] { 0, 105, 165, 205 }[q], t.detailObjectDistance, .01f);
+                    Assert.AreEqual(new[] { 0f, .17f, .21f, .34f }[q], t.detailObjectDensity, .001f);
                     Assert.AreEqual(q>0,t.detailObjectDensity>0);
-                    Assert.AreEqual(q==2,t.materialTemplate.shader.name.Contains("RAV/Map"));
+                    Assert.AreEqual(q>=2,t.materialTemplate.shader.name.Contains("RAV/Map"));
                 }
                 Assert.Greater(count,0);
                 cam.transform.position = focus + new Vector3(0,12,-24);

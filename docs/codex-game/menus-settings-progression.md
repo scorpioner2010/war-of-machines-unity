@@ -2,17 +2,23 @@
 
 Read this file before changing main menu, settings screens, development tree, vehicle selection UI, profile display, or menu state transitions.
 
+## Client caption layout
+
+Client.unity owns the sliced authentication buttons and their text insets. The shared Canvas/RightInfoPanel gives each heading a fixed text area separated from its decorative line. Keep the right edge of labels clear of numeric values and leave room for translated text. HangarUiEditModeTests checks the frame and divider boundaries.
+
 ## Map graphics
 
-VideoTabView lists Unity quality indices 0/1/2 as Low, Medium and High. SettingsController saves the selection and ClientVideoSettings applies it. Keep the index order for existing preferences.
+VideoTabView reads Low, Medium, High and Very High from QualitySettings.names. Keep indices 0 through 3 in order for saved preferences. SettingsController saves the selection and ClientVideoSettings applies it. High remains the desktop default.
 
-MapGraphicsQuality on PostProcess applies the Map volume, gameplay camera antialiasing and terrain detail distances/densities on load and quality changes. Low disables details and post-processing. Medium uses FXAA and a partial volume. High uses temporal antialiasing, slight sharpening and full grading. TerrainGrassMapComputeFieldInteraction stays registered on Low to suppress legacy emitters, releases its buffers and starts a fresh field when details return.
+MapGraphicsQuality on PostProcess applies the Map volume, gameplay camera antialiasing, sun, fog and Terrain detail settings when loading or changing quality. Low disables details and post-processing. TerrainGrassMapComputeFieldInteraction stays registered to suppress legacy emitters, releases its buffers and starts a fresh field when details return. Medium uses FXAA, a partial volume, half-resolution SSAO and 105 m of Terrain details at density 0.17.
 
-MapGraphicsQualityTests exercises 0/1/2/0 with six static models and a 1920x1080 camera. See MapBench in the Unity log and Logs/MapQuality for captures. Editor timings exclude network match simulation.
+High uses temporal antialiasing, native render scale, a 4096 shadow atlas and four cascades over 178 m. Instanced details extend to 165 m at density 0.21. MapGraphicsQuality publishes the range to TerrainGrassInteraction.hlsl for stable per-clump fading. Alpha-tested distant cards cover approximately 110 to 263 m. The shared Grass_Dry material limits shadow transmission to 0.85 and raises the AO floor to 0.64. The border line and collision geometry stay active with the four border and ten factory obstacle cube renderers hidden.
 
-High uses native instanced Terrain details at 165 m and 0.19 density. MapGraphicsQuality publishes the range to TerrainGrassInteraction.hlsl for a stable per-clump fade. The distant grass mesh uses alpha-tested cards with per-vertex lighting from approximately 110 to 263 m. Medium uses 90 m and 0.16 density. The shared Grass_Dry material limits shadow transmission to 0.85 and raises the AO floor to 0.64. The border line and collision geometry stay active with the four border and ten factory obstacle cube renderers hidden.
+High and Very High use a directional cookie for cloud shadows, a terrain shade mask, and camera depth and opaque color for the riverbed and bank reflections. A calibrated sky fills missing samples. MapGraphicsQuality restores the original water material and light cookie on lower presets.
 
-High uses native render scale, a 4096 shadow atlas and four cascades over 178 m. The directional cookie casts broad cloud shadows. The river shader uses the High renderer's depth and opaque color textures to refract the riverbed and reflect visible banks, with the calibrated sky filling missing samples. MapGraphicsQuality restores the original water material and light cookie on the lower presets.
+Very High uses URP-VeryHigh at 1.5x per axis, full-resolution SSAO, HDR grading, Very High temporal AA, and four cascades in an 8192 atlas over 238 m. MapVeryHighDaylight controls the grade. MapSunShafts integrates sun visibility along the view ray before transparents. The _RAV_MapVeryHigh global gates this pass and richer river, terrain and grass shading on Map. Terrain details extend to 205 m at density 0.34 with distant grass up to 340 m.
+
+MapGraphicsQualityTests exercises 0/1/2/3/2/0 with six static models and a 1920x1080 camera. See MapBench in the Unity log and Logs/MapQuality for captures. Use MeasureVeryHighInLiveTwentyRobotHostBattle for the local FishNet simulation and MapBattleBench frame times.
 
 RAV/Map/Rebuild High Landscape in MapHighFidelityBuilder regenerates the serialized High Landscape child of MapGrassComputeField. The editor samples Terrain and the playable bounds for distant woods, shrubs, bank stones and a single interactive reed mesh. The placement adds no colliders. MapGroundShade stores ground cover and projected tree shade relative to the terrain grid, so the mask follows a shifted match. The bank variant in MapFarGrass reads the same GPU pressure field as Terrain grass.
 

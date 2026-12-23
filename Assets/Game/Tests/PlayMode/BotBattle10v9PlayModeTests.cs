@@ -31,7 +31,15 @@ namespace RAV.Tests.PlayMode
             var controller = _battleController;
             var type = controller.GetType();
             object room = GetPrivateField<object>(controller, "_testRoom");
-            yield return MeasureBattle(controller, type, room);
+            yield return MeasureBattle(controller, type, room, 2);
+        }
+
+        [UnityTest, Category("Integration"), Timeout(360000)]
+        public IEnumerator MeasureVeryHighInLiveTwentyRobotHostBattle()
+        {
+            yield return StartMapBattle();
+            var room = GetPrivateField<object>(_battleController, "_testRoom");
+            yield return MeasureBattle(_battleController, _battleController.GetType(), room, 3);
         }
 
         private Component _battleController;
@@ -1048,7 +1056,7 @@ namespace RAV.Tests.PlayMode
             Assert.Zero(early, "A bot exceeded the stationary or tracking dispersion bound");
         }
 
-        private IEnumerator MeasureBattle(Component controller, Type type, object room)
+        private IEnumerator MeasureBattle(Component controller, Type type, object room, int quality)
         {
 
             int previousQuality=QualitySettings.GetQualityLevel();
@@ -1067,7 +1075,7 @@ namespace RAV.Tests.PlayMode
             System.IO.Directory.CreateDirectory("Logs/MapQuality");
             try
             {
-                QualitySettings.SetQualityLevel(2,true);
+                QualitySettings.SetQualityLevel(quality,true);
                 QualitySettings.vSyncCount=0;
                 Application.targetFrameRate=-1;
                 camera.targetTexture=target;
@@ -1087,7 +1095,10 @@ namespace RAV.Tests.PlayMode
                 {
                     yield return null;
                     double now=Time.realtimeSinceStartupAsDouble;
-                    times.Add((now-last)*1000);
+                    double frameMs = (now - last) * 1000;
+                    times.Add(frameMs);
+                    if (frameMs >= 150)
+                        Debug.Log($"MapBattleSlowFrame {QualitySettings.names[quality]} t={now-start:F2}s frame={frameMs:F2}ms");
                     last=now;
                     if(now<nextSample)continue;
                     nextSample=now+1;
@@ -1114,13 +1125,14 @@ namespace RAV.Tests.PlayMode
                 Assert.Greater(times.Count,60);
                 times.Sort();
                 double elapsed=last-start;
-                Debug.Log($"MapBattleBench {SystemInfo.graphicsDeviceName} 1920x1080 robots=20 moved={moved} shots={shotsObserved} frames={times.Count} fps={times.Count/elapsed:F1} p95ms={times[(int)(times.Count*.95)]:F2} p99ms={times[(int)(times.Count*.99)]:F2} maxms={times[times.Count-1]:F2}");
+                Debug.Log($"MapBattleBench {QualitySettings.names[quality]} {SystemInfo.graphicsDeviceName} 1920x1080 robots=20 moved={moved} shots={shotsObserved} frames={times.Count} fps={times.Count/elapsed:F1} p95ms={times[(int)(times.Count*.95)]:F2} p99ms={times[(int)(times.Count*.99)]:F2} maxms={times[times.Count-1]:F2}");
                 var prev=RenderTexture.active;
                 var tex=new Texture2D(1920,1080,TextureFormat.RGB24,false);
                 RenderTexture.active=target;
                 tex.ReadPixels(new Rect(0,0,1920,1080),0,0);
                 RenderTexture.active=prev;
-                System.IO.File.WriteAllBytes("Logs/MapQuality/high-live-battle.png",tex.EncodeToPNG());
+                string fileName = quality == 3 ? "very-high-live-battle.png" : "high-live-battle.png";
+                System.IO.File.WriteAllBytes("Logs/MapQuality/" + fileName,tex.EncodeToPNG());
                 UnityEngine.Object.Destroy(tex);
                 Assert.Greater(moved,0,"No bot movement observed");
                 Assert.Greater(shotsObserved,0,"No ammunition use observed during live battle");

@@ -8497,3 +8497,39 @@ The persistent task journal workflow is installed. Future tasks must start with 
 - 2026-12-21T17:44:18 8/8 PlayMode passed (LockQA/play.xml). Both isolated projects copied. R1 started, loopback API and separate Unity Editor instances running Server and Client. Checking real BattleStatus, second slot, direct selection RPC, disconnect/restart and release for each match.
 
 - 2026-12-21T17:50:29 COMPLETED - In-battle hangar locks. LockQA/edit.xml 26/26 and play.xml 8/8. R1/report.txt: separate Unity batch Server/Client play sessions, two 20-vehicle Map scenes, exit via menu, locked badge, disabled selection and sale, direct selection rejected, other slot entered match, transport disconnect, fresh client login, 2 locks then 1 then 0 by accelerated timer expiry. Both matches finalized in isolated SQLite, rooms removed. Process exit codes 0. UnityEditor Search and Multiplayer role startup exceptions in clones only observed outside gameplay. No rendered screenshot, production deployment or database changes. Source hashes matched both copies, temporary projects removed, API stopped. Code diff check clean, historical TASK.md CRLF check uses cr-at-eol.
+
+- 2026-12-21T19:21:38 IN_PROGRESS - Recovery for UI overflow after previous menu changes. Fit auth, hangar titles and rows, HUD aim/reload/shot feedback inside actual frames at EN/UK/RU. Preserve styles and interactions. Visual check and regression tests. Baseline git status clean.
+
+- 2026-12-21T19:25:12 Baseline EditMode 60/60 still misses real sprite extents. Client.unity owns button image and label geometry, both panel title lines and two gun reticles. No icon or gameplay changes. Compare real Unity UI renders using a temporary editor-only capture test.
+
+- 2026-12-21T19:26:16 Original Russian UI screenshot defect reproduced in Unity. Capture helper incorrectly assumed gun under Canvas. Look up component by scene instead; rerun capture.
+
+- 2026-12-21T19:28:37 Baseline camera captures 3/3. Auth preserve-aspect rendered 116 out of 160 units. TMP considered the oversized areas valid. Separate reserved title and trim regions; equalize firepower row spacing and HUD frame insets for both factions. Apply to Client.unity only and re-render.
+
+- 2026-12-21T19:31:42 Check captures passed 3/3. Fixed English status key in ClientLocalizationRuntime, added layout regression to HangarUiEditModeTests and updated menu and HUD docs. HUD capture now uses actual weapon status method. Center initial serialized circle (previously -150) before runtime projection. No firing, aim or network code changed.
+
+- 2026-12-21T19:32:44 Unity EditMode graphics 64/64 including three capture cases. Inspected login, menu, pause and both reticles. 90 rendered views at 1280x720, 1920x1080 and 2560x1440 across English, Ukrainian and Russian. 1422 TMP entries without overflow. Returning temporary editor harness to FontQA, then PlayMode.
+
+- 2026-12-21T19:33:52 Expanded PlayMode 41/43. Failures ProjectilePrefersVehicleArmorOverDefaultVehicleCollider and ProjectileStartingInsideArmorResolvesForwardHit assert hitCalled without any HUD. Same two failed in archived scopeFull.xml, auditDXPlayMode.xml and scale2.xml before current change. No projectile modifications. Run UI list plus actual ShotHudStatusUsesGlyphOnlyForAutonomousControl separately.
+
+- 2026-12-21T19:34:50 COMPLETED - UI text layout recovery. FontQA/review.xml 64/64 EditMode (61 persistent tests + 3 temporary capture cases), hud.xml 38/38 UI PlayMode including real shot label test, both exit 0. Render and geometry review in FontQA/review.html and verified.txt. Confirmed matching hashes, no temporary harness in Assets and clean code diff check. Validation uses Unity camera-rendered scene components with test data, no live battle or player build. Expanded play.xml 41/43 with two independently documented pre-existing collision failures outside UI scope.
+
+- 2026-12-23T09:30:27 IN_PROGRESS - Add fourth opt-in Very High tier in Video, preserve prior selections, retune Map lighting and differentiate all tiers. Verify visual comparisons and 1080p GPU performance targeting RTX 3060 10-30 FPS, without artificial slowdown. Preserve six existing UI and journal changes.
+
+- 2026-12-23T09:38:12 Baseline MapGraphicsQualityTests 1/1 RTX 3060 High 36.3 FPS. Existing VideoTabView and ClientVideoSettings use quality names. Extend index 3 with separate serialized renderer, pipeline and daylight, MapGraphicsQuality settings, new atmosphere material, shader, river and far grass support. Existing hover and decal features preserved. Tune ambient, shadows and coverage across levels. Added settings and Map switch and 20 robot tests.
+
+- 2026-12-23T09:39:26 EditMode 22/22. Start real Map 0,1,2,3,2,0 at 1920x1080.
+
+- 2026-12-23T09:41:34 Map switch passed 1/1. FullHD sweep Low 379.3 Medium 99.4 High 37.6 Very High 15.1 High 37.5 FPS. Collect eight more paired views using temporary MapLookReview.
+
+- 2026-12-23T09:46:10 Paired review 1/1. Eight angles inspected. Reduce grass highlights and veiling light, increase local definition and add map-relative variation to grass. Rerun tier switch.
+
+- 2026-12-23T09:48:28 Final graphics switch and visual capture tests passed 2/2. High 36.3, Very High 14.8, High again 36.4 FPS. Retire temporary visual probe and run the Full HD live host test with 20 robots.
+
+- 2026-12-23T09:50:50 Very High FishNet host passed. RTX 3060 1920x1080, 20 robots, 19 moved, 152 observed shots, 1327 frames in 90 s, 14.7 FPS, p95 72.92 ms, p99 81.74 ms, max 445.29 ms. Add Client dropdown and atmosphere shader checks, sync builder High density and graphics docs.
+
+- 2026-12-23T09:51:50 Final UI, graphics, language, video + grass shader checks passed 25/25. First live log had no evidence pinning the worst frame to a specific cause. Repeat match with slow-frame markers above 150 ms for timing correlation.
+
+- 2026-12-23T09:54:33 Repeat 90 s host battle 1/1. RTX 3060 Full HD Very High, 20 robots, 19 moved, 135 observed shots, 1926 frames, 21.4 FPS, p95 53.69 ms, p99 100.53 ms. Eight frames above 150 ms including 661.35 ms max. Brief stalls during combat remain unattributed. No build or standalone GPU profiling. The 10-30 FPS target is met on average only.
+
+- 2026-12-23T09:54:33 COMPLETED - Very High is the opt-in fourth localized preset. Previous indices and default High preserved. Final EditMode 25/25 and PlayMode 4/4 including two FishNet matches. Inspected all presets, eight additional camera views and both battle captures. Local VeryHighQA/Map-Very-High.html compares Full HD screenshots. No compiler or shader errors in these runs. Git diff whitespace check passed. No commits. End of task.

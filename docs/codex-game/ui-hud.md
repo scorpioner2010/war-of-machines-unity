@@ -2,6 +2,8 @@
 
 Read this file before changing gameplay HUD, crosshair, reload/ammo display, map/player list HUD, pause HUD, or menu UI wiring.
 
+In Client.unity both faction reticles reserve separate single-line TMP areas for aim, reload and shot result inside the sliced side frames. GunCrosshair supplies the dynamic strings. The localization catalog uses the displayed “No penetration” message from NetworkWeaponShooter, with “NoPenetration” retained as an alias. The initial gun circle is centered until WeaponReticlePresenter supplies the projected aim point.
+
 Current owner scripts:
 - `Assets/Game/Scripts/Gameplay/Robots/VehicleHUD.cs`
   - Robot-prefab world HP/vehicle-name HUD root and root-aware binding.

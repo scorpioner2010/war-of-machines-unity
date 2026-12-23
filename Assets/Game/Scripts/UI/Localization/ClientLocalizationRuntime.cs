@@ -117,6 +117,7 @@ namespace RAV.Scripts.UI.Localization
         private static readonly Dictionary<string, string> CanonicalSources =
             new Dictionary<string, string>(StringComparer.Ordinal)
             {
+                { "NoPenetration", "No penetration" },
                 { "АВТОУПРАВЛІННЯ", "Autonomous Control" },
             };
 
@@ -138,9 +139,10 @@ namespace RAV.Scripts.UI.Localization
                 { "Low", new[] { "Низька", "Низкое" } },
                 { "Medium", new[] { "Середня", "Среднее" } },
                 { "High", new[] { "Висока", "Высокое" } },
+                { "Very High", new[] { "Дуже висока", "Очень высокое" } },
                 { "Current resolution", new[] { "Поточна роздільна здатність", "Текущее разрешение" } },
                 { "Penetrated", new[] { "Пробито", "Пробитие" } },
-                { "NoPenetration", new[] { "Не пробито", "Не пробито" } },
+                { "No penetration", new[] { "Не пробито", "Не пробито" } },
                 { "Miss", new[] { "Промах", "Промах" } },
                 { "km/h", new[] { "км/год", "км/ч" } },
                 { "FREE XP", new[] { "ВІЛЬНИЙ XP", "СВОБ. XP" } },

@@ -23,6 +23,8 @@ Shader "RAV/Map/Far Grass"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #if defined(_BANK_REEDS)
                 #include "Assets/Game/Shaders/TerrainGrassInteraction.hlsl"
+            #else
+                float _RAV_MapVeryHigh;
             #endif
             TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
             CBUFFER_START(UnityPerMaterial)
@@ -49,8 +51,10 @@ Shader "RAV/Map/Far Grass"
                 o.color = input.color.rgb * lerp(.63,1.58,saturate((input.positionOS.y-input.pivot.y)*1.1));
                 o.color *= 1 - _RAV_MapGrassDarkening.x * pow(pressure, max(.25, _RAV_MapGrassDarkening.y));
                 #else
-                float coverage = smoothstep(110 + seed*22, 150 + seed*12, distanceToCamera)
-                    * (1 - smoothstep(210 + seed*12, 255 + seed*8, distanceToCamera));
+                // Move both ends of the transition with the longer Terrain grass range.
+                float4 band = lerp(float4(110,150,210,255), float4(142,192,276,332), _RAV_MapVeryHigh);
+                float coverage = smoothstep(band.x + seed*22, band.y + seed*12, distanceToCamera)
+                    * (1 - smoothstep(band.z + seed*12, band.w + seed*8, distanceToCamera));
                 offset.xz *= 1.22;
                 o.color = lerp(half3(.98,1.06,.89), half3(1.18,1.06,.75), saturate((input.color.r-input.color.g)*12));
                 #endif

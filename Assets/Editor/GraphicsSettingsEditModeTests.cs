@@ -1,6 +1,11 @@
+using System.Linq;
 using NUnit.Framework;
+using UnityEditor;
+using UnityEditor.SceneManagement;
 using RAV.Scripts.UI.Settings;
 using UnityEngine;
+using RAV.Scripts.UI.Localization;
+using UnityEngine.Rendering.Universal;
 
 public sealed class GraphicsSettingsEditModeTests
 {
@@ -24,6 +29,58 @@ public sealed class GraphicsSettingsEditModeTests
         Assert.That(
             ClientVideoSettings.ClampQualityIndex(qualityCount + 1),
             Is.EqualTo(Mathf.Max(0, qualityCount - 1)));
+    }
+
+    [Test]
+    public void VeryHighPreservesExistingQualityIndicesAndUsesItsOwnRenderer()
+    {
+        CollectionAssert.AreEqual(new[] { "Low", "Medium", "High", "Very High" }, QualitySettings.names);
+        Assert.AreEqual(2, new SettingsModel().QualityIndex);
+        Assert.AreEqual(3, ClientVideoSettings.ClampQualityIndex(3));
+        Assert.AreEqual("Дуже висока", ClientLocalizationRuntime.Translate(QualitySettings.names[3], ClientLanguage.Ukrainian));
+        Assert.AreEqual("Очень высокое", ClientLocalizationRuntime.Translate(QualitySettings.names[3], ClientLanguage.Russian));
+
+        var high = (UniversalRenderPipelineAsset)QualitySettings.GetRenderPipelineAssetAt(2);
+        var veryHigh = (UniversalRenderPipelineAsset)QualitySettings.GetRenderPipelineAssetAt(3);
+        Assert.AreNotSame(high, veryHigh);
+        Assert.Greater(veryHigh.renderScale, high.renderScale);
+        Assert.Greater(veryHigh.mainLightShadowmapResolution, high.mainLightShadowmapResolution);
+        Assert.Greater(veryHigh.shadowDistance, high.shadowDistance);
+    }
+
+    [Test]
+    public void ClientVideoTabDisplaysSavedVeryHighAndCanReturnToHigh()
+    {
+        var scene = EditorSceneManager.OpenPreviewScene("Assets/Game/Scenes/Client.unity");
+        try
+        {
+            var tab = scene.GetRootGameObjects()
+                .SelectMany(root => root.GetComponentsInChildren<VideoTabView>(true)).Single();
+            tab.Initialize(null);
+            var options = tab.QualityDropdown;
+            Assert.AreEqual(4, options.options.Count);
+            foreach (int index in new[] { 2, 3, 2 })
+            {
+                tab.SetData(new SettingsModel { QualityIndex = index });
+                Assert.AreEqual(index, options.value);
+                Assert.AreEqual(ClientLocalizationRuntime.Translate(QualitySettings.names[index],
+                    ClientLanguageService.Current), options.captionText.text);
+            }
+        }
+        finally
+        {
+            EditorSceneManager.ClosePreviewScene(scene);
+        }
+    }
+
+    [Test]
+    public void MapAtmosphereMaterialReferencesCompiledShader()
+    {
+        const string path = "Assets/Game/Content/Configuration/UnitySettings/MapHigh/MapSunShafts.mat";
+        var material = AssetDatabase.LoadAssetAtPath<Material>(path);
+        Assert.IsNotNull(material);
+        Assert.AreEqual("Assets/Game/Shaders/MapSunShafts.shader", AssetDatabase.GetAssetPath(material.shader));
+        Assert.IsFalse(ShaderUtil.ShaderHasError(material.shader));
     }
 
     [Test]

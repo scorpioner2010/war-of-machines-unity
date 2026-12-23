@@ -86,7 +86,7 @@ public static partial class MapHighFidelityBuilder
         var originalShadow=sun.shadowStrength;
         var serialized = new SerializedObject(owner);
         serialized.FindProperty("highDistance").floatValue=165;
-        serialized.FindProperty("highDensity").floatValue=.19f;
+        serialized.FindProperty("highDensity").floatValue=.21f;
         serialized.FindProperty("distantGrass").objectReferenceValue=grassRoot;
         serialized.FindProperty("highDaylight").objectReferenceValue=high;
         serialized.FindProperty("highTerrainMaterial").objectReferenceValue=terrainMat;

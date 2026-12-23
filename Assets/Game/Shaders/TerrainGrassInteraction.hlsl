@@ -33,6 +33,7 @@ float2 _RAV_MapGrassRamp;
 float _RAV_MapGrassFieldEnabled;
 float4 _RAV_MapGrassDarkening;
 float _RAV_MapGrassRange;
+float _RAV_MapVeryHigh;
 float4 _RAV_MapGrassFade;
 float4 _RAV_CS_Darkening;
 float _RAV_MapGrassResolution;
@@ -240,6 +241,14 @@ void RAV_ApplyTerrainGrassInteraction_float(
         float4 bands = _RAV_MapGrassFade.w > 0 ? _RAV_MapGrassFade : float4(0.48, 0.64, 0.87, 0.96);
         float fade = smoothstep(lerp(bands.x, bands.y, jitter), lerp(bands.z, bands.w, jitter), range);
         deformedPositionOS *= 1.0 - fade;
+        // Stable, map-relative variation. Keep the existing pressure multiplier and wind.
+        if (_RAV_MapVeryHigh > .5)
+        {
+            float2 local = pivot.xz - _RAV_MapGrassGrid.xy;
+            float patchLight = sin(dot(local, float2(.29, .14))) * sin(dot(local, float2(-.12, .37)));
+            float canopy = .83 + .18 * smoothstep(.04, .57, vertexHeight);
+            colorMultiplier *= canopy * (.95 + patchLight * .12 + (jitter - .5) * .11);
+        }
     }
     outputPositionOS = deformedPositionOS;
 }

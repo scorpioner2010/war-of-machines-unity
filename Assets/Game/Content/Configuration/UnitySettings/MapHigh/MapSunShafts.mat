@@ -1,0 +1,20 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_Name: MapSunShafts
+  m_Shader: {fileID: 4800000, guid: 17fff850a85f5a0da87c5b58a98aa8ec, type: 3}
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_CustomRenderQueue: -1
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs: []
+    m_Ints: []
+    m_Floats:
+    - _Extinction: 0.00033
+    - _Forward: 0.62
+    - _Reach: 210
+    m_Colors: []
