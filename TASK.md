@@ -8533,3 +8533,132 @@ The persistent task journal workflow is installed. Future tasks must start with 
 - 2026-12-23T09:54:33 Repeat 90 s host battle 1/1. RTX 3060 Full HD Very High, 20 robots, 19 moved, 135 observed shots, 1926 frames, 21.4 FPS, p95 53.69 ms, p99 100.53 ms. Eight frames above 150 ms including 661.35 ms max. Brief stalls during combat remain unattributed. No build or standalone GPU profiling. The 10-30 FPS target is met on average only.
 
 - 2026-12-23T09:54:33 COMPLETED - Very High is the opt-in fourth localized preset. Previous indices and default High preserved. Final EditMode 25/25 and PlayMode 4/4 including two FishNet matches. Inspected all presets, eight additional camera views and both battle captures. Local VeryHighQA/Map-Very-High.html compares Full HD screenshots. No compiler or shader errors in these runs. Git diff whitespace check passed. No commits. End of task.
+
+## 2026-12-23 19:24:39 +08:00 — FPS and ping HUD settings
+
+- User request: add FPS next to the existing ping display and connect General settings checkboxes so each indicator can be shown or hidden.
+- Scope: inspect the existing HUD/statistics owner and General settings UI/persistence, then make the smallest compatible logic change.
+- Acceptance criteria: existing ping behavior remains intact; FPS appears beside ping; FPS and ping visibility are independently controlled by General settings checkboxes; settings persist through the existing path.
+- Status: `IN_PROGRESS`
+- Validation: pending baseline inspection.
+- Next steps: locate the existing ping/FPS/statistics owner, settings owner, serialized references, and relevant tests/scenes.
+
+- Discovery: baseline `git status --short` shows pre-existing `Assets/Game/Scenes/Client.unity` modification; this task must preserve it. The new task journal entry is the only other intentional change so far.
+- Next inspection: narrow the search to `Assets/Game` scripts and serialized scene/prefab text for the existing ping display, FPS/statistics text, and General settings toggles.
+
+- Discovery: `PerformanceStatsHud` is the active shared FPS/PING presentation owner in `Client.unity`; it writes `PerformanceStatsText` as two lines. `PINGController` is a separate compatibility owner, but its serialized `pingText` is currently null in the client scene.
+- Discovery: the working-tree scene adds `FPS` and `PING` toggles under the `General` panel, both currently unconnected and serialized with `m_IsOn: 0`; `GeneralTabView` only exposes existing crosshair/camera-shake toggles.
+- Decision: store both visibility preferences in the existing local-client settings owner (`ClientGameplaySettings`) with defaults enabled to preserve current ping visibility and make the requested FPS visible; `PerformanceStatsHud` will compose only enabled lines, while `PINGController` will honor ping visibility if a text reference is assigned.
+- Planned files: `ClientGameplaySettings.cs`, `SettingsModel.cs`, `SettingsController.cs`, `GeneralTabView.cs`, `PerformanceStatsHud.cs`, `PINGController.cs`, plus the existing `Client.unity` serialized `GeneralTabView` references.
+
+- Implementation checkpoint: added persisted `FpsEnabled` and `PingEnabled` preferences with enabled defaults to `ClientGameplaySettings`; `SettingsModel` loads/saves them through that owner and `SettingsController` applies them at startup and on toggle changes.
+- Implementation checkpoint: `GeneralTabView` now exposes/listens to `FpsToggle` and `PingToggle`, initializes them from the model without firing save events, and `Client.unity` wires them to the existing serialized Toggle components `{fileID: 754852566}` and `{fileID: 1402018067}`.
+- Implementation checkpoint: `PerformanceStatsHud` now shows FPS, PING, either one, or neither according to the preferences; `PINGController` also suppresses an assigned ping text when ping visibility is disabled.
+- Next validation: inspect the focused diff, run `git diff --check`, build the affected Unity assemblies, and run any focused settings/HUD tests available.
+
+- Test checkpoint: added `Assets/Editor/PerformanceStatsSettingsEditModeTests.cs` covering independent persisted FPS/PING flags and independent `GeneralTabView` toggle binding; teardown restores the prior PlayerPrefs values.
+- Validation checkpoint: runtime and editor `.csproj` builds passed with 0 errors before the test file was added; only existing obsolete/dependency warnings were reported. Scene wiring static checks found both toggle objects and both serialized references.
+
+- Final validation: `dotnet build Assembly-CSharp.csproj --no-restore --nologo --verbosity:minimal` passed with 0 errors; `dotnet build Assembly-CSharp-Editor.csproj --no-restore --nologo --verbosity:minimal` passed with 0 errors. Existing System.Net.Http conflict and obsolete API warnings remain unrelated.
+- Final validation: Unity EditMode `PerformanceStatsSettingsEditModeTests` passed 3/3; existing `ClientPingEditModeTests` passed 4/4. Implementation/test `git diff --check` passed, and static scene checks confirmed `FpsToggle`/`PingToggle` references plus the active `PerformanceStatsHud` component.
+- Final diff: preserved the pre-existing `Assets/Game/Scenes/Client.unity` changes and added only the two GeneralTabView serialized references needed by this task, plus focused settings/HUD code and regression tests.
+- Result: FPS and PING are displayed by the existing HUD owner according to independent persisted General settings; both toggles initialize from saved preferences and update immediately through the current settings flow.
+- Limitation: no manual in-game visual playthrough was performed; automated assembly, EditMode, and serialized wiring validation passed.
+- Status: `COMPLETED`
+- Completed: 2026-12-23 (Asia/Manila).
+
+## 2026-12-23 20:23:30 +08:00 — Recovery: invisible FPS and ping HUD
+
+- User report: FPS and ping are not visible anywhere; enabling the General checkboxes has no visible result.
+- Scope: trace the active gameplay HUD owner, serialized hierarchy, lifecycle, and visibility/placement; repair the existing owner without duplicating the output or reverting user scene changes.
+- Acceptance criteria: with both General options enabled, FPS and ping are visibly rendered during gameplay; each option independently hides/shows its own line; existing settings persistence and ping behavior remain intact.
+- Status: IN_PROGRESS
+- Baseline: previous FPS/PING implementation compiled and focused EditMode tests passed, but the user reports the visible runtime result is missing. Treat that as a failed visual acceptance gate.
+- Next steps: inspect current working tree and scene hierarchy, identify the first visibility/placement failure, patch the smallest responsible owner, then rerun focused validation.
+
+- Discovery: PerformanceStatsHud is serialized on active-capable GameplayHUD, but its referenced PerformanceStatsText RectTransform is parented to root UI (Transform, no Canvas), not to the gameplay Canvas hierarchy. The text can receive updates but cannot render through the scene Canvas.
+- Discovery: GameplayHUD is intentionally inactive at scene startup and is opened by MenuManager; the fix must preserve that lifecycle rather than forcing it active globally. The gameplay Canvas and HUD are existing owners; no parallel HUD writer is needed.
+- Decision: repair the serialized hierarchy so PerformanceStatsText is a child of GameplayHUD, and make PerformanceStatsHud.EnsureText enforce that relationship plus its configured anchors/offset/size at runtime for resilience against future scene/prefab drift.
+- Planned changes: update Client.unity child/parent references and PerformanceStatsHud.cs; add a focused regression assertion for the scene hierarchy/serialized writer reference.
+
+- Implementation checkpoint: PerformanceStatsText now belongs to GameplayHUD in Client.unity; the old UI root child entry was removed, so the text has one Canvas-backed parent.
+- Implementation checkpoint: PerformanceStatsHud.EnsureText now repairs an incorrect parent at runtime, applies its serialized anchor/offset/size, and places the text above other gameplay HUD children without changing the existing FPS/PING writer or menu activation lifecycle.
+- Test checkpoint: added a serialized scene regression in PerformanceStatsSettingsEditModeTests that rejects a return to the non-Canvas UI parent.
+- Next validation: run focused code/scene diff checks, both Unity assembly builds, and the settings plus scene regression tests.
+
+## 2026-12-26 00:00:00 +08:00 — Diagnose failed build and Rider model availability
+
+- User request: find the cause of the failed Unity build, fix it, and explain why a stronger model cannot be selected in Rider.
+- Scope: inspect the current repository/build state and supplied build screenshots, identify the first actionable build failure, apply the smallest compatible fix, validate the affected project, and separately determine the Rider/Codex model-selection limitation without changing unrelated settings.
+- Acceptance criteria: the original build failure is identified with evidence; the responsible project/source/configuration is repaired; the affected build path is re-run successfully or the exact external blocker is recorded; the Rider model limitation and available remedy are explained accurately.
+- Status: `IN_PROGRESS`
+- Baseline: task started after reading the global workflow archive and repository journal; existing working-tree changes must be preserved.
+- Discovery: the supplied Unity log shows `Local API build passed` and the protected PostgreSQL tunnel opened; `Execute All` fails immediately afterward while loading the encrypted `rav_staging` database credential. This is an orchestration/vault-path failure, not a C# or Unity build compiler failure.
+- Discovery: `Assets/Editor/RAVDevelopmentControlPanel.cs` hard-codes `DeploymentRoot` to `<Desktop>\\War of Machines Deployment`, while this machine's deployment bundle and `Get-DeploymentSecretBase64.ps1` are under `<Desktop>\\RAV game\\War of Machines Deployment`. The UI maps every vault/helper failure to the misleading generic decrypt message.
+- Discovery: direct execution of the actual PowerShell 7 helper with the current Codex runtime package succeeds without exposing its output, so the DPAPI credential and current Windows user are valid. The failing path is the panel's deployment-root resolution.
+- Decision: repair the existing `RAVDevelopmentControlPanel` owner by resolving a configured/available deployment root (including the existing `RAV game` bundle) and expose that root in Advanced Settings; do not duplicate vault or build logic.
+- Next steps: inspect repository status, build configuration, recent build logs, and the attached screenshots; then isolate and fix the first build error before validating the result.
+
+- Implementation checkpoint: `RAVDevelopmentControlPanel` now auto-discovers the deployment bundle under both the legacy Desktop location and the existing `Desktop\RAV game\War of Machines Deployment` location, persists an explicitly configured deployment root, and exposes it in Advanced Settings.
+- Implementation checkpoint: the vault error path now distinguishes a missing helper from PowerShell/decryption failures instead of reporting every helper-path failure as a DPAPI decrypt error.
+- Runtime validation: Unity Control Panel `Execute All` rerun completed successfully. The encrypted `rav_staging` credential loaded, Local API became healthy, the Windows Dedicated Server build passed at `D:\Programing\UnityProjects\war-of-machines-local-builds\Server`, and UDP 7770 registration/heartbeat was received.
+- Build validation: `dotnet build Assembly-CSharp.csproj --no-restore --nologo --verbosity:minimal` and `dotnet build Assembly-CSharp-Editor.csproj --no-restore --nologo --verbosity:minimal` both passed with 0 errors. Existing dependency/obsolete API warnings remain unrelated.
+- Rider/Codex discovery: Rider uses the external ACP Codex agent (`acp.registry.codex-acp`), with the local model setting currently `gpt-5.6-luna[xhigh]`; the model list is supplied by the Codex/ChatGPT provider, not by the Unity project or a Rider project setting. Official OpenAI guidance states that plan/workspace access determines available models and that GPT-5.6 Sol/Terra are no longer selectable for most new Codex tasks while GPT-5.6 Luna remains available. JetBrains documents the same model picker as an agent/provider-controlled list.
+- Rider/Codex result: the stronger model cannot be unlocked by editing this repository. Check the same ChatGPT account/workspace, available plan/usage and admin model permissions, then update/restart Rider or re-authenticate Codex if the model should be available; otherwise the provider is intentionally offering only Luna here. `xhigh` changes reasoning effort for Luna and is not a separate stronger base model.
+- Limitation: no Rider settings were changed because the model entitlement is external to this repository and the available model list already reflects the active ACP provider session.
+- Status: `COMPLETED`
+- Completed: 2026-12-26 (Asia/Manila).
+
+## IN_PROGRESS - Investigate live TZ-42 above bridge. Correlate screenshot, available local client and server logs, movement support and collision rules. Diagnostic only, no runtime changes. Started 2026-12-26T21:34:30
+
+Match 155 started normally, match 156 offset 4096 logged local vehicle bound before client_scene_load_completed. Initial root yaw 266.1284 instead of 186.8264. User requests repeated motion tests. Temporarily exercise actual Map, TZ-42 prefab, CharacterController, orientation resolver and offset service in both event orders. No changes to game code. 2026-12-26T21:42:11
+
+2/2 passed. 48 spawn probes, no cross-slot ground. Five Map loads with motion, 4096 wrong order reproduced 79.3019 degrees and 144.366 m. Correct order 0.0 m. Add temporary live FishNet host fixture with 19 bots, controlled player and projected separate client poses. 2026-12-26T21:44:28
+
+PlayMode host 3/3 passed. Three moving TZ-42 matches with 19 bots, projected client using host chassis local poses and two event orders. Maximum horizontal discrepancies 0 / 175.92 / 0 m. No separate client process in these tests. User match logs and replay confirm premature ACK in GameplaySpawner plus client root yaw recomputation in VehicleRoot before offset. FishNet synchronizes child locally. 2026-12-26T21:46:45
+
+COMPLETED diagnostic request only. Temporary tests archived outside repository in AirQA alongside events.txt, Diagnosis.md, replay.xml and host.xml. No game code changes. Recommended later fix: gate client ACK on offset completion and retain authoritative spawn rotation, then recheck standalone build on dedicated server. End diagnosis. 2026-12-26T21:46:45
+
+## IN_PROGRESS - Follow up on YUG Titan in third match of same RAV session. Verify order, spawn orientation and available position evidence from client and server logs. Read-only diagnosis, preserve prior UI changes. 2026-12-26T22:08:08
+
+YUG Titan match 158 client spawn 18.8 ms before offset, initial 273.5278 vs expected 352.1094 degrees. Scope expanded by user to FIX. Existing dirty Client.unity, control panel, HUD, settings and tests preserved. Fix GameplaySpawner map readiness and VehicleRoot network yaw, cover late and early motion, host and reentry, leave running game and server untouched. 2026-12-26T22:09:29
+
+Ownership: GameplaySpawner owns map ACK, VehicleRoot must preserve authoritative root orientation while FishNet synchronizes ChassisT2 locally. Added isolated EditMode regression with two production robot prefabs before runtime fix. 2026-12-26T22:12:44
+
+Old code failed exactly three offset cases (TZ-42 94.13 m, Titan 93.41 m and 95.15 m). Zero-offset and 10 controls passed. Apply post-offset readiness for clients and host in GameplaySpawner, preserve FishNet spawn rotation in both VehicleRoot client hooks, document ownership. Repeat same suite. 2026-12-26T22:14:01
+
+14/14 EditMode tests passed after fix. Exercise the real VehicleRoot.OnStartClient callback on replicated poses through five Map loads, both models, multiple offsets and a FishNet host smoke test. 2026-12-26T22:14:55
+
+COMPLETED - Applied GameplaySpawner readiness ordering and VehicleRoot root orientation fix. Permanent MapSceneOffsetEditModeTests and spawn documentation updated. EditMode 14/14, PlayMode 3/3, five motion replays on real Map, offsets 0/4096/8192 and both event orders, 112 m drives on TZ-42 / YUG Titan with 0.000 m replica error, 48 spawn checks and FishNet host smoke. Temporary replay archived in AirFix next to fixed.xml and afterMotion.xml. Diff check passed. No standalone rebuild or independent dedicated/client retest. Existing running binaries remain unchanged. 2026-12-26T22:16:12
+
+## 2026-12-26 - Diagnose Unity build failure - IN_PROGRESS
+- User request: Explain why the Unity project does not build, based on the attached error screenshot and repository state.
+- Scope: Read-only diagnosis unless a focused fix is explicitly requested; identify the first actionable compiler/build error and its source file.
+- Start: 2026-12-26 (Asia/Manila).
+- Current phase: inspect screenshot and correlate the reported error with project source/configuration.
+- Next: report the root cause, distinguish primary from cascading errors, and state the smallest corrective action.
+- Discovery: the screenshot's `Execute All` log reports `RavApi -> ...RavApi.dll`, `Build succeeded`, `0 Warning(s)`, `0 Error(s)`, and `Local API build passed`; the failure occurs afterward while waiting for API readiness.
+- Discovery: the API process launched at 22:26:17 is still running as PID 30604, listening on localhost ports 7216 and 5220. Direct probes returned HTTP 200 with `{status:"live"}` and `{status:"ready"}` on both HTTPS and HTTP endpoints.
+- Root cause: `GetStartedProcessPath`/managed-process tracking stored `C:\Windows\System32\ntdll.dll` for the panel-managed `dotnet.exe` process, while `TryGetManagedProcess` later observed `C:\Program Files\dotnet\dotnet.exe` and rejected ownership. `WaitForApiReadyRoutine` therefore stopped waiting immediately and emitted the generic timeout message even though the API was healthy.
+- Result: diagnosis complete; no implementation files or running processes changed. The smallest fix is to make process identity use the resolved launch executable (`dotnet.exe`) consistently instead of trusting the transient `MainModule` value.
+- Validation: inspected `operations-full.log`, control-panel source, process metadata, `netstat`, and four local health endpoints; all API build/health evidence is successful. No Unity/compiler tests were run because this request was read-only diagnosis.
+- Status: `COMPLETED`
+- Completed: 2026-12-26 (Asia/Manila).
+
+## 2026-12-26 - Fix RAV control-panel process ownership - IN_PROGRESS
+- User request: Fix the false `Local API did not become ready` failure diagnosed in the previous task.
+- Scope: Update only `Assets/Editor/RAVDevelopmentControlPanel.cs` so panel-owned `dotnet.exe` processes are identified consistently; preserve current API launch, health checks, and other process handling.
+- Acceptance criteria: the stored executable identity must match the actual launched process, the panel must not reject a healthy Local API as unowned, affected assemblies compile, and focused validation passes without altering unrelated working-tree changes.
+- Start: 2026-12-26 (Asia/Manila).
+- Baseline: previous read-only diagnosis confirmed API build/health success and a `MainModule` path mismatch (`ntdll.dll` versus `dotnet.exe`); existing user changes remain in the working tree.
+- Current phase: design the smallest process-identity fix and inspect the affected owner before editing.
+- Implementation checkpoint: reordered `GetStartedProcessPath` to prefer the rooted launch path or PATH-resolved executable before reading the transient process module path.
+- Implementation checkpoint: `TryGetManagedProcess` now repairs a stale stored executable path after validating the recorded PID and start ticks, allowing the already-running API to remain panel-owned.
+- Ownership: `RAVDevelopmentControlPanel` remains the sole owner of development-process lifecycle and identity; no parallel process registry or API wrapper was added.
+- Next validation: compile runtime/editor assemblies, verify the diff, and exercise the existing Local API health/process-ownership path without terminating the current API process.
+- Validation: `dotnet build Assembly-CSharp.csproj --no-restore --nologo --verbosity:minimal` passed with 0 errors; `dotnet build Assembly-CSharp-Editor.csproj --no-restore --nologo --verbosity:minimal` passed with 0 errors. Existing obsolete API and `System.Net.Http` conflict warnings remain unrelated.
+- Validation: focused `git diff --check -- Assets/Editor/RAVDevelopmentControlPanel.cs` passed. The running Local API remained healthy after the patch: `/health/live` and `/health/ready` returned HTTP 200, with listeners on ports 7216 and 5220.
+- Result: fixed process identity resolution and legacy path migration in `RAVDevelopmentControlPanel`; no scene, gameplay, API, or running-process changes were made.
+- Limitation: Unity Editor EditMode tests were not launched because the project is already open in the existing Editor; assembly compilation and live API health validation passed.
+- Status: `COMPLETED`
+- Completed: 2026-12-26 (Asia/Manila).

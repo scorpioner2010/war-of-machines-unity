@@ -31,6 +31,8 @@ namespace RAV.Scripts.UI.Settings
         public string WalkKey = "WASD";
         public string AttackKey = "RMB";
         public bool ServerCrosshairEnabled = false;
+        public bool FpsEnabled = ClientGameplaySettings.DefaultFpsEnabled;
+        public bool PingEnabled = ClientGameplaySettings.DefaultPingEnabled;
         public bool CameraShakeEnabled = true;
 
         public const string LanguageKey = "Settings.Language";
@@ -82,6 +84,8 @@ namespace RAV.Scripts.UI.Settings
             WalkKey = PlayerPrefs.GetString(WalkKeyKey, WalkKey);
             AttackKey = PlayerPrefs.GetString(AttackKeyKey, AttackKey);
             ServerCrosshairEnabled = ClientGameplaySettings.ServerCrosshairEnabled;
+            FpsEnabled = ClientGameplaySettings.FpsEnabled;
+            PingEnabled = ClientGameplaySettings.PingEnabled;
             CameraShakeEnabled = LoadStoredCameraShakeEnabled();
 
             if (!FramePacingOverrideSaved || !ClientFramePacingSettings.IsSupportedTargetFrameRate(TargetFrameRate))
@@ -108,6 +112,8 @@ namespace RAV.Scripts.UI.Settings
             Language = ClientLanguageUtility.ToPreferenceValue(ClientLanguageUtility.Parse(Language));
             PlayerPrefs.SetString(LanguageKey, Language);
             ClientGameplaySettings.SetServerCrosshairEnabled(ServerCrosshairEnabled, false);
+            ClientGameplaySettings.SetFpsEnabled(FpsEnabled);
+            ClientGameplaySettings.SetPingEnabled(PingEnabled);
             PlayerPrefs.SetInt(CameraShakeEnabledKey, CameraShakeEnabled ? 1 : 0);
         }
 

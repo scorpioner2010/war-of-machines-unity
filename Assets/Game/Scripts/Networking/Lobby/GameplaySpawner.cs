@@ -184,6 +184,12 @@ namespace RAV.Scripts.Networking.Lobby
                         "player_count", serverRoom.GetPlayers().Count);
                     AudioListenerRoot.TrySetGameplayTarget(scene);
                     RegisterRoomScene(serverRoom, scene);
+                    // A host shares the server scene. Its client load may have no newly loaded scenes.
+                    if (IsClientInitialized && serverRoom.GetPlayerByConnection(LocalConnection) != null)
+                    {
+                        NotifyServerSceneLoaded();
+                    }
+
                     if (serverRoom.AreAllRealPlayersLoaded())
                     {
                         SpawnBattleVehiclesAsync(serverRoom).Forget();
@@ -320,30 +326,28 @@ namespace RAV.Scripts.Networking.Lobby
                 return;
             }
             GameplayRuntimeDiagnostics.Record("client_scene_loaded", "scene", scene.name, "mode", mode);
-            NotifyServerSceneLoaded();
         }
-        
-    private void HandleClientLoadEnd(SceneLoadEndEventArgs args)
-    {
-        GameplayPlayerListHud.In?.BeginBattle();
 
-        if (IsServerInitialized)
+        private void HandleClientLoadEnd(SceneLoadEndEventArgs args)
         {
-            return;
-        }
+            GameplayPlayerListHud.In?.BeginBattle();
 
-        GameplayMapVisibilityState.Clear();
+            if (IsServerInitialized)
+            {
+                return;
+            }
 
+            GameplayMapVisibilityState.Clear();
             byte[] cp = args.QueueData.SceneLoadData.Params.ClientParams;
             int offset = (cp != null && cp.Length >= 4) ? BitConverter.ToInt32(cp, 0) : 0;
-
+            bool mapReady = false;
             foreach (Scene scene in args.LoadedScenes)
             {
                 if (!IsValidScene(scene))
                 {
                     continue;
                 }
-                
+
                 MapScopedObjectRegistry.RegisterMapScene(scene);
                 _sceneOffsetService.ApplyOffset(scene, offset);
                 AudioListenerRoot.TrySetGameplayTarget(scene);
@@ -352,6 +356,13 @@ namespace RAV.Scripts.Networking.Lobby
                     "scene", scene.name,
                     "handle", scene.handle,
                     "offset", offset);
+                mapReady = true;
+            }
+
+            // Unity sceneLoaded fires before FishNet supplies the room offset. Only now may the server spawn.
+            if (mapReady)
+            {
+                NotifyServerSceneLoaded();
             }
         }
 

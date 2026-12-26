@@ -2,6 +2,7 @@ using FishNet;
 using FishNet.Managing.Timing;
 using RAV.Scripts.Diagnostics;
 using RAV.Scripts.UI.Localization;
+using RAV.Scripts.UI.Settings;
 using TMPro;
 using UnityEngine;
 
@@ -32,6 +33,15 @@ namespace RAV.Scripts.UI.HUD
                 }
 
                 _nextUpdateTime = Time.unscaledTime + Mathf.Max(0.1f, updateInterval);
+
+                if (pingText != null)
+                {
+                    pingText.enabled = ClientGameplaySettings.PingEnabled;
+                    if (!pingText.enabled)
+                    {
+                        return;
+                    }
+                }
 
                 ApplyPing(GetPing());
             }

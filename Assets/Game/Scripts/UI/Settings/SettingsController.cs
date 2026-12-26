@@ -21,6 +21,8 @@ namespace RAV.Scripts.UI.Settings
             ClientLanguageService.SetLanguage(ClientLanguageUtility.Parse(_model.Language), false);
             SyncAudioVolumePreferences();
             ClientGameplaySettings.SetServerCrosshairEnabled(_model.ServerCrosshairEnabled, false);
+            ClientGameplaySettings.SetFpsEnabled(_model.FpsEnabled);
+            ClientGameplaySettings.SetPingEnabled(_model.PingEnabled);
             ClientGameplaySettings.SetCameraShakeEnabled(_model.CameraShakeEnabled, false);
             ClientGameplaySettings.SetMouseSensitivities(
                 _model.GameplayMouseSensitivity,
@@ -134,6 +136,18 @@ namespace RAV.Scripts.UI.Settings
         {
             _model.ServerCrosshairEnabled = isOn;
             ClientGameplaySettings.SetServerCrosshairEnabled(isOn);
+        }
+
+        public void HandleFpsChanged(bool isOn)
+        {
+            _model.FpsEnabled = isOn;
+            ClientGameplaySettings.SetFpsEnabled(isOn);
+        }
+
+        public void HandlePingChanged(bool isOn)
+        {
+            _model.PingEnabled = isOn;
+            ClientGameplaySettings.SetPingEnabled(isOn);
         }
 
         public void HandleReticleOpacityChanged(float value)

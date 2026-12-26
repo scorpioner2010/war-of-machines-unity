@@ -12,11 +12,15 @@ namespace RAV.Scripts.UI.Settings
         public Button FeedbackButton;
         public Button CreditsButton;
         public Toggle ServerCrosshairToggle;
+        public Toggle FpsToggle;
+        public Toggle PingToggle;
         public Toggle CameraShakeToggle;
         public Slider ReticleOpacitySlider;
 
         private SettingsController _controller;
         private bool _suppressServerCrosshairEvent;
+        private bool _suppressFpsEvent;
+        private bool _suppressPingEvent;
         private bool _suppressCameraShakeEvent;
         private bool _suppressReticleOpacityEvent;
         
@@ -50,6 +54,18 @@ namespace RAV.Scripts.UI.Settings
             {
                 ServerCrosshairToggle.onValueChanged.RemoveListener(OnServerCrosshairToggleChanged);
                 ServerCrosshairToggle.onValueChanged.AddListener(OnServerCrosshairToggleChanged);
+            }
+
+            if (FpsToggle != null)
+            {
+                FpsToggle.onValueChanged.RemoveListener(OnFpsToggleChanged);
+                FpsToggle.onValueChanged.AddListener(OnFpsToggleChanged);
+            }
+
+            if (PingToggle != null)
+            {
+                PingToggle.onValueChanged.RemoveListener(OnPingToggleChanged);
+                PingToggle.onValueChanged.AddListener(OnPingToggleChanged);
             }
 
             if (CameraShakeToggle != null)
@@ -93,6 +109,20 @@ namespace RAV.Scripts.UI.Settings
                 _suppressServerCrosshairEvent = false;
             }
 
+            if (FpsToggle != null)
+            {
+                _suppressFpsEvent = true;
+                FpsToggle.isOn = model == null || model.FpsEnabled;
+                _suppressFpsEvent = false;
+            }
+
+            if (PingToggle != null)
+            {
+                _suppressPingEvent = true;
+                PingToggle.isOn = model == null || model.PingEnabled;
+                _suppressPingEvent = false;
+            }
+
             if (CameraShakeToggle != null)
             {
                 _suppressCameraShakeEvent = true;
@@ -124,6 +154,26 @@ namespace RAV.Scripts.UI.Settings
             }
 
             _controller.HandleServerCrosshairChanged(isOn);
+        }
+
+        private void OnFpsToggleChanged(bool isOn)
+        {
+            if (_suppressFpsEvent || _controller == null)
+            {
+                return;
+            }
+
+            _controller.HandleFpsChanged(isOn);
+        }
+
+        private void OnPingToggleChanged(bool isOn)
+        {
+            if (_suppressPingEvent || _controller == null)
+            {
+                return;
+            }
+
+            _controller.HandlePingChanged(isOn);
         }
 
         private void OnCameraShakeToggleChanged(bool isOn)

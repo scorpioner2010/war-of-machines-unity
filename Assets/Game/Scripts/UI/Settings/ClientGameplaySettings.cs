@@ -7,6 +7,8 @@ namespace RAV.Scripts.UI.Settings
     public static class ClientGameplaySettings
     {
         private const string ServerCrosshairKey = "Gameplay.ServerCrosshairEnabled";
+        private const string FpsEnabledKey = "Gameplay.FpsEnabled";
+        private const string PingEnabledKey = "Gameplay.PingEnabled";
         private const string ReticleOpacityKey = "Gameplay.ReticleOpacity";
         private const string GameplayMouseSensitivityKey = "Gameplay.MouseSensitivity";
         private const string SniperMouseSensitivityKey = "Gameplay.SniperMouseSensitivity";
@@ -14,6 +16,8 @@ namespace RAV.Scripts.UI.Settings
         public const float DefaultGameplayMouseSensitivity = 0.7f;
         public const float DefaultSniperMouseSensitivity = 0.3f;
         public const float DefaultReticleOpacity = 1f;
+        public const bool DefaultFpsEnabled = true;
+        public const bool DefaultPingEnabled = true;
         public const float MinMouseSensitivity = 0.05f;
         public const float MaxMouseSensitivity = 2f;
 
@@ -29,6 +33,22 @@ namespace RAV.Scripts.UI.Settings
             get
             {
                 return PlayerPrefs.GetInt(ServerCrosshairKey, 0) == 1;
+            }
+        }
+
+        public static bool FpsEnabled
+        {
+            get
+            {
+                return PlayerPrefs.GetInt(FpsEnabledKey, DefaultFpsEnabled ? 1 : 0) == 1;
+            }
+        }
+
+        public static bool PingEnabled
+        {
+            get
+            {
+                return PlayerPrefs.GetInt(PingEnabledKey, DefaultPingEnabled ? 1 : 0) == 1;
             }
         }
 
@@ -99,6 +119,30 @@ namespace RAV.Scripts.UI.Settings
             {
                 ServerCrosshairChanged?.Invoke(enabled);
             }
+        }
+
+        public static void SetFpsEnabled(bool enabled)
+        {
+            int value = enabled ? 1 : 0;
+            if (PlayerPrefs.GetInt(FpsEnabledKey, DefaultFpsEnabled ? 1 : 0) == value)
+            {
+                return;
+            }
+
+            PlayerPrefs.SetInt(FpsEnabledKey, value);
+            PlayerPrefs.Save();
+        }
+
+        public static void SetPingEnabled(bool enabled)
+        {
+            int value = enabled ? 1 : 0;
+            if (PlayerPrefs.GetInt(PingEnabledKey, DefaultPingEnabled ? 1 : 0) == value)
+            {
+                return;
+            }
+
+            PlayerPrefs.SetInt(PingEnabledKey, value);
+            PlayerPrefs.Save();
         }
 
         public static void SetReticleOpacity(float value)

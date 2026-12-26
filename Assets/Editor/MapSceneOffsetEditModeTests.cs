@@ -3,6 +3,9 @@ using System.Reflection;
 using NUnit.Framework;
 using RAV.Scripts.AI.WaypointGraph;
 using RAV.Scripts.Networking.Lobby;
+using RAV.Scripts.Gameplay.Robots;
+using RAV.Scripts.World.Spawns;
+using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -25,6 +28,43 @@ public sealed class MapSceneOffsetEditModeTests
             EditorSceneManager.ClosePreviewScene(_testScene);
         }
     }
+
+    [TestCase("IA_L2_Guardian/TZ-42", 4096, -387.545f, 532.465f)]
+    [TestCase("IA_L2_Colossus/YUG Titan", 4096, -385.701f, -1.693f)]
+    [TestCase("IA_L2_Colossus/YUG Titan", 8192, -385.701f, -1.693f)]
+    [TestCase("IA_L2_Guardian/TZ-42", 0, -387.545f, 532.465f)]
+    public void NetworkSpawnKeepsServerHeadingEvenBeforeMapOffset(string model, int offset, float x, float z)
+    {
+        _testScene = EditorSceneManager.NewPreviewScene();
+        _root = new GameObject("RespawnTrigger");
+        SceneManager.MoveGameObjectToScene(_root, _testScene);
+        Vector3 center = new Vector3(-421, -43.9f, 253);
+        Vector3 spawn = new Vector3(x + offset, -15, z);
+        _root.transform.position = center + Vector3.right * offset;
+        Quaternion heading = MatchSpawnOrientationResolver.ResolveRotation(_testScene, spawn, Quaternion.identity);
+        _root.transform.position = center;
+
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(
+            $"Assets/Game/Content/Robots/IronAlliance/{model}.prefab");
+        Assert.IsNotNull(prefab);
+        var holder = new GameObject("Replica");
+        holder.SetActive(false);
+        SceneManager.MoveGameObjectToScene(holder, _testScene);
+        var vehicle = Object.Instantiate(prefab, spawn, heading, holder.transform).GetComponent<VehicleRoot>();
+        // Exercise the real network callback without registering a preview object for combat or rendering.
+        vehicle.networkObject = null;
+        vehicle.clientVisibility = null;
+        vehicle.OnStartClient();
+        _root.transform.position += Vector3.right * offset;
+
+        Transform chassis = vehicle.objectMover.transform;
+        Vector3 travel = new Vector3(16, 2, 72);
+        chassis.localPosition = Vector3.Scale(travel, new Vector3(
+            1f / vehicle.transform.lossyScale.x, 1f / vehicle.transform.lossyScale.y, 1f / vehicle.transform.lossyScale.z));
+        Assert.Less(Vector3.Distance(chassis.position, spawn + heading * travel), .005f,
+            "Server and client must resolve local FishNet movement to the same world position.");
+    }
+
 
     [Test]
     public void SecondBattleSceneOffsetMovesSerializedWaypointTargetsWithTheMap()

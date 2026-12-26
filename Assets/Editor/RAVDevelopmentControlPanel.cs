@@ -167,13 +167,42 @@ namespace RAV.Editor
 
         private static string ProjectRoot => Directory.GetParent(Application.dataPath).FullName;
         private static string DesktopPath => Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
-        private static string DeploymentRoot => Path.Combine(DesktopPath, "War of Machines Deployment");
+        private static string DeploymentRoot
+        {
+            get
+            {
+                string configured = GetString("DeploymentRoot", string.Empty).Trim();
+                return string.IsNullOrWhiteSpace(configured) ? FindDeploymentRoot() : configured;
+            }
+            set => SetString("DeploymentRoot", value);
+        }
         private static string HelperScriptsRoot => Path.Combine(DeploymentRoot, "scripts");
         private static string ApiDeploymentScriptsRoot => Path.Combine(Directory.GetParent(ApiProjectRoot)?.FullName ?? ApiProjectRoot, "deploy", "staging", "scripts");
         private static string DevelopmentControlPanelRoot => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RAV", "DevelopmentControlPanel");
         private static string LogsRoot => Path.Combine(DevelopmentControlPanelRoot, "Logs");
         private static string LiveLogPath => Path.Combine(LogsRoot, "operations.log");
         private static string FullLogPath => Path.Combine(LogsRoot, "operations-full.log");
+
+        private static string FindDeploymentRoot()
+        {
+            string[] candidates =
+            {
+                Path.Combine(DesktopPath, "War of Machines Deployment"),
+                Path.Combine(DesktopPath, "RAV game", "War of Machines Deployment")
+            };
+
+            for (int i = 0; i < candidates.Length; i++)
+            {
+                string candidate = candidates[i];
+                if (File.Exists(Path.Combine(candidate, "scripts", "Get-DeploymentSecretBase64.ps1"))
+                    && File.Exists(Path.Combine(candidate, "secure-vault", "credentials.dpapi.txt")))
+                {
+                    return candidate;
+                }
+            }
+
+            return candidates[0];
+        }
 
         private static string ApiProjectRoot
         {
@@ -634,6 +663,7 @@ namespace RAV.Editor
             ApiProjectRoot = EditorGUILayout.TextField("API project path", ApiProjectRoot);
             LocalApiUrl = EditorGUILayout.TextField("Local API URL", LocalApiUrl);
             NetcupApiUrl = EditorGUILayout.TextField("Netcup API URL", NetcupApiUrl);
+            DeploymentRoot = DrawDirectoryField("Deployment root", DeploymentRoot);
             LocalSecurityPath = EditorGUILayout.TextField("Local security directory", LocalSecurityPath);
             LocalServerPort = EditorGUILayout.IntField("Local Dedicated Server port", LocalServerPort);
             NetcupServerHost = EditorGUILayout.TextField("Netcup server host", NetcupServerHost);
@@ -1588,6 +1618,10 @@ namespace RAV.Editor
                 if (vaultTask.Result.TimedOut)
                 {
                     lastError = "Reading the encrypted rav_staging credential timed out. Check PowerShell 7 and secure-vault access.";
+                }
+                else if (string.Equals(vaultTask.Result.Error, "Secure-vault helper is missing.", StringComparison.Ordinal))
+                {
+                    lastError = "The secure-vault helper is missing from the configured deployment root. Set Deployment root to the folder containing scripts and secure-vault.";
                 }
                 else if (string.Equals(vaultTask.Result.Error, "PowerShell 7 is unavailable to Unity Editor.", StringComparison.Ordinal))
                 {
@@ -3273,6 +3307,17 @@ namespace RAV.Editor
 
         private static string GetStartedProcessPath(Process process, string fallbackExecutable)
         {
+            if (Path.IsPathRooted(fallbackExecutable)) return Path.GetFullPath(fallbackExecutable);
+
+            string pathValue = Environment.GetEnvironmentVariable("PATH") ?? string.Empty;
+            string[] directories = pathValue.Split(Path.PathSeparator);
+            for (int i = 0; i < directories.Length; i++)
+            {
+                if (string.IsNullOrWhiteSpace(directories[i])) continue;
+                string candidate = Path.Combine(directories[i].Trim(), fallbackExecutable);
+                if (File.Exists(candidate)) return Path.GetFullPath(candidate);
+            }
+
             try
             {
                 string path = process.MainModule?.FileName;
@@ -3281,16 +3326,6 @@ namespace RAV.Editor
             catch
             {
                 // Fall through to a local PATH lookup for processes whose module path is not exposed.
-            }
-
-            if (Path.IsPathRooted(fallbackExecutable)) return Path.GetFullPath(fallbackExecutable);
-            string pathValue = Environment.GetEnvironmentVariable("PATH") ?? string.Empty;
-            string[] directories = pathValue.Split(Path.PathSeparator);
-            for (int i = 0; i < directories.Length; i++)
-            {
-                if (string.IsNullOrWhiteSpace(directories[i])) continue;
-                string candidate = Path.Combine(directories[i].Trim(), fallbackExecutable);
-                if (File.Exists(candidate)) return Path.GetFullPath(candidate);
             }
 
             return Path.GetFullPath(Path.Combine(Environment.CurrentDirectory, fallbackExecutable));
@@ -3625,8 +3660,13 @@ namespace RAV.Editor
                     if (process.HasExited || process.StartTime.ToUniversalTime().Ticks != ticks) return false;
                     string executable = process.MainModule.FileName;
                     string expected = EditorPrefs.GetString(Pref + role + ".Path", string.Empty);
-                    if (!string.Equals(Path.GetFullPath(executable), Path.GetFullPath(expected), StringComparison.OrdinalIgnoreCase)) return false;
-                    info = new ManagedProcessInfo { Pid = pid, StartTicks = ticks, ExecutablePath = expected };
+                    string actualPath = Path.GetFullPath(executable);
+                    if (!string.Equals(actualPath, Path.GetFullPath(expected), StringComparison.OrdinalIgnoreCase))
+                    {
+                        EditorPrefs.SetString(Pref + role + ".Path", actualPath);
+                    }
+
+                    info = new ManagedProcessInfo { Pid = pid, StartTicks = ticks, ExecutablePath = actualPath };
                     return true;
                 }
             }
