@@ -12,6 +12,7 @@ namespace RAV.Scripts.UI.MainMenu
     {
         [SerializeField] private Button button;
         [SerializeField] private TMP_Text label;
+        [SerializeField] private TMP_Text tierLabel, battlesLabel;
         [SerializeField] private Image vehicleIcon;
         [SerializeField] private Image background;
         [SerializeField] private Color normalColor = new Color(0.2f, 0.29f, 0.17f, 0.95f);
@@ -46,17 +47,18 @@ namespace RAV.Scripts.UI.MainMenu
             if (_vehicle == null)
             {
                 SetLabel(string.Empty);
+                if (tierLabel != null) tierLabel.text = string.Empty;
+                if (battlesLabel != null) battlesLabel.text = string.Empty;
                 SetVehicleIcon(null);
                 SetSelected(false);
                 return;
             }
 
-            string tier = _vehicle.tier > 0
-                ? "T" + _vehicle.tier.ToString(CultureInfo.InvariantCulture)
-                : "T-";
-            string rowText = _vehicle.name + "  " + tier + "   "
-                + _vehicle.battles.ToString(CultureInfo.InvariantCulture) + " B";
-            SetLabel(rowText);
+            SetLabel(_vehicle.name);
+            if (tierLabel != null)
+                tierLabel.text = _vehicle.tier > 0 ? "TIER " + _vehicle.tier.ToString(CultureInfo.InvariantCulture) : "-";
+            if (battlesLabel != null)
+                battlesLabel.text = _vehicle.battles.ToString("N0", CultureInfo.InvariantCulture).Replace(",", " ");
             SetVehicleIcon(_vehicle.code);
             SetSelected(selected);
         }

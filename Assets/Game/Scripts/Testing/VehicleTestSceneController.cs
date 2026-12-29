@@ -1772,7 +1772,8 @@ namespace RAV.Scripts.Testing
                 return;
             }
 
-            if (!_gameplayHudOpenedForTest || _gameplayHudHiddenForTest)
+            if (!_gameplayHudOpenedForTest || _gameplayHudHiddenForTest ||
+                (!_spawnedGameplayHud.activeSelf && MenuManager.CurrentType == MenuType.GameplayHUD))
             {
                 OpenGameplayHudForTest(_spawnedGameplayHud);
                 _gameplayHudOpenedForTest = true;
@@ -2154,6 +2155,8 @@ namespace RAV.Scripts.Testing
             {
                 if (MenuManager.IsReady && MenuManager.RegisterMenu(MenuType.GameplayHUD, hudMenu))
                 {
+                    // RegisterMenu deactivates the root even if its last fade still reports Opened.
+                    hudMenu.CloseImmediate();
                     MenuManager.OpenMenu(MenuType.GameplayHUD);
                 }
                 else

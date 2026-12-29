@@ -11,7 +11,9 @@ using RAV.Scripts.Testing;
 using RAV.Scripts.UI.Loading;
 using RAV.Scripts.UI.Localization;
 using System.Collections;
-using System.Collections.Generic;
+using RAV.Scripts.Networking;
+using RAV.Scripts.Networking.Authentication;
+using RAV.Scripts.MenuController;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
@@ -30,11 +32,9 @@ namespace RAV.Scripts.UI.Helpers
 
     public class StartServerButtons : MonoBehaviour
     {
-        private const string UnityServerStatusEndpoint = "/unity-server/status";
         private const string UnityServerRegisterEndpoint = "/unity-server/register";
         private const string UnityServerHeartbeatEndpoint = "/unity-server/{0}/heartbeat";
         private const string UnityServerUnregisterEndpoint = "/unity-server/{0}/unregister";
-        private const string ServerIdArgument = "-serverId";
         private const string ServerAddressArgument = "-serverAddress";
         private const string AdvertiseAddressArgument = "-advertiseAddress";
         private const string ServerPortArgument = "-serverPort";
@@ -59,6 +59,11 @@ namespace RAV.Scripts.UI.Helpers
         [SerializeField] private bool applyRuntimeServerConfig = true;
         [SerializeField] private ClientMenuTestMode menuTestMode;
 
+        [SerializeField] private BattleServerBrowser serverBrowser;
+        private ServerLatencyProbe _latencyProbe;
+        private bool _selectionUnavailable;
+        private bool _joining;
+
         private LocalConnectionState _clientState = LocalConnectionState.Stopped;
         private LocalConnectionState _serverState = LocalConnectionState.Stopped;
         private bool _clientInfoRegistered;
@@ -79,6 +84,10 @@ namespace RAV.Scripts.UI.Helpers
             }
 
             ApplyRuntimeServerOverrides();
+            if (autoStartMode == NetworkAutoStartMode.Client && requestClientServerAddressFromApi && serverBrowser != null)
+            {
+                serverBrowser.Initialize(serverLookupTimeoutSeconds);
+            }
 
             if (connect != null && connect.transform.parent != null)
             {
@@ -117,6 +126,7 @@ namespace RAV.Scripts.UI.Helpers
             }
 
             StopServerHeartbeat();
+            _latencyProbe?.Dispose();
             StopNetworkConnections("destroy");
 
             if (connect != null)
@@ -144,6 +154,7 @@ namespace RAV.Scripts.UI.Helpers
             }
 
             StopServerHeartbeat();
+            _latencyProbe?.Dispose();
             StopNetworkConnections("application quit");
         }
 
@@ -179,36 +190,60 @@ namespace RAV.Scripts.UI.Helpers
 
         private IEnumerator AutoStartClient()
         {
-            WaitForSeconds authenticationWait = new WaitForSeconds(Mathf.Max(0.1f, clientRetryDelaySeconds));
-            while (ClientAuthenticationState.HasAuthenticationSession == false)
+            var delay = new WaitForSecondsRealtime(Mathf.Max(0.1f, clientRetryDelaySeconds));
+            while (!_isStoppingConnections)
             {
                 MenuLoadingScreenManager.SetConnectionStatus(ClientLocalizationRuntime.Translate("Login required before multiplayer connection"));
-                yield return authenticationWait;
-            }
-
-            int attempts = 0;
-            int maxAttempts = Mathf.Max(1, clientMaxStartAttempts);
-            WaitForSeconds retryDelay = new WaitForSeconds(Mathf.Max(0.1f, clientRetryDelaySeconds));
-
-            RegisterClientInfo();
-
-            while (_clientState != LocalConnectionState.Started && attempts < maxAttempts)
-            {
-                if (_clientState == LocalConnectionState.Stopped && _clientConnectCoroutine == null && _clientStartRequested == false)
+                while (!ClientAuthenticationState.HasAuthenticationSession)
                 {
-                    MenuLoadingScreenManager.SetConnectionStatus(ClientLocalizationRuntime.Translate(
-                        "Connection attempt " + (attempts + 1) + " / " + maxAttempts));
-                    OnConnectClicked();
-                    attempts++;
+                    yield return delay;
                 }
 
-                yield return retryDelay;
-            }
+                _joining = true;
+                _selectionUnavailable = false;
+                int attempts = 0;
+                bool interactive = serverBrowser != null && requestClientServerAddressFromApi;
+                int maxAttempts = Mathf.Clamp(clientMaxStartAttempts, 1, interactive ? 3 : int.MaxValue);
+                RegisterClientInfo();
 
-            if (_clientState != LocalConnectionState.Started)
-            {
-                MenuLoadingScreenManager.SetConnectionStatus(ClientLocalizationRuntime.Translate(
-                    "Connection failed. Battle server is not responding"));
+                // Transport Started precedes the server's ticket validation.
+                while (!networkManager.IsClientStarted && !_selectionUnavailable && !_isStoppingConnections)
+                {
+                    if (_clientState == LocalConnectionState.Stopped && _clientConnectCoroutine == null && !_clientStartRequested)
+                    {
+                        if (attempts >= maxAttempts || !ClientAuthenticationState.HasAuthenticationSession)
+                        {
+                            break;
+                        }
+
+                        attempts++;
+                        MenuLoadingScreenManager.SetConnectionStatus(ClientLocalizationRuntime.Translate(
+                            "Connection attempt " + attempts + " / " + maxAttempts));
+                        OnConnectClicked();
+                    }
+
+                    yield return delay;
+                }
+
+                _joining = false;
+                if (_isStoppingConnections || networkManager.IsClientStarted)
+                {
+                    yield break;
+                }
+
+                MenuLoadingScreenManager.HideConnectionLoading();
+                string reason = ClientLocalizationRuntime.Translate(_selectionUnavailable
+                    ? "Choose another server" : "Connection failed. Battle server is not responding");
+                MenuLoadingScreenManager.SetConnectionStatus(reason);
+                if (!interactive)
+                {
+                    yield break;
+                }
+
+                ClientAuthenticationState.Clear();
+                MenuManager.CloseMenu(MenuType.MainMenu);
+                MenuManager.OpenMenu(MenuType.Auth);
+                Popup.ShowText(reason, Color.red);
             }
         }
 
@@ -267,32 +302,37 @@ namespace RAV.Scripts.UI.Helpers
             bool started;
             if (requestClientServerAddressFromApi)
             {
-                ServerConnectionInfo connectionInfo = default;
-                bool hasConnectionInfo = false;
-                string lookupError = string.Empty;
-
+                BattleServerDirectory.Entry connectionInfo = null;
+                string selectedId = serverBrowser != null ? serverBrowser.SelectedId : null;
+                string selectedApi = serverBrowser != null ? serverBrowser.SelectedApi : null;
                 MenuLoadingScreenManager.SetConnectionStatus(
                     ClientLocalizationRuntime.Translate("API: requesting multiplayer server address"));
-                yield return RequestActiveServerConnectionInfo((isSuccess, result, message) =>
+                yield return BattleServerDirectory.Request(serverLookupTimeoutSeconds, (entries, api) =>
                 {
-                    hasConnectionInfo = isSuccess;
-                    connectionInfo = result;
-                    lookupError = message;
-                });
+                    if (entries == null)
+                    {
+                        return;
+                    }
 
-                if (hasConnectionInfo == false)
+                    selectedApi = api;
+                    connectionInfo = entries.Find(entry => selectedId == null || entry.serverId == selectedId);
+                    _selectionUnavailable = selectedId != null && connectionInfo == null;
+                }, selectedApi);
+
+                if (connectionInfo == null)
                 {
-                    GameplayRuntimeDiagnostics.Record("client_connection_failed", "reason", lookupError);
-                    FailClientStart("Connection failed. " + lookupError);
+                    string reason = _selectionUnavailable ? "Choose another server" : "Server list unavailable";
+                    GameplayRuntimeDiagnostics.Record("client_connection_failed", "reason", reason);
+                    FailClientStart(ClientLocalizationRuntime.Translate(reason));
                     _clientConnectCoroutine = null;
                     yield break;
                 }
 
                 MenuLoadingScreenManager.SetConnectionStatus(ClientLocalizationRuntime.Translate(
-                    "API: server address received " + connectionInfo.Address + ":" + connectionInfo.Port));
+                    "API: server address received " + connectionInfo.address + ":" + connectionInfo.port));
                 bool ticketIssued = false;
                 string ticketError = string.Empty;
-                yield return RequestConnectionTicket(connectionInfo.ServerId, (success, message) =>
+                yield return RequestConnectionTicket(connectionInfo.serverId, selectedApi, (success, message) =>
                 {
                     ticketIssued = success;
                     ticketError = message;
@@ -307,8 +347,8 @@ namespace RAV.Scripts.UI.Helpers
                 }
 
                 MenuLoadingScreenManager.SetConnectionStatus(ClientLocalizationRuntime.Translate(
-                    "Dedicated server: connecting to " + connectionInfo.Address + ":" + connectionInfo.Port));
-                started = networkManager.ClientManager.StartConnection(connectionInfo.Address, connectionInfo.Port);
+                    "Dedicated server: connecting to " + connectionInfo.address + ":" + connectionInfo.port));
+                started = networkManager.ClientManager.StartConnection(connectionInfo.address, (ushort)connectionInfo.port);
             }
             else
             {
@@ -329,7 +369,7 @@ namespace RAV.Scripts.UI.Helpers
             _clientConnectCoroutine = null;
         }
 
-        private IEnumerator RequestConnectionTicket(string serverId, System.Action<bool, string> onComplete)
+        private IEnumerator RequestConnectionTicket(string serverId, string api, System.Action<bool, string> onComplete)
         {
             if (string.IsNullOrWhiteSpace(serverId) || ClientAuthenticationState.HasAuthenticationSession == false)
             {
@@ -352,187 +392,67 @@ namespace RAV.Scripts.UI.Helpers
 
             var payload = new ConnectionTicketRequest { serverId = serverId };
             byte[] body = Encoding.UTF8.GetBytes(JsonUtility.ToJson(payload));
-            string lastError = "No valid API endpoint is configured for the selected environment.";
-            string[] apiBases = HttpLink.GetBaseCandidates();
-            bool retriedAfterUnauthorized = false;
-
-            for (int i = 0; i < apiBases.Length; i++)
+            string lastError = string.Empty;
+            // A refreshed token can be retried once, only with the registry that supplied this endpoint.
+            for (int attempt = 0; attempt < 2; attempt++)
             {
-                string apiBase = apiBases[i];
-                using (UnityWebRequest request = new UnityWebRequest(apiBase + "/connection-tickets", UnityWebRequest.kHttpVerbPOST))
+                using (UnityWebRequest request = new UnityWebRequest(api + "/connection-tickets", UnityWebRequest.kHttpVerbPOST))
                 {
                     request.uploadHandler = new UploadHandlerRaw(body);
                     request.downloadHandler = new DownloadHandlerBuffer();
-                    request.timeout = GetApiRequestTimeoutSeconds(apiBase);
+                    request.timeout = GetApiRequestTimeoutSeconds(api);
                     request.SetRequestHeader("Content-Type", "application/json");
                     request.SetRequestHeader("Authorization", "Bearer " + ClientAuthenticationState.AccessToken);
 
                     yield return request.SendWebRequest();
                     if (request.result == UnityWebRequest.Result.Success)
                     {
-                        ConnectionTicketResponse response = JsonUtility.FromJson<ConnectionTicketResponse>(request.downloadHandler.text);
-                        if (response == null || string.IsNullOrWhiteSpace(response.ticket))
+                        ConnectionTicketResponse response;
+                        try
+                        {
+                            response = JsonUtility.FromJson<ConnectionTicketResponse>(request.downloadHandler.text);
+                        }
+                        catch (System.ArgumentException)
+                        {
+                            response = null;
+                        }
+
+                        if (response == null || response.serverId != serverId || string.IsNullOrWhiteSpace(response.ticket))
                         {
                             lastError = "Backend returned an invalid connection ticket.";
-                            continue;
+                            break;
                         }
 
                         ClientAuthenticationState.SetConnectionTicket(response.serverId, response.ticket);
-                        HttpLink.SetResolvedBase(apiBase);
                         onComplete(true, string.Empty);
                         yield break;
                     }
 
-                    lastError = FormatApiRequestError(apiBase, request);
-                    if (request.responseCode == 401 && !retriedAfterUnauthorized)
+                    lastError = FormatApiRequestError(api, request);
+                    if (request.responseCode == 404)
                     {
-                        retriedAfterUnauthorized = true;
-                        accessTokenReady = false;
-                        accessTokenError = string.Empty;
-                        yield return ClientAuthenticationState.EnsureValidAccessToken((success, message) =>
-                        {
-                            accessTokenReady = success;
-                            accessTokenError = message;
-                        }, forceRefresh: true);
-
-                        if (!accessTokenReady)
-                        {
-                            lastError = accessTokenError;
-                            break;
-                        }
-
-                        i--;
+                        _selectionUnavailable = true;
                     }
+                    if (request.responseCode != 401 || attempt != 0)
+                    {
+                        break;
+                    }
+                }
+
+                yield return ClientAuthenticationState.EnsureValidAccessToken((success, message) =>
+                {
+                    accessTokenReady = success;
+                    accessTokenError = message;
+                }, forceRefresh: true);
+
+                if (!accessTokenReady)
+                {
+                    lastError = accessTokenError;
+                    break;
                 }
             }
 
             onComplete(false, lastError);
-        }
-
-        private IEnumerator RequestActiveServerConnectionInfo(System.Action<bool, ServerConnectionInfo, string> onComplete)
-        {
-            string[] apiBases = GetServerLookupApiBases();
-            string lastError = "No valid API endpoint is configured for the selected environment.";
-
-            for (int i = 0; i < apiBases.Length; i++)
-            {
-                string apiBase = apiBases[i];
-                string url = apiBase + UnityServerStatusEndpoint;
-
-                using (UnityWebRequest request = new UnityWebRequest(url, UnityWebRequest.kHttpVerbGET))
-                {
-                    request.downloadHandler = new DownloadHandlerBuffer();
-                    request.timeout = GetApiRequestTimeoutSeconds(apiBase);
-
-                    yield return request.SendWebRequest();
-
-                    if (request.result != UnityWebRequest.Result.Success)
-                    {
-                        lastError = FormatApiRequestError(apiBase, request);
-                        continue;
-                    }
-
-                    string responseText = request.downloadHandler != null ? request.downloadHandler.text : string.Empty;
-                    if (string.IsNullOrWhiteSpace(responseText))
-                    {
-                        lastError = "Server API returned an empty response from " + apiBase;
-                        continue;
-                    }
-
-                    if (TryReadServerConnectionInfo(responseText, apiBase, out ServerConnectionInfo connectionInfo, out string error) == false)
-                    {
-                        lastError = error;
-                        continue;
-                    }
-
-                    HttpLink.SetResolvedBase(apiBase);
-                    onComplete(true, connectionInfo, string.Empty);
-                    yield break;
-                }
-            }
-
-            onComplete(false, default, lastError);
-        }
-
-        private static string[] GetServerLookupApiBases()
-        {
-            return HttpLink.GetBaseCandidates();
-        }
-
-        private static void AddUniqueApiBase(List<string> apiBases, string apiBase)
-        {
-            string normalizedBase = HttpLink.NormalizeBase(apiBase);
-            if (string.IsNullOrWhiteSpace(normalizedBase))
-            {
-                return;
-            }
-
-            for (int i = 0; i < apiBases.Count; i++)
-            {
-                if (string.Equals(apiBases[i], normalizedBase, System.StringComparison.OrdinalIgnoreCase))
-                {
-                    return;
-                }
-            }
-
-            apiBases.Add(normalizedBase);
-        }
-
-        private bool TryReadServerConnectionInfo(string responseText, string apiBase, out ServerConnectionInfo connectionInfo, out string error)
-        {
-            UnityServerStatusResponse response;
-            try
-            {
-                response = JsonUtility.FromJson<UnityServerStatusResponse>(responseText);
-            }
-            catch (System.ArgumentException)
-            {
-                connectionInfo = default;
-                error = "Server API returned invalid JSON";
-                return false;
-            }
-
-            ushort fallbackPort = GetConfiguredClientPort();
-            if (response.servers != null && response.servers.Length > 0)
-            {
-                bool expectsLocalServer = HttpLink.IsLocalBase(apiBase);
-                for (int i = 0; i < response.servers.Length; i++)
-                {
-                    UnityServerStatusItem server = response.servers[i];
-                    if (server == null
-                        || server.isOnline == false
-                        || IsLoopbackServerAddress(server.address) != expectsLocalServer)
-                    {
-                        continue;
-                    }
-
-                    return TryGetServerConnectionInfo(server, fallbackPort, out connectionInfo, out error);
-                }
-
-                connectionInfo = default;
-                error = expectsLocalServer
-                    ? "No online Local Dedicated Server is registered. Start the local server and refresh its heartbeat."
-                    : "No online Netcup Dedicated Server is registered. Check its deployment and heartbeat.";
-                return false;
-            }
-
-            return TryGetServerConnectionInfo(response, fallbackPort, out connectionInfo, out error);
-        }
-
-        private static bool IsLoopbackServerAddress(string address)
-        {
-            if (string.IsNullOrWhiteSpace(address))
-            {
-                return false;
-            }
-
-            string value = address.Trim();
-            if (string.Equals(value, "localhost", System.StringComparison.OrdinalIgnoreCase))
-            {
-                return true;
-            }
-
-            return IPAddress.TryParse(value, out IPAddress ipAddress) && IPAddress.IsLoopback(ipAddress);
         }
 
         private int GetApiRequestTimeoutSeconds(string apiBase)
@@ -549,118 +469,6 @@ namespace RAV.Scripts.UI.Helpers
         private static string FormatApiRequestError(string apiBase, UnityWebRequest request)
         {
             return HttpLink.FormatApiFailure(request);
-        }
-
-        private static bool TryGetServerConnectionInfo(UnityServerStatusResponse response, ushort fallbackPort, out ServerConnectionInfo connectionInfo, out string error)
-        {
-            connectionInfo = default;
-            error = string.Empty;
-
-            if (response == null)
-            {
-                error = "Server API returned invalid server status";
-                return false;
-            }
-
-            if (IsServerOnline(response) == false)
-            {
-                error = "Battle server is offline";
-                return false;
-            }
-
-            string address = GetResponseAddress(response);
-            if (string.IsNullOrWhiteSpace(address))
-            {
-                error = "Server API did not return a battle server address";
-                return false;
-            }
-
-            int port = GetResponsePort(response);
-            if (port <= 0)
-            {
-                port = fallbackPort;
-            }
-
-            if (port <= 0 || port > ushort.MaxValue)
-            {
-                error = "Server API returned an invalid battle server port";
-                return false;
-            }
-
-            connectionInfo = new ServerConnectionInfo
-            {
-                Address = address.Trim(),
-                Port = (ushort)port
-            };
-
-            return true;
-        }
-
-        private static bool TryGetServerConnectionInfo(UnityServerStatusItem response, ushort fallbackPort, out ServerConnectionInfo connectionInfo, out string error)
-        {
-            connectionInfo = default;
-            error = string.Empty;
-
-            if (response == null || response.isOnline == false)
-            {
-                error = "Battle server is offline";
-                return false;
-            }
-
-            string address = NormalizeConnectionAddress(response.address);
-            int port = response.port > 0 ? response.port : fallbackPort;
-            if (string.IsNullOrWhiteSpace(response.serverId)
-                || string.IsNullOrWhiteSpace(address)
-                || port <= 0
-                || port > ushort.MaxValue)
-            {
-                error = "Server API returned invalid battle server connection data";
-                return false;
-            }
-
-            connectionInfo = new ServerConnectionInfo
-            {
-                ServerId = response.serverId,
-                Address = address,
-                Port = (ushort)port
-            };
-            return true;
-        }
-
-        private static bool IsServerOnline(UnityServerStatusResponse response)
-        {
-            if (response.isOnline)
-            {
-                return true;
-            }
-
-            if (string.IsNullOrWhiteSpace(response.status))
-            {
-                return false;
-            }
-
-            return string.Equals(response.status, "ready", System.StringComparison.OrdinalIgnoreCase)
-                   || string.Equals(response.status, "online", System.StringComparison.OrdinalIgnoreCase)
-                   || string.Equals(response.status, "running", System.StringComparison.OrdinalIgnoreCase);
-        }
-
-        private static string GetResponseAddress(UnityServerStatusResponse response)
-        {
-            string address = string.Empty;
-            if (string.IsNullOrWhiteSpace(response.address) == false)
-            {
-                address = response.address;
-            }
-            else if (string.IsNullOrWhiteSpace(response.publicIp) == false)
-            {
-                address = response.publicIp;
-            }
-            else if (string.IsNullOrWhiteSpace(response.ipAddress) == false)
-            {
-                address = response.ipAddress;
-            }
-
-            return NormalizeConnectionAddress(address);
         }
 
         private static string NormalizeConnectionAddress(string address)
@@ -690,36 +498,6 @@ namespace RAV.Scripts.UI.Helpers
             }
 
             return value;
-        }
-
-        private static int GetResponsePort(UnityServerStatusResponse response)
-        {
-            if (response.port > 0)
-            {
-                return response.port;
-            }
-
-            if (response.gamePort > 0)
-            {
-                return response.gamePort;
-            }
-
-            if (response.serverPort > 0)
-            {
-                return response.serverPort;
-            }
-
-            return 0;
-        }
-
-        private ushort GetConfiguredClientPort()
-        {
-            if (networkManager == null || networkManager.TransportManager == null || networkManager.TransportManager.Transport == null)
-            {
-                return 0;
-            }
-
-            return networkManager.TransportManager.Transport.GetPort();
         }
 
         private void FailClientStart(string statusText)
@@ -813,7 +591,7 @@ namespace RAV.Scripts.UI.Helpers
                     connect.interactable = true;
                 }
 
-                if (autoStartMode == NetworkAutoStartMode.Client && _isStoppingConnections == false)
+                if (_joining && !_isStoppingConnections)
                 {
                     _clientStartRequested = false;
                     MenuLoadingScreenManager.ShowConnectionLoading(ClientLocalizationRuntime.Translate("Connection failed. Retrying"));
@@ -842,6 +620,15 @@ namespace RAV.Scripts.UI.Helpers
             {
                 LastServerStatus = "Server started.";
                 StartServerHeartbeat();
+                try
+                {
+                    _latencyProbe?.Dispose();
+                    _latencyProbe = new ServerLatencyProbe(GetServerPort());
+                }
+                catch (SocketException error)
+                {
+                    Debug.LogWarning($"Server ping unavailable on UDP {ServerLatencyProbe.QueryPort(GetServerPort())}: {error.SocketErrorCode}");
+                }
                 if (server != null)
                 {
                     server.interactable = false;
@@ -850,6 +637,8 @@ namespace RAV.Scripts.UI.Helpers
             else if (_serverState == LocalConnectionState.Stopped)
             {
                 LastServerStatus = "Server stopped.";
+                _latencyProbe?.Dispose();
+                _latencyProbe = null;
                 StopServerHeartbeat();
                 if (_serverRegistered)
                 {
@@ -910,7 +699,7 @@ namespace RAV.Scripts.UI.Helpers
 
         private IEnumerator SendServerHeartbeat()
         {
-            if (TryGetDedicatedServerCredentials(out string serverId, out string credential) == false)
+            if (DedicatedServerIdentity.TryGetServerCredentials(out string serverId, out string credential) == false)
             {
                 yield break;
             }
@@ -963,7 +752,7 @@ namespace RAV.Scripts.UI.Helpers
 
         private IEnumerator UnregisterDedicatedServer()
         {
-            if (TryGetDedicatedServerCredentials(out string serverId, out string credential) == false)
+            if (DedicatedServerIdentity.TryGetServerCredentials(out string serverId, out string credential) == false)
             {
                 _serverRegistered = false;
                 yield break;
@@ -995,7 +784,7 @@ namespace RAV.Scripts.UI.Helpers
 
         private IEnumerator RegisterDedicatedServer()
         {
-            if (TryGetDedicatedServerCredentials(out string serverId, out string credential) == false)
+            if (DedicatedServerIdentity.TryGetServerCredentials(out string serverId, out string credential) == false)
             {
                 LastServerStatus = "Dedicated server registration requires RAV_SERVER_ID and RAV_SERVER_CREDENTIAL.";
                 yield break;
@@ -1056,19 +845,6 @@ namespace RAV.Scripts.UI.Helpers
             request.SetRequestHeader("X-Server-Credential", credential);
         }
 
-        private static bool TryGetDedicatedServerCredentials(out string serverId, out string credential)
-        {
-            serverId = GetCommandLineValue(ServerIdArgument);
-            if (string.IsNullOrWhiteSpace(serverId))
-            {
-                serverId = GetEnvironmentValue("RAV_SERVER_ID", "WOM_SERVER_ID");
-            }
-
-            credential = GetEnvironmentValue("RAV_SERVER_CREDENTIAL", "WOM_SERVER_CREDENTIAL");
-            return string.IsNullOrWhiteSpace(serverId) == false
-                   && string.IsNullOrWhiteSpace(credential) == false;
-        }
-
         private static string GetServerRegion()
         {
             string region = GetEnvironmentValue("RAV_SERVER_REGION", "WOM_SERVER_REGION");
@@ -1082,7 +858,15 @@ namespace RAV.Scripts.UI.Helpers
                 return 0;
             }
 
-            return networkManager.ServerManager.Clients.Count;
+            int count = 0;
+            foreach (var connection in networkManager.ServerManager.Clients.Values)
+            {
+                if (connection != null && connection.IsAuthenticated)
+                {
+                    count++;
+                }
+            }
+            return count;
         }
 
         private static int GetMaxPlayers()
@@ -1257,13 +1041,13 @@ namespace RAV.Scripts.UI.Helpers
 
         private static string GetRuntimeServerAddress()
         {
-            string value = GetCommandLineValue(ServerAddressArgument);
+            string value = DedicatedServerIdentity.GetCommandLineValue(ServerAddressArgument);
             if (string.IsNullOrWhiteSpace(value) == false)
             {
                 return value;
             }
 
-            value = GetCommandLineValue(AdvertiseAddressArgument);
+            value = DedicatedServerIdentity.GetCommandLineValue(AdvertiseAddressArgument);
             if (string.IsNullOrWhiteSpace(value) == false)
             {
                 return value;
@@ -1292,19 +1076,19 @@ namespace RAV.Scripts.UI.Helpers
 
         private static ushort GetRuntimeServerPort()
         {
-            string value = GetCommandLineValue(ServerPortArgument);
+            string value = DedicatedServerIdentity.GetCommandLineValue(ServerPortArgument);
             if (TryParsePort(value, out ushort port))
             {
                 return port;
             }
 
-            value = GetCommandLineValue(GamePortArgument);
+            value = DedicatedServerIdentity.GetCommandLineValue(GamePortArgument);
             if (TryParsePort(value, out port))
             {
                 return port;
             }
 
-            value = GetCommandLineValue(PortArgument);
+            value = DedicatedServerIdentity.GetCommandLineValue(PortArgument);
             if (TryParsePort(value, out port))
             {
                 return port;
@@ -1358,43 +1142,6 @@ namespace RAV.Scripts.UI.Helpers
             }
 
             return System.Environment.GetEnvironmentVariable(name);
-        }
-
-        private static string GetCommandLineValue(string key)
-        {
-            if (string.IsNullOrWhiteSpace(key))
-            {
-                return string.Empty;
-            }
-
-            string[] args = System.Environment.GetCommandLineArgs();
-            string prefix = key + "=";
-
-            for (int i = 0; i < args.Length; i++)
-            {
-                string arg = args[i];
-                if (string.IsNullOrWhiteSpace(arg))
-                {
-                    continue;
-                }
-
-                if (string.Equals(arg, key, System.StringComparison.OrdinalIgnoreCase))
-                {
-                    if (i + 1 < args.Length)
-                    {
-                        return args[i + 1];
-                    }
-
-                    return string.Empty;
-                }
-
-                if (arg.StartsWith(prefix, System.StringComparison.OrdinalIgnoreCase))
-                {
-                    return arg.Substring(prefix.Length);
-                }
-            }
-
-            return string.Empty;
         }
 
         private static bool TryParsePort(string value, out ushort port)
@@ -1465,37 +1212,6 @@ namespace RAV.Scripts.UI.Helpers
         }
 
         [System.Serializable]
-        private class UnityServerStatusResponse
-        {
-            public bool isOnline;
-            public string status;
-            public string address;
-            public string publicIp;
-            public string ipAddress;
-            public int port;
-            public int gamePort;
-            public int serverPort;
-            public string message;
-            public UnityServerStatusItem[] servers;
-        }
-
-        [System.Serializable]
-        private class UnityServerStatusItem
-        {
-            public string serverId;
-            public string region;
-            public bool isOnline;
-            public string status;
-            public string address;
-            public int port;
-            public int playersOnline;
-            public int maxPlayers;
-            public int activeMatches;
-            public string lastHeartbeatUtc;
-            public string message;
-        }
-
-        [System.Serializable]
         private class ConnectionTicketRequest
         {
             public string serverId;
@@ -1507,13 +1223,6 @@ namespace RAV.Scripts.UI.Helpers
             public string ticket;
             public string serverId;
             public string expiresAtUtc;
-        }
-
-        private struct ServerConnectionInfo
-        {
-            public string ServerId;
-            public string Address;
-            public ushort Port;
         }
     }
 }

@@ -184,6 +184,7 @@ namespace RAV.Scripts.Gameplay.Robots
             ApplyRuntimeZoomOverride(true);
             ApplyCameraTransform(true);
             SyncGameplayCameraTransform();
+            BindAudioListener();
             GameplayRuntimeDiagnostics.Record(
                 "camera_owner_initialized",
                 "camera", name,
@@ -343,6 +344,15 @@ namespace RAV.Scripts.Gameplay.Robots
             }
         }
 
+        private void BindAudioListener()
+        {
+            if (_cameraSync != null && _cameraSync.target == transform && _cameraSync.gameplayCamera != null
+                && vehicleRoot != null && vehicleRoot.IsOwner)
+            {
+                AudioListenerRoot.SetTarget(_cameraSync.gameplayCamera);
+            }
+        }
+
         private void SyncGameplayCameraTransform()
         {
             CameraSync previousCameraSync = _cameraSync;
@@ -358,6 +368,7 @@ namespace RAV.Scripts.Gameplay.Robots
 
                 if (previousCameraSync != _cameraSync)
                 {
+                    BindAudioListener();
                     LogCameraDiagnostics("CAMERA_SYNC_REBIND");
                 }
             }
@@ -446,7 +457,7 @@ namespace RAV.Scripts.Gameplay.Robots
             }
 
             LogCameraDiagnostics($"DEATH_BEGIN killerObjectId={killerObjectId}");
-            SoundCaller.PlaySfx(AudioEventNames.OwnRobotDestroyed, vehicleRoot.transform.position);
+            SoundCaller.PlaySfx(AudioEventNames.OwnRobotDestroyed, vehicleRoot.transform.position)?.ConfigureForeground(20);
             DetachFromVehicleForDeath();
             _deathSpectatorPhase = DeathSpectatorPhase.KillerDelay;
             _deathSpectatorKillerDelayEndTime = Time.unscaledTime + DeathSpectatorKillerDelaySeconds;

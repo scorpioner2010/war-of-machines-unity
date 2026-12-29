@@ -4,6 +4,7 @@ using RAV.Scripts.API.ServerManagers;
 using RAV.Scripts.Core.Services;
 using RAV.Scripts.MenuController;
 using RAV.Scripts.Player.Data;
+using RAV.Scripts.UI.Localization;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -58,7 +59,7 @@ namespace RAV.Scripts.UI.MainMenu
 
             if (availableFreeXpText != null)
             {
-                availableFreeXpText.text = "Available Free XP: " + _availableFreeXp;
+                availableFreeXpText.text = ClientLocalizationRuntime.Translate("Available Free XP: " + _availableFreeXp);
             }
 
             PopulateVehicleOptions(profile.ownedVehicles);
@@ -140,7 +141,7 @@ namespace RAV.Scripts.UI.MainMenu
                 return;
             }
 
-            List<string> options = new List<string> { "Choose vehicle" };
+            List<string> options = new List<string> { ClientLocalizationRuntime.Translate("Choose vehicle") };
             if (vehicles != null)
             {
                 for (int i = 0; i < vehicles.Length; i++)
@@ -181,7 +182,7 @@ namespace RAV.Scripts.UI.MainMenu
             int amount = conversionSlider != null ? Mathf.RoundToInt(conversionSlider.value) : 0;
             if (conversionAmountText != null)
             {
-                conversionAmountText.text = "Convert: " + amount + " XP";
+                conversionAmountText.text = ClientLocalizationRuntime.Translate("Convert: " + amount + " XP");
             }
 
             UpdateButtons();

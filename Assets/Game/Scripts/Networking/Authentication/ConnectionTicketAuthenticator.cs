@@ -153,7 +153,7 @@ namespace RAV.Scripts.Networking.Authentication
             DateTimeOffset delegatedTokenExpiresAtUtc = DateTimeOffset.MinValue;
 
             if (!string.IsNullOrWhiteSpace(ticket)
-                && TryGetServerCredentials(out string serverId, out string credential))
+                && DedicatedServerIdentity.TryGetServerCredentials(out string serverId, out string credential))
             {
                 var payload = new RedeemTicketRequest { ticket = ticket };
                 byte[] body = Encoding.UTF8.GetBytes(JsonUtility.ToJson(payload));
@@ -228,7 +228,7 @@ namespace RAV.Scripts.Networking.Authentication
 
         private async UniTaskVoid RefreshDelegatedTokenAsync(ServerPlayerSession session)
         {
-            if (!TryGetServerCredentials(out string serverId, out string credential))
+            if (!DedicatedServerIdentity.TryGetServerCredentials(out string serverId, out string credential))
             {
                 session.EndTokenRefresh(DateTimeOffset.UtcNow.AddMinutes(1));
                 return;
@@ -315,20 +315,6 @@ namespace RAV.Scripts.Networking.Authentication
             {
                 connection.Disconnect(true);
             }
-        }
-
-        private static string GetEnvironmentValue(string primaryName, string legacyName)
-        {
-            string value = Environment.GetEnvironmentVariable(primaryName);
-            return string.IsNullOrWhiteSpace(value) ? Environment.GetEnvironmentVariable(legacyName) ?? string.Empty : value;
-        }
-
-        private static bool TryGetServerCredentials(out string serverId, out string credential)
-        {
-            serverId = GetEnvironmentValue("RAV_SERVER_ID", "WOM_SERVER_ID");
-            credential = GetEnvironmentValue("RAV_SERVER_CREDENTIAL", "WOM_SERVER_CREDENTIAL");
-            return string.IsNullOrWhiteSpace(serverId) == false
-                   && string.IsNullOrWhiteSpace(credential) == false;
         }
     }
 

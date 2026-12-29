@@ -48,9 +48,10 @@ MonoBehaviour:
   volumeDefaultParameter: 1
   resources: {fileID: 6937648354336009650}
   prefab: {fileID: 2432784254237568436, guid: c33e6b8a9ecc0d34f8b2ca7a38d90d6c, type: 3}
-  sfxMinDistance: 4
-  sfxMaxDistance: 50
+  sfxMinDistance: 8
+  sfxMaxDistance: 180
   sfxRolloffMode: 0
+  distantShotMeters: 155
 --- !u!114 &6937648354336009650
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -65,702 +66,764 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   uiClips:
   - name: UI_Action_Confirm
-    volume: 0.3
+    volume: 0.17199
     delay: 0
     clips:
     - clip: {fileID: 8300000, guid: 88d4ad13462bc7849b7aa5dc4c1a31f4, type: 3}
-      volume: 1
+      volume: 1.00000
   - name: UI_Action_Denied
-    volume: 0.4
+    volume: 0.30026
     delay: 0
     clips:
     - clip: {fileID: 8300000, guid: e835d8c6b5afbc441a665dfb36f641ba, type: 3}
-      volume: 1
+      volume: 1.00000
   - name: UI_Aim_Ready
-    volume: 0.2
+    volume: 0.13381
     delay: 0
     clips:
     - clip: {fileID: 8300000, guid: 509039bbd1415bd43854c8e38a89cb1e, type: 3}
-      volume: 1
+      volume: 1.00000
   - name: UI_Ammo_Empty
-    volume: 0.2
+    volume: 0.31623
     delay: 0
     clips:
     - clip: {fileID: 8300000, guid: c06d2d708814aae428e943ebc5981a65, type: 3}
-      volume: 1
+      volume: 1.00000
   - name: UI_Battle_Countdown
-    volume: 0.2
+    volume: 0.20678
     delay: 0
     clips:
     - clip: {fileID: 8300000, guid: 86a807ce7062d9743893cd1c1bd9d2b6, type: 3}
-      volume: 1
+      volume: 1.00000
   - name: UI_Battle_Finished
-    volume: 0.35
+    volume: 0.56559
     delay: 0
     clips:
     - clip: {fileID: 8300000, guid: 197f8967d90d9584eaa67b5180431257, type: 3}
-      volume: 1
+      volume: 1.00000
   - name: UI_Button_Click
-    volume: 0.8
+    volume: 0.81941
     delay: 0
     clips:
     - clip: {fileID: 8300000, guid: c243f86b67d55bd4bbddd24987e3c045, type: 3}
-      volume: 1
+      volume: 1.00000
   - name: UI_Button_Hover
-    volume: 0.25
+    volume: 0.39400
     delay: 0
     clips:
     - clip: {fileID: 8300000, guid: 41e1643e05f7e664b863a224cab43719, type: 3}
-      volume: 0.8
+      volume: 1.00000
   - name: UI_Defeat
-    volume: 0.25
+    volume: 0.15364
     delay: 0
     clips:
     - clip: {fileID: 8300000, guid: b6a26d72a2b7b7d43bbea2dbaa9316f2, type: 3}
-      volume: 1
+      volume: 1.00000
   - name: UI_DevelopmentTree_Open
-    volume: 0.3
+    volume: 0.23254
     delay: 0
     clips:
     - clip: {fileID: 8300000, guid: e9086dac6d5a18a468886effc1c12c3a, type: 3}
-      volume: 1
+      volume: 1.00000
   - name: UI_Enemy_Destroyed
-    volume: 0.1
+    volume: 0.17140
     delay: 0
     clips:
     - clip: {fileID: 8300000, guid: b80f730968f92ae4299ac514158f0bee, type: 3}
-      volume: 1
+      volume: 0.74903
     - clip: {fileID: 8300000, guid: d30a0c1b65172764fa2b2ce05b83d83f, type: 3}
-      volume: 1
+      volume: 1.00000
   - name: UI_Faction_Tabs
-    volume: 0.2
+    volume: 0.19143
     delay: 0
     clips:
     - clip: {fileID: 8300000, guid: eb15a6e70d3a0f9408939e63956b339e, type: 3}
-      volume: 1
+      volume: 1.00000
   - name: UI_Insufficient_Bolts
-    volume: 0.2
+    volume: 0.22233
     delay: 0
     clips:
     - clip: {fileID: 8300000, guid: bdb0957c7da95a740ab4aea55f15c7e8, type: 3}
-      volume: 1
+      volume: 1.00000
   - name: UI_Insufficient_XP
-    volume: 0.2
+    volume: 0.17620
     delay: 0
     clips:
     - clip: {fileID: 8300000, guid: 02674b612bb2ee5499be252bddce1dc1, type: 3}
-      volume: 1
+      volume: 1.00000
   - name: UI_Match_Found
-    volume: 0.2
+    volume: 0.12560
     delay: 0
     clips:
     - clip: {fileID: 8300000, guid: 30ac9fc78a3e82c4f975ee132333359d, type: 3}
-      volume: 1
+      volume: 1.00000
   - name: UI_Rewards_Received
-    volume: 0.1
+    volume: 0.12345
     delay: 0
     clips:
     - clip: {fileID: 8300000, guid: 726073f106a5b394dab4ee975da0cb8b, type: 3}
-      volume: 1
+      volume: 1.00000
   - name: UI_Robot_Purchased
-    volume: 0.3
+    volume: 0.11763
     delay: 0
     clips:
     - clip: {fileID: 8300000, guid: 0564f74dfcb110e4aae1b10475a35912, type: 3}
-      volume: 1
+      volume: 1.00000
   - name: UI_Robot_Researched
-    volume: 0.3
+    volume: 0.13804
     delay: 0
     clips:
     - clip: {fileID: 8300000, guid: 7995c748f6fdb674a8d261c0c12484b3, type: 3}
-      volume: 1
+      volume: 1.00000
   - name: UI_Search_Cancelled
-    volume: 0.1
+    volume: 0.12764
     delay: 0
     clips:
     - clip: {fileID: 8300000, guid: 602af3fcdfc3d6e498e1279b9a1b593d, type: 3}
-      volume: 1
+      volume: 1.00000
   - name: UI_Search_Started
-    volume: 0.2
+    volume: 0.14928
     delay: 0
     clips:
     - clip: {fileID: 8300000, guid: 81247473033f30d4abd04631e9388db9, type: 3}
-      volume: 1
+      volume: 1.00000
   - name: UI_Settings_Tabs
-    volume: 0.3
+    volume: 0.18989
     delay: 0
     clips:
     - clip: {fileID: 8300000, guid: 5bcb98fd8aab5b342b16beb22f695d83, type: 3}
-      volume: 1
+      volume: 1.00000
   - name: UI_Target_Acquired
-    volume: 0.2
+    volume: 0.13599
     delay: 0
     clips:
     - clip: {fileID: 8300000, guid: 81539c0c7936b064fb162ef6bbac1f5e, type: 3}
-      volume: 1
+      volume: 1.00000
   - name: UI_Victory
-    volume: 0.2
+    volume: 0.13980
     delay: 0
     clips:
     - clip: {fileID: 8300000, guid: 2a61695ede8795344905c2db5bfb9c2f, type: 3}
-      volume: 1
+      volume: 1.00000
   - name: Combat_Sniper_Enter
-    volume: 0.08
+    volume: 0.11614
     delay: 0
     clips:
     - clip: {fileID: 8300000, guid: a43ccf023df1fa2409c7928b7dd3e1cf, type: 3}
-      volume: 1
+      volume: 1.00000
   - name: Combat_Sniper_Exit
-    volume: 0.1
+    volume: 0.13725
     delay: 0
     clips:
     - clip: {fileID: 8300000, guid: 4131b1de5c4b6f5479ddd82e757aa4b4, type: 3}
-      volume: 1
+      volume: 1.00000
   soundCategories:
   - name: Common Robot Sounds
     factionTarget: common
     robotGroups:
     - robotTarget: common
       clips:
+      - name: Cannon_Distant
+        volume: 0.48250
+        delay: 0
+        clips:
+        - clip: {fileID: 8300000, guid: 4fc43fac3a4d54798931e7f866863aed, type: 3}
+          volume: 1.00000
+        - clip: {fileID: 8300000, guid: bcbcba20d0645e3ab67a2e546da94d42, type: 3}
+          volume: 0.97611
+        - clip: {fileID: 8300000, guid: 3e3843f6b8b35331ab273a9d58a92de9, type: 3}
+          volume: 0.98062
+      - name: Cannon_Distant_Heavy
+        volume: 0.49261
+        delay: 0
+        clips:
+        - clip: {fileID: 8300000, guid: e18dfd28c797507e950efb68fd554414, type: 3}
+          volume: 1.00000
+        - clip: {fileID: 8300000, guid: 49983061c36b5ab58cda0f2ab949c1b4, type: 3}
+          volume: 0.99312
+      - name: Combat_Ground_Hit
+        volume: 0.64
+        delay: 0
+        clips:
+        - clip: {fileID: 8300000, guid: c38a452dd4565be19030e5c1f0fd4dbf, type: 3}
+          volume: 0.99541
+        - clip: {fileID: 8300000, guid: 0ee5658149ea5e45940d4a008940578a, type: 3}
+          volume: 1.00000
+        - clip: {fileID: 8300000, guid: 74fa30a5a0ca548fbc14f79aa082d598, type: 3}
+          volume: 0.88818
+      - name: Combat_Hull_Break
+        volume: 0.32847
+        delay: 0
+        clips:
+        - clip: {fileID: 8300000, guid: fade1717fed45cbaa0108d7ac1340763, type: 3}
+          volume: 0.97275
+        - clip: {fileID: 8300000, guid: 251c521be2f75f72ba9f169a6579d73d, type: 3}
+          volume: 1.00000
+      - name: Battle_Air
+        volume: 0.10889
+        delay: 0
+        clips:
+        - clip: {fileID: 8300000, guid: 79de14ed18f45732b812b2419d3e4795, type: 3}
+          volume: 1.00000
       - name: Combat_NoPenetration_Hull
-        volume: 0.2
+        volume: 0.16982
         delay: 0
         clips:
         - clip: {fileID: 8300000, guid: 0cd7f46e55d9cb84da77ba01cda6d068, type: 3}
-          volume: 1
+          volume: 1.00000
       - name: Combat_NoPenetration_Rear
-        volume: 0.2
+        volume: 0.15276
         delay: 0
         clips:
         - clip: {fileID: 8300000, guid: c365778c3a24d234fa0c41ef25786384, type: 3}
-          volume: 1
+          volume: 1.00000
       - name: Combat_NoPenetration_Turret
-        volume: 0.3
+        volume: 0.23933
         delay: 0
         clips:
         - clip: {fileID: 8300000, guid: dd4d7e221c9539048bbda8cd42088f3d, type: 3}
-          volume: 1
+          volume: 1.00000
       - name: Combat_Own_Robot_Destroyed
-        volume: 0.4
+        volume: 0.54
         delay: 0
         clips:
         - clip: {fileID: 8300000, guid: 5c465329bea25e542beaad0667769aa1, type: 3}
-          volume: 1
+          volume: 1.00000
       - name: Combat_Penetration_Hull
-        volume: 0.3
+        volume: 0.37670
         delay: 0
         clips:
         - clip: {fileID: 8300000, guid: 5db556773da2fc3409889d4e93b4f0d2, type: 3}
-          volume: 1
+          volume: 1.00000
       - name: Combat_Penetration_Rear
-        volume: 0.3
+        volume: 0.26607
         delay: 0
         clips:
         - clip: {fileID: 8300000, guid: a49d9e8cb0aed854e99e7d5d3d345230, type: 3}
-          volume: 1
+          volume: 1.00000
       - name: Combat_Penetration_Turret
-        volume: 0.2
+        volume: 0.10093
         delay: 0
         clips:
         - clip: {fileID: 8300000, guid: 09bb94ae076883949b170a5cadc7979b, type: 3}
-          volume: 1
+          volume: 1.00000
   - name: IRON ALLIANCE
     factionTarget: faction:iron_alliance
     robotGroups:
     - robotTarget: faction:iron_alliance
       clips:
       - name: Tracked_Movement
-        volume: 0.1
+        volume: 0.05553
         delay: 0
         clips:
         - clip: {fileID: 8300000, guid: 6ac2ab1db5ae76f45a3266129cff5dde, type: 3}
-          volume: 1
+          volume: 1.00000
       - name: Tracked_Reload_Ready
-        volume: 0.15
+        volume: 0.19077
         delay: 0
         clips:
-        - clip: {fileID: 8300000, guid: 54f1707cfff6e51458d2989a14c15058, type: 3}
-          volume: 1
+        - clip: {fileID: 8300000, guid: 093336105a855d65b7fbb694c68cc47d, type: 3}
+          volume: 0.81003
+        - clip: {fileID: 8300000, guid: 066f08c7ccfc5c3f97ff8f1bae7060ef, type: 3}
+          volume: 1.00000
     - robotTarget: ia_l1_starter
       clips:
       - name: Cannon_Medium_Shot
-        volume: 0.3
+        volume: 0.22080
         delay: 0
         clips:
         - clip: {fileID: 8300000, guid: e37abbcbb60c7734e98a89ae1c8387c4, type: 3}
-          volume: 1
+          volume: 1.00000
     - robotTarget: ia_l2_scout
       clips:
       - name: Cannon_Medium_Shot
-        volume: 0.5
+        volume: 0.42024
         delay: 0
         clips:
-        - clip: {fileID: 8300000, guid: aa619800d37519c4cbb067f2ea754a96, type: 3}
-          volume: 1
+        - clip: {fileID: 8300000, guid: a4da581ab86c503c8cfe84bf7b1a60f9, type: 3}
+          volume: 1.00000
+        - clip: {fileID: 8300000, guid: 5b884cdece8954108bc86efa20ca4def, type: 3}
+          volume: 0.96494
     - robotTarget: ia_l2_guardian
       clips:
       - name: Cannon_Medium_Shot
-        volume: 0.3
+        volume: 0.42855
         delay: 0
         clips:
-        - clip: {fileID: 8300000, guid: cc6de310c11207f4a811da1df9906042, type: 3}
-          volume: 1
+        - clip: {fileID: 8300000, guid: 0ecad59983a15776821bac5ef79c20dd, type: 3}
+          volume: 0.98175
+        - clip: {fileID: 8300000, guid: f75e77d2ecc7550e84b26cf07124274f, type: 3}
+          volume: 1.00000
     - robotTarget: ia_l2_colossus
       clips:
       - name: Cannon_Heavy_Shot
-        volume: 0.4
+        volume: 0.44875
         delay: 0
         clips:
-        - clip: {fileID: 8300000, guid: b9808ac4ed97ab54885e177c4289d857, type: 3}
-          volume: 1
+        - clip: {fileID: 8300000, guid: eb53e2c8f2885bdbb7bb7883951f05b5, type: 3}
+          volume: 0.86696
+        - clip: {fileID: 8300000, guid: 21477bfcbeac5655afd5ab41c4cb8a0d, type: 3}
+          volume: 1.00000
   - name: NOVA SYNDICATE
     factionTarget: faction:nova_syndicate
     robotGroups:
     - robotTarget: faction:nova_syndicate
       clips:
       - name: Walker_Hydraulics
-        volume: 0.6
+        volume: 1.00000
         delay: 0
         clips:
         - clip: {fileID: 8300000, guid: b5431fcdcb8df3c4fbe1e0eab63a4df1, type: 3}
-          volume: 1
+          volume: 1.00000
       - name: Walker_Movement
-        volume: 0.1
+        volume: 0.09863
         delay: 0
         clips:
         - clip: {fileID: 8300000, guid: 743971ce9c9a32e4a9d11fd358bd1984, type: 3}
-          volume: 1
+          volume: 1.00000
       - name: Walker_Reload_Ready
-        volume: 0.2
+        volume: 0.19077
         delay: 0
         clips:
-        - clip: {fileID: 8300000, guid: cf0a8659f7c0f30418d56f3544172974, type: 3}
-          volume: 1
+        - clip: {fileID: 8300000, guid: 093336105a855d65b7fbb694c68cc47d, type: 3}
+          volume: 0.81003
+        - clip: {fileID: 8300000, guid: 066f08c7ccfc5c3f97ff8f1bae7060ef, type: 3}
+          volume: 1.00000
       - name: Walker_Step
-        volume: 0.15
+        volume: 0.22004
         delay: 0
         clips:
-        - clip: {fileID: 8300000, guid: 8db61e5a604644646b7a26e968e181fe, type: 3}
-          volume: 1
+        - clip: {fileID: 8300000, guid: d3298d9b9c4f5723a79dbe143f09114c, type: 3}
+          volume: 1.00000
+        - clip: {fileID: 8300000, guid: f91c4b760e2e5b8ab5e421c35b937287, type: 3}
+          volume: 0.91306
       - name: Walker_Turn
-        volume: 0.15
+        volume: 0.25090
         delay: 0
         clips:
         - clip: {fileID: 8300000, guid: d20159b673a0acb4092f8451a4a3432d, type: 3}
-          volume: 1
+          volume: 1.00000
     - robotTarget: nv_l1_starter
       clips:
       - name: Cannon_Medium_Shot
-        volume: 0.3
+        volume: 0.31477
         delay: 0
         clips:
         - clip: {fileID: 8300000, guid: 33a70171929a7304bbaa63c762cb41ea, type: 3}
-          volume: 1
+          volume: 1.00000
     - robotTarget: nv_l2_scout
       clips:
       - name: Cannon_Medium_Shot
-        volume: 0.6
+        volume: 0.44566
         delay: 0
         clips:
-        - clip: {fileID: 8300000, guid: aa80d531d1777cc4d92d5ad0ae3dd86a, type: 3}
-          volume: 1
+        - clip: {fileID: 8300000, guid: d5447e1d0d025252adc3990389857b3b, type: 3}
+          volume: 0.96605
+        - clip: {fileID: 8300000, guid: de205cb2140c57a6af9c4d747e96b038, type: 3}
+          volume: 1.00000
     - robotTarget: nv_l2_guardian
       clips:
       - name: Cannon_Medium_Shot
-        volume: 0.2
+        volume: 0.41115
         delay: 0
         clips:
-        - clip: {fileID: 8300000, guid: d8e4a34da0a19c048ac659718adcd75e, type: 3}
-          volume: 1
+        - clip: {fileID: 8300000, guid: c938514cd0665b14b9738c94455dfb41, type: 3}
+          volume: 1.00000
+        - clip: {fileID: 8300000, guid: 81429848d9f3598eb3e9351dcc0e85cc, type: 3}
+          volume: 0.83946
     - robotTarget: nv_l2_colossus
       clips:
       - name: Cannon_Heavy_Shot
-        volume: 0.4
+        volume: 0.44055
         delay: 0
         clips:
-        - clip: {fileID: 8300000, guid: cf8ab8876997c24469e9e76d724b986b, type: 3}
-          volume: 1
+        - clip: {fileID: 8300000, guid: 54d691aa6046528bb0f2bba0c4761fbc, type: 3}
+          volume: 1.00000
+        - clip: {fileID: 8300000, guid: f130b558802e5d928bc6b9308279db51, type: 3}
+          volume: 0.90573
       - name: Heavy_Walker_Step
-        volume: 0.15
+        volume: 0.18323
         delay: 0
         clips:
-        - clip: {fileID: 8300000, guid: f5c875cbb8912574eb10fcd048dcdcdc, type: 3}
-          volume: 1
+        - clip: {fileID: 8300000, guid: 06b7a4c0978f51d7b5448da420449ca9, type: 3}
+          volume: 1.00000
+        - clip: {fileID: 8300000, guid: 133a4d0b04b151b29a0ffa49b7857b24, type: 3}
+          volume: 0.95280
       - name: Heavy_Walker_Turn
-        volume: 0.15
+        volume: 0.07971
         delay: 0
         clips:
         - clip: {fileID: 8300000, guid: a9618e6535475a64aa9f44670ff83055, type: 3}
-          volume: 1
+          volume: 1.00000
   engineProfiles:
   - robotTarget: ia_l1_starter
     pitchMultiplier: 1.04
     idleLoop:
       name: Engine_ia_l1_starter_Idle
-      volume: 1
+      volume: 0.24746
       delay: 0
       clips:
       - clip: {fileID: 8300000, guid: 86abe35abfa36f144a43de37727659a8, type: 3}
-        volume: 1
+        volume: 1.00000
     runLoop:
       name: Engine_ia_l1_starter_Run
-      volume: 1
+      volume: 0.16807
       delay: 0
       clips:
       - clip: {fileID: 8300000, guid: 2224fd3eaa071f94a8d0650b61897c85, type: 3}
-        volume: 1
+        volume: 1.00000
     highLoop:
       name: Engine_ia_l1_starter_High
-      volume: 1
+      volume: 0.16331
       delay: 0
       clips:
       - clip: {fileID: 8300000, guid: 5ecf278505b70184390b3b1f77b299a4, type: 3}
-        volume: 1
+        volume: 1.00000
     accelerationClips:
     - name: Engine_ia_l1_starter_Accel_HL120
-      volume: 1
+      volume: 0.31805
       delay: 0
       clips:
       - clip: {fileID: 8300000, guid: ece634d9c6864b446924611c749c39c9, type: 3}
-        volume: 1
+        volume: 1.00000
     - name: Engine_ia_l1_starter_Accel_Leopard
-      volume: 1
+      volume: 0.16577
       delay: 0
       clips:
       - clip: {fileID: 8300000, guid: 17843d2dbe4752a41956b6c8cb310edf, type: 3}
-        volume: 1
+        volume: 1.00000
     startClip:
       name: Engine_ia_l1_starter_Start
-      volume: 1
+      volume: 0.39994
       delay: 0
       clips:
       - clip: {fileID: 8300000, guid: 523c4faeebbd92c4993c7638524c64d0, type: 3}
-        volume: 1
+        volume: 1.00000
     stopClip:
       name: Engine_ia_l1_starter_Stop
-      volume: 1
+      volume: 0.28347
       delay: 0
       clips:
       - clip: {fileID: 8300000, guid: 09605c88a27444e48a921b38d64ac6ac, type: 3}
-        volume: 1
+        volume: 1.00000
   - robotTarget: ia_l2_scout
     pitchMultiplier: 1
     idleLoop:
       name: Engine_ia_l2_scout_Idle
-      volume: 1
+      volume: 0.16387
       delay: 0
       clips:
       - clip: {fileID: 8300000, guid: 8007f16387b0fa743acb704083d2aef6, type: 3}
-        volume: 1
+        volume: 1.00000
     runLoop:
       name: Engine_ia_l2_scout_Run
-      volume: 1
+      volume: 0.16807
       delay: 0
       clips:
       - clip: {fileID: 8300000, guid: 2224fd3eaa071f94a8d0650b61897c85, type: 3}
-        volume: 1
+        volume: 1.00000
     highLoop:
       name: Engine_ia_l2_scout_High
-      volume: 1
+      volume: 0.15066
       delay: 0
       clips:
       - clip: {fileID: 8300000, guid: a4daa69478aff8e4587f2e42e558f128, type: 3}
-        volume: 1
+        volume: 1.00000
     accelerationClips:
     - name: Engine_ia_l2_scout_Accel
-      volume: 1
+      volume: 0.16577
       delay: 0
       clips:
       - clip: {fileID: 8300000, guid: 17843d2dbe4752a41956b6c8cb310edf, type: 3}
-        volume: 1
+        volume: 1.00000
     startClip:
       name: Engine_ia_l2_scout_Start
-      volume: 1
+      volume: 0.22105
       delay: 0
       clips:
       - clip: {fileID: 8300000, guid: 9f80077ec8b9fd34c90616bbd720a5c1, type: 3}
-        volume: 1
+        volume: 1.00000
     stopClip: {fileID: 0}
   - robotTarget: ia_l2_guardian
     pitchMultiplier: 1
     idleLoop:
       name: Engine_ia_l2_guardian_Idle
-      volume: 1
+      volume: 0.19364
       delay: 0
       clips:
       - clip: {fileID: 8300000, guid: 7edc4710761154545b439eff717086a5, type: 3}
-        volume: 1
+        volume: 1.00000
     runLoop:
       name: Engine_ia_l2_guardian_Run
-      volume: 1
+      volume: 0.14808
       delay: 0
       clips:
       - clip: {fileID: 8300000, guid: e39ae26d2e6e7bc448464d00014c592d, type: 3}
-        volume: 1
+        volume: 1.00000
     highLoop:
       name: Engine_ia_l2_guardian_High
-      volume: 1
+      volume: 0.16827
       delay: 0
       clips:
       - clip: {fileID: 8300000, guid: ebcc460851514ae4da5ab956726425f9, type: 3}
-        volume: 1
+        volume: 1.00000
     accelerationClips:
     - name: Engine_ia_l2_guardian_Accel
-      volume: 1
+      volume: 0.17681
       delay: 0
       clips:
       - clip: {fileID: 8300000, guid: ebcc460851514ae4da5ab956726425f9, type: 3}
-        volume: 1
+        volume: 1.00000
     startClip:
       name: Engine_ia_l2_guardian_Start
-      volume: 1
+      volume: 0.19275
       delay: 0
       clips:
       - clip: {fileID: 8300000, guid: 9342052b82296dd49835995c998aefa5, type: 3}
-        volume: 1
+        volume: 1.00000
     stopClip: {fileID: 0}
   - robotTarget: ia_l2_colossus
     pitchMultiplier: 1
     idleLoop:
       name: Engine_ia_l2_colossus_Idle
-      volume: 1
+      volume: 0.25972
       delay: 0
       clips:
       - clip: {fileID: 8300000, guid: fe24a4f928c7bb040b668e7ab8764ed5, type: 3}
-        volume: 1
+        volume: 1.00000
     runLoop:
       name: Engine_ia_l2_colossus_Run
-      volume: 1
+      volume: 0.19454
       delay: 0
       clips:
       - clip: {fileID: 8300000, guid: fed4782214bb0944180daf16ae6a85c4, type: 3}
-        volume: 1
+        volume: 1.00000
     highLoop:
       name: Engine_ia_l2_colossus_High
-      volume: 1
+      volume: 0.15066
       delay: 0
       clips:
       - clip: {fileID: 8300000, guid: a35efa55d7f6fbb4cad5babf97ebe0a1, type: 3}
-        volume: 1
+        volume: 1.00000
     accelerationClips: []
     startClip:
       name: Engine_ia_l2_colossus_Start
-      volume: 1
+      volume: 0.17041
       delay: 0
       clips:
       - clip: {fileID: 8300000, guid: 6a2ab441e538b7143a24d438b6fa6eed, type: 3}
-        volume: 1
+        volume: 1.00000
     stopClip: {fileID: 0}
   - robotTarget: nv_l1_starter
     pitchMultiplier: 0.9
     idleLoop:
       name: Engine_nv_l1_starter_Idle
-      volume: 1
+      volume: 0.24746
       delay: 0
       clips:
       - clip: {fileID: 8300000, guid: 86abe35abfa36f144a43de37727659a8, type: 3}
-        volume: 1
+        volume: 1.00000
     runLoop:
       name: Engine_nv_l1_starter_Run
-      volume: 1
+      volume: 0.16711
       delay: 0
       clips:
       - clip: {fileID: 8300000, guid: 5f6725c9f49105b478a0d032b5a07161, type: 3}
-        volume: 1
+        volume: 1.00000
     highLoop:
       name: Engine_nv_l1_starter_High
-      volume: 1
+      volume: 0.18408
       delay: 0
       clips:
       - clip: {fileID: 8300000, guid: 116485f2688eb4043baa54e8967ea0ce, type: 3}
-        volume: 1
+        volume: 1.00000
     accelerationClips: []
     startClip:
       name: Engine_nv_l1_starter_Start
-      volume: 1
+      volume: 0.39994
       delay: 0
       clips:
       - clip: {fileID: 8300000, guid: 523c4faeebbd92c4993c7638524c64d0, type: 3}
-        volume: 1
+        volume: 1.00000
     stopClip: {fileID: 0}
   - robotTarget: nv_l2_scout
     pitchMultiplier: 0.88
     idleLoop:
       name: Engine_nv_l2_scout_Idle
-      volume: 1
+      volume: 0.15542
       delay: 0
       clips:
       - clip: {fileID: 8300000, guid: 90165e0a91307a648812c9c719abd71c, type: 3}
-        volume: 1
+        volume: 1.00000
     runLoop:
       name: Engine_nv_l2_scout_Run
-      volume: 1
+      volume: 0.19454
       delay: 0
       clips:
       - clip: {fileID: 8300000, guid: 929d133a2cfa8b94b927b2799d187c13, type: 3}
-        volume: 1
+        volume: 1.00000
     highLoop:
       name: Engine_nv_l2_scout_High
-      volume: 1
+      volume: 0.16827
       delay: 0
       clips:
       - clip: {fileID: 8300000, guid: ebcc460851514ae4da5ab956726425f9, type: 3}
-        volume: 1
+        volume: 1.00000
     accelerationClips:
     - name: Engine_nv_l2_scout_Accel_1
-      volume: 1
+      volume: 0.21257
       delay: 0
       clips:
       - clip: {fileID: 8300000, guid: 2935cff0a2b21924285915fdad1128e8, type: 3}
-        volume: 1
+        volume: 1.00000
     - name: Engine_nv_l2_scout_Accel_2
-      volume: 1
+      volume: 0.22029
       delay: 0
       clips:
       - clip: {fileID: 8300000, guid: c2cc97c154168f245b630a031d6d49b0, type: 3}
-        volume: 1
+        volume: 1.00000
     startClip:
       name: Engine_nv_l2_scout_Start
-      volume: 1
+      volume: 0.17041
       delay: 0
       clips:
       - clip: {fileID: 8300000, guid: 6a2ab441e538b7143a24d438b6fa6eed, type: 3}
-        volume: 1
+        volume: 1.00000
     stopClip:
       name: Engine_nv_l2_scout_Stop
-      volume: 1
+      volume: 0.28347
       delay: 0
       clips:
       - clip: {fileID: 8300000, guid: 09605c88a27444e48a921b38d64ac6ac, type: 3}
-        volume: 1
+        volume: 1.00000
   - robotTarget: nv_l2_guardian
     pitchMultiplier: 1
     idleLoop:
       name: Engine_nv_l2_guardian_Idle
-      volume: 1
+      volume: 0.29717
       delay: 0
       clips:
       - clip: {fileID: 8300000, guid: 48b6d0055acb1cf43ba53e87eccaad57, type: 3}
-        volume: 1
+        volume: 1.00000
     runLoop:
       name: Engine_nv_l2_guardian_Run
-      volume: 1
+      volume: 0.19454
       delay: 0
       clips:
       - clip: {fileID: 8300000, guid: 929d133a2cfa8b94b927b2799d187c13, type: 3}
-        volume: 1
+        volume: 1.00000
     highLoop:
       name: Engine_nv_l2_guardian_High
-      volume: 1
+      volume: 0.24946
       delay: 0
       clips:
       - clip: {fileID: 8300000, guid: 2af792d9fcf80444285892195c46eb94, type: 3}
-        volume: 1
+        volume: 1.00000
     accelerationClips:
     - name: Engine_nv_l2_guardian_Accel
-      volume: 1
+      volume: 0.31805
       delay: 0
       clips:
       - clip: {fileID: 8300000, guid: ece634d9c6864b446924611c749c39c9, type: 3}
-        volume: 1
+        volume: 1.00000
     startClip:
       name: Engine_nv_l2_guardian_Start
-      volume: 1
+      volume: 0.34237
       delay: 0
       clips:
       - clip: {fileID: 8300000, guid: 5c6ea665d77156d469b5795fb42d3b3a, type: 3}
-        volume: 1
+        volume: 1.00000
     stopClip: {fileID: 0}
   - robotTarget: nv_l2_colossus
     pitchMultiplier: 1
     idleLoop:
       name: Engine_nv_l2_colossus_Idle
-      volume: 1
+      volume: 0.15542
       delay: 0
       clips:
       - clip: {fileID: 8300000, guid: 90165e0a91307a648812c9c719abd71c, type: 3}
-        volume: 1
+        volume: 1.00000
     runLoop:
       name: Engine_nv_l2_colossus_Run
-      volume: 1
+      volume: 0.20160
       delay: 0
       clips:
       - clip: {fileID: 8300000, guid: 0deaa6c8dbe09364d8382bd96b14caa7, type: 3}
-        volume: 1
+        volume: 1.00000
     highLoop:
       name: Engine_nv_l2_colossus_High
-      volume: 1
+      volume: 0.16331
       delay: 0
       clips:
       - clip: {fileID: 8300000, guid: 5ecf278505b70184390b3b1f77b299a4, type: 3}
-        volume: 1
+        volume: 1.00000
     accelerationClips:
     - name: Engine_nv_l2_colossus_Accel_1
-      volume: 1
+      volume: 0.21257
       delay: 0
       clips:
       - clip: {fileID: 8300000, guid: 2935cff0a2b21924285915fdad1128e8, type: 3}
-        volume: 1
+        volume: 1.00000
     - name: Engine_nv_l2_colossus_Accel_2
-      volume: 1
+      volume: 0.21677
       delay: 0
       clips:
       - clip: {fileID: 8300000, guid: 20953ee9e864cd340a546ec4df9ce0be, type: 3}
-        volume: 1
+        volume: 1.00000
     - name: Engine_nv_l2_colossus_Accel_3
-      volume: 1
+      volume: 0.22029
       delay: 0
       clips:
       - clip: {fileID: 8300000, guid: c2cc97c154168f245b630a031d6d49b0, type: 3}
-        volume: 1
+        volume: 1.00000
     startClip:
       name: Engine_nv_l2_colossus_Start
-      volume: 1
+      volume: 0.17041
       delay: 0
       clips:
       - clip: {fileID: 8300000, guid: 8a19a9cfbeddceb4a8ec9259dea38c28, type: 3}
-        volume: 1
+        volume: 1.00000
     stopClip:
       name: Engine_nv_l2_colossus_Stop
-      volume: 1
+      volume: 0.28347
       delay: 0
       clips:
       - clip: {fileID: 8300000, guid: 09605c88a27444e48a921b38d64ac6ac, type: 3}
-        volume: 1
-  engineMasterVolume: 1
+        volume: 1.00000
+  engineMasterVolume: 0.24
   musicClips:
   - name: Battle_Music
-    volume: 0.1
+    volume: 0.07396
     delay: 0
     clips:
     - clip: {fileID: 8300000, guid: adabcefa1d720a04f9bb49b7341f2cab, type: 3}
-      volume: 1
+      volume: 1.00000
     - clip: {fileID: 8300000, guid: 90ee97ebf63514642b8359a1d3fa181f, type: 3}
-      volume: 0.7
+      volume: 0.84333
   - name: Battle_Result_Music
-    volume: 0.5
+    volume: 0.28741
     delay: 0
     clips:
     - clip: {fileID: 8300000, guid: b38195a27d150384d9ec6ca2c493788b, type: 3}
-      volume: 1
+      volume: 1.00000
   - name: Profile_Music
-    volume: 0.25
+    volume: 0.29141
     delay: 0
     clips:
     - clip: {fileID: 8300000, guid: d067f195a5c18a146bf8721664cbd944, type: 3}
-      volume: 1
+      volume: 1.00000
   - name: Garage_DevelopmentTree
-    volume: 0.4
+    volume: 0.28576
     delay: 0
     clips:
     - clip: {fileID: 8300000, guid: 26e3f39fe81ea474e93bc3afccd758b7, type: 3}
-      volume: 1
+      volume: 1.00000
   - name: Garage_Main
-    volume: 0.25
+    volume: 0.29546
     delay: 0
     clips:
     - clip: {fileID: 8300000, guid: ca7298fa2ccbcf148a5b1f08eaf386d7, type: 3}
-      volume: 1
+      volume: 1.00000
   - name: Map_Industry
     volume: 0
     delay: 0

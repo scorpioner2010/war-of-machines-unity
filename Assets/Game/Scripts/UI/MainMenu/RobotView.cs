@@ -199,6 +199,10 @@ namespace RAV.Scripts.UI.MainMenu
 
             if (ClientMenuTestMode.TryCreateVehicles(out VehicleLite[] localTestVehicles))
             {
+                // The offline menu has no server spawn to enable the scene NetworkObject.
+                if (!view.gameObject.activeSelf)
+                    view.gameObject.SetActive(true);
+
                 await BuildLocalTestMenuAsync(view, clientInfo.Profile, localTestVehicles, buildVersion);
                 return;
             }

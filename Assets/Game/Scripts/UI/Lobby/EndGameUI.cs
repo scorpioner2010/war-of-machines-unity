@@ -12,12 +12,12 @@ namespace RAV.Scripts.UI.Lobby
     public class EndGameUI : MonoBehaviour
     {
         private const string ModeText = "TEAM BATTLE";
-        private const string GoldColor = "#D6B56A";
+        private const string GoldColor = "#FFC367";
         private const string OliveColor = "#7C8568";
-        private const string LabelColor = "#C1C2B4";
-        private const string ValueColor = "#F1EEE2";
-        private const string MutedColor = "#8E9583";
-        private const string WinColor = "#86BD6A";
+        private const string LabelColor = "#CCD6D5";
+        private const string ValueColor = "#F4F5EC";
+        private const string MutedColor = "#A9BBBD";
+        private const string WinColor = "#9ADB86";
         private const string LoseColor = "#C86B5A";
         private const string DrawColor = "#83A7B8";
         private const string UnknownMapText = "UNKNOWN MAP";
@@ -146,9 +146,9 @@ namespace RAV.Scripts.UI.Lobby
 
             return
                 $"<align=center><size=30><color={GoldColor}><b>{ClientLocalizationRuntime.Translate("BATTLE COMPLETE")}</b></color></size>\n" +
-                $"<size=28><color={outcomeColor}><b>{outcome}</b></color></size>\n" +
-                $"<size=10><color={OliveColor}>------------------------------</color></size>\n" +
-                $"<size=15><color={MutedColor}>{ClientLocalizationRuntime.Translate("TACTICAL SNAPSHOT")}</color></size>\n" +
+                $"<size=32><color={outcomeColor}><b>{outcome}</b></color></size>\n" +
+
+                $"<size=17><color={MutedColor}>{ClientLocalizationRuntime.Translate("TACTICAL SNAPSHOT")}</color></size>\n" +
                 BuildSnapshotLine("MAP", FormatMapName(snapshot.MapName)) + "\n" +
                 BuildSnapshotLine("MODE", mode) + "\n" +
                 BuildSnapshotLine("DURATION", FormatDuration(snapshot.DurationSeconds)) + "\n" +
@@ -158,7 +158,7 @@ namespace RAV.Scripts.UI.Lobby
 
         private static string BuildSnapshotLine(string label, string value)
         {
-            return $"<size=17><color={LabelColor}>{ClientLocalizationRuntime.Translate(label)}</color> <color={OliveColor}>:</color> <color={ValueColor}><b>{value}</b></color></size>";
+            return $"<size=20><color={LabelColor}>{ClientLocalizationRuntime.Translate(label)}</color> <color={OliveColor}>:</color> <color={ValueColor}><b>{value}</b></color></size>";
         }
 
         private static string FormatResult(EndGameResult result)

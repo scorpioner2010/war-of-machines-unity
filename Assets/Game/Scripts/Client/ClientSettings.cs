@@ -258,7 +258,7 @@ namespace RAV.Scripts.Client
 
         [Header("Speed HUD")]
         [Tooltip("Multiplier that converts actual vehicle speed to the HUD speedometer value.")]
-        public float speedHudDisplaySpeedMultiplier = 10f;
+        public float speedHudDisplaySpeedMultiplier = 3.6f;
         [Tooltip("Position-sampling interval used to calculate HUD speed.")]
         public float speedHudSampleInterval = 0.12f;
         [Tooltip("Smoothing speed for the HUD speed value.")]

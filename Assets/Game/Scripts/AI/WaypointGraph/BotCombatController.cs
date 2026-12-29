@@ -190,9 +190,7 @@ namespace RAV.Scripts.AI.WaypointGraph
             {
                 _motionTracker.Reset();
                 _engagementController.Reset();
-                _tacticSelector.Reset();
-                Vector3 approach = BotCombatTacticSelector.KeepApproachDistance(
-                    BotCombatUtility.GetMovePosition(_vehicleRoot), _state.TargetMapPosition, _state.TargetMapPosition);
+                Vector3 approach = _tacticSelector.ApproachReport(_vehicleRoot, _room, _state.TargetMapPosition, now);
                 _navigationController.UpdateForTarget(settings, _state.TargetRoot, approach, false);
                 _idleAimController.ApplyNoTargetTravelAim(_vehicleRoot, _navigator, settings);
                 return;

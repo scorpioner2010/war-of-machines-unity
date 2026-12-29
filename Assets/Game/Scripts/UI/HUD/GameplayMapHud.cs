@@ -2,7 +2,9 @@ using RAV.Scripts.Gameplay.Robots;
 using RAV.Scripts.Networking.Lobby;
 using RAV.Scripts.Client;
 using RAV.Scripts.Diagnostics;
+using RAV.Scripts.World.Maps;
 using System.Collections.Generic;
+using UnityEngine.SceneManagement;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -21,6 +23,14 @@ namespace RAV.Scripts.UI.HUD
         public GameObject fullMapRoot;
         public Sprite alliedVehicleIcon;
         public Sprite enemyVehicleIcon;
+        [SerializeField] private Sprite destroyedVehicleIcon;
+        [SerializeField] private GameplayMapViewGraphic miniView;
+        [SerializeField] private GameplayMapViewGraphic fullView;
+        [SerializeField] private bool useBattleBoundary;
+
+        private GameplayMapProjection _projection;
+        private int _projectionScene;
+        private int _loadedSceneCount;
         public Vector2 worldMin = Vector2.zero;
         public Vector2 worldMax = new Vector2(256f, 256f);
         public bool useActiveTerrainBounds = true;
@@ -34,8 +44,6 @@ namespace RAV.Scripts.UI.HUD
         private bool _terrainBoundsResolved;
         private bool _fullMapVisible;
         private int _appliedVisibilityVersion = -1;
-        private Color _localPlayerMiniIconColor;
-        private Color _localPlayerFullIconColor;
         private Vector3 _miniMapImageBaseScale = Vector3.one;
         private Vector2 _miniMapImageBasePosition;
         private Vector3 _miniMapRobotCanvasBaseScale = Vector3.one;
@@ -46,8 +54,6 @@ namespace RAV.Scripts.UI.HUD
         private Vector2 _fullMapRobotCanvasBasePosition;
         private Vector3 _localPlayerMiniIconBaseScale = Vector3.one;
         private Vector3 _localPlayerFullIconBaseScale = Vector3.one;
-        private bool _hasLocalPlayerMiniIconColor;
-        private bool _hasLocalPlayerFullIconColor;
         private GameplayRuntimeSettings _runtimeSettings = GameplayRuntimeSettings.Default;
         private readonly List<TrackedVehicleIcon> _trackedVehicleIcons = new List<TrackedVehicleIcon>(16);
         private readonly Dictionary<int, TrackedVehicleIcon> _trackedVehicleIconsByObjectId =
@@ -58,7 +64,6 @@ namespace RAV.Scripts.UI.HUD
         private void Awake()
         {
             CacheRects();
-            CacheLocalPlayerIconColors();
             CacheBaseScales();
             RefreshTerrainBounds();
             _fullMapVisible = true;
@@ -79,9 +84,12 @@ namespace RAV.Scripts.UI.HUD
             VehicleRoot.LocalPlayerVehicleChanged -= SetLocalPlayer;
             GameplayMapVisibilityState.Changed -= HandleVisibilitySnapshotChanged;
             ClearTrackedVehicleIcons();
+            HideView();
+            _projection = null;
+            _projectionScene = 0;
         }
 
-        private void Update()
+        private void LateUpdate()
         {
             using (ProfileScope.Measure("Client.UI.GameplayMapHud.Update", DiagnosticsCategories.Ui))
             {
@@ -97,17 +105,18 @@ namespace RAV.Scripts.UI.HUD
                 SetFullMapVisible(shouldShowFullMap);
 
                 bool spectatorActive = CameraController.ActiveDeathSpectator != null;
-                if (_localPlayer == null && !spectatorActive)
+                if ((_localPlayer == null && !spectatorActive) || !ResolveProjection())
                 {
                     SetIconVisible(localPlayerIconMini, false);
                     SetIconVisible(localPlayerIconFull, false);
                     ClearTrackedVehicleIcons();
+                    HideView();
                     return;
                 }
 
                 RefreshTrackedVehiclesIfNeeded();
 
-                if (_localPlayer != null)
+                if (_localPlayer != null && (_localPlayer.health == null || !_localPlayer.health.IsDead))
                 {
                     Transform trackedTransform = GetTrackedTransform(_localPlayer);
                     Vector3 worldPosition = trackedTransform.position;
@@ -115,17 +124,74 @@ namespace RAV.Scripts.UI.HUD
 
                     UpdateIcon(_miniMapRect, localPlayerIconMini, worldPosition, yaw, true, _runtimeSettings.mapMiniMapIconOffset);
                     UpdateIcon(_fullMapRect, localPlayerIconFull, worldPosition, yaw, _fullMapVisible, Vector2.zero);
-                    ApplyLocalPlayerIconColor();
+                    UpdateView(yaw);
                 }
                 else
                 {
                     SetIconVisible(localPlayerIconMini, false);
                     SetIconVisible(localPlayerIconFull, false);
+                    HideView();
                 }
 
                 UpdateTrackedVehicleIcons();
                 BringLocalPlayerIconsToFront();
             }
+        }
+
+        private bool ResolveProjection()
+        {
+            if (!useBattleBoundary) return true;
+
+            // Keep the last bound match when the local root despawns during spectating.
+            if (_localPlayer != null || _projection == null || !_projection.IsValid)
+            {
+                Scene scene = MapScopedObjectRegistry.ResolveMapScene(
+                    _localPlayer != null ? _localPlayer.gameObject.scene : gameObject.scene);
+                if (!scene.isLoaded) return false;
+                if (_projectionScene != scene.handle || _loadedSceneCount != SceneManager.sceneCount ||
+                    (_projection != null && !_projection.IsValid))
+                {
+                    _projectionScene = scene.handle;
+                    _loadedSceneCount = SceneManager.sceneCount;
+                    _projection = GameplayMapProjection.FromScene(scene);
+                }
+            }
+
+            if (_projection == null || !_projection.IsValid) return false;
+            worldMin = _projection.Min;
+            worldMax = _projection.Max;
+            return true;
+        }
+
+        private void HideView()
+        {
+            if (miniView != null) miniView.Hide();
+            if (fullView != null) fullView.Hide();
+        }
+
+        private void UpdateView(float hullYaw)
+        {
+            Camera camera = CameraSync.In != null ? CameraSync.In.gameplayCamera : null;
+            if (camera == null) camera = Camera.main;
+            if (camera == null)
+            {
+                HideView();
+                return;
+            }
+
+            float gunYaw = hullYaw;
+            if (_localPlayer.weaponAimAtCamera != null)
+            {
+                Vector3 forward = _localPlayer.weaponAimAtCamera.GetCurrentAimForwardWorld();
+                gunYaw = Mathf.Atan2(forward.x, forward.z) * Mathf.Rad2Deg;
+            }
+
+            float fov = Camera.VerticalToHorizontalFieldOfView(camera.fieldOfView, camera.aspect);
+            float viewYaw = camera.transform.eulerAngles.y;
+            if (miniView != null && localPlayerIconMini != null)
+                miniView.Show(localPlayerIconMini.localPosition, viewYaw, fov, gunYaw);
+            if (_fullMapVisible && fullView != null && localPlayerIconFull != null)
+                fullView.Show(localPlayerIconFull.localPosition, viewYaw, fov, gunYaw);
         }
 
         public void SetLocalPlayer(VehicleRoot vehicleRoot)
@@ -285,36 +351,6 @@ namespace RAV.Scripts.UI.HUD
             return vehicleRoot.networkObject.ObjectId;
         }
 
-        private void CacheLocalPlayerIconColors()
-        {
-            _hasLocalPlayerMiniIconColor = localPlayerMiniIconGraphic != null;
-            if (_hasLocalPlayerMiniIconColor)
-            {
-                _localPlayerMiniIconColor = localPlayerMiniIconGraphic.color;
-            }
-
-            _hasLocalPlayerFullIconColor = localPlayerFullIconGraphic != null;
-            if (_hasLocalPlayerFullIconColor)
-            {
-                _localPlayerFullIconColor = localPlayerFullIconGraphic.color;
-            }
-        }
-
-        private void ApplyLocalPlayerIconColor()
-        {
-            bool destroyed = _localPlayer != null && _localPlayer.health != null && _localPlayer.health.IsDead;
-
-            if (_hasLocalPlayerMiniIconColor)
-            {
-                ApplyIconColor(localPlayerMiniIconGraphic, destroyed ? _runtimeSettings.mapDestroyedIconColor : _localPlayerMiniIconColor);
-            }
-
-            if (_hasLocalPlayerFullIconColor)
-            {
-                ApplyIconColor(localPlayerFullIconGraphic, destroyed ? _runtimeSettings.mapDestroyedIconColor : _localPlayerFullIconColor);
-            }
-        }
-
         private void RefreshTrackedVehiclesIfNeeded()
         {
             if (_appliedVisibilityVersion == GameplayMapVisibilityState.Version)
@@ -357,6 +393,15 @@ namespace RAV.Scripts.UI.HUD
                 }
 
                 icon.Seen = true;
+                // Never animate a hidden vehicle beyond its last authorized sample.
+                if (entry.Relation != icon.Relation ||
+                    entry.Relation == MapVehicleVisibilityRelation.EnemyLastKnown ||
+                    entry.Relation == MapVehicleVisibilityRelation.Destroyed ||
+                    (entry.Position - icon.WorldPosition).sqrMagnitude > 20f * 20f)
+                {
+                    icon.DisplayPosition = entry.Position;
+                    icon.DisplayYaw = entry.Yaw;
+                }
                 icon.WorldPosition = entry.Position;
                 icon.Yaw = entry.Yaw;
                 ApplyTrackedVehicleRelation(icon, entry.Relation);
@@ -376,11 +421,15 @@ namespace RAV.Scripts.UI.HUD
 
         private void UpdateTrackedVehicleIcons()
         {
+            float blend = 1f - Mathf.Exp(-18f * Time.unscaledDeltaTime);
             for (int i = _trackedVehicleIcons.Count - 1; i >= 0; i--)
             {
                 TrackedVehicleIcon icon = _trackedVehicleIcons[i];
-                UpdateIcon(_miniMapRect, icon.MiniIcon, icon.WorldPosition, icon.Yaw, true, _runtimeSettings.mapMiniMapIconOffset);
-                UpdateIcon(_fullMapRect, icon.FullIcon, icon.WorldPosition, icon.Yaw, _fullMapVisible, Vector2.zero);
+                icon.DisplayPosition = Vector3.Lerp(icon.DisplayPosition, icon.WorldPosition, blend);
+                icon.DisplayYaw = Mathf.LerpAngle(icon.DisplayYaw, icon.Yaw, blend);
+                float yaw = icon.Relation == MapVehicleVisibilityRelation.Destroyed ? 0f : icon.DisplayYaw;
+                UpdateIcon(_miniMapRect, icon.MiniIcon, icon.DisplayPosition, yaw, true, _runtimeSettings.mapMiniMapIconOffset);
+                UpdateIcon(_fullMapRect, icon.FullIcon, icon.DisplayPosition, yaw, _fullMapVisible, Vector2.zero);
             }
         }
 
@@ -427,11 +476,12 @@ namespace RAV.Scripts.UI.HUD
                 FullGraphic = fullGraphic,
                 Relation = MapVehicleVisibilityRelation.Hidden,
                 WorldPosition = entry.Position,
+                DisplayPosition = entry.Position,
+                DisplayYaw = entry.Yaw,
                 Yaw = entry.Yaw,
                 Seen = true
             };
 
-            ApplyTrackedVehicleRelation(icon, entry.Relation);
             return icon;
         }
 
@@ -502,9 +552,11 @@ namespace RAV.Scripts.UI.HUD
                 : enemy
                     ? _runtimeSettings.mapEnemyIconColor
                     : _runtimeSettings.mapAllyIconColor;
-            Sprite sprite = enemy || relation == MapVehicleVisibilityRelation.Destroyed
-                ? enemyVehicleIcon
-                : alliedVehicleIcon;
+            if (relation == MapVehicleVisibilityRelation.EnemyLastKnown)
+                color.a *= 0.52f;
+            Sprite sprite = relation == MapVehicleVisibilityRelation.Destroyed && destroyedVehicleIcon != null
+                ? destroyedVehicleIcon
+                : enemy ? enemyVehicleIcon : alliedVehicleIcon;
             ApplyIconSprite(icon.MiniGraphic, sprite);
             ApplyIconSprite(icon.FullGraphic, sprite);
             ApplyIconColor(icon.MiniGraphic, color);
@@ -553,6 +605,7 @@ namespace RAV.Scripts.UI.HUD
 
             _trackedVehicleIcons.Clear();
             _trackedVehicleIconsByObjectId.Clear();
+            _appliedVisibilityVersion = -1;
         }
 
         private void BringLocalPlayerIconsToFront()
@@ -605,7 +658,7 @@ namespace RAV.Scripts.UI.HUD
                 (normalized.x - mapRect.pivot.x) * rect.width,
                 (normalized.y - mapRect.pivot.y) * rect.height);
 
-            iconRect.position = mapRect.TransformPoint(localMapPosition) + (Vector3)positionOffset;
+            iconRect.localPosition = localMapPosition + positionOffset;
 
             if (_runtimeSettings.mapRotateIcons)
             {
@@ -632,7 +685,7 @@ namespace RAV.Scripts.UI.HUD
             normalized = new Vector2(
                 Mathf.Clamp01(normalizedX),
                 Mathf.Clamp01(normalizedY));
-            return true;
+            return !useBattleBoundary || (normalizedX >= 0 && normalizedX <= 1 && normalizedY >= 0 && normalizedY <= 1);
         }
 
         private void RefreshTerrainBounds()
@@ -698,6 +751,8 @@ namespace RAV.Scripts.UI.HUD
             public Graphic FullGraphic;
             public MapVehicleVisibilityRelation Relation;
             public Vector3 WorldPosition;
+            public Vector3 DisplayPosition;
+            public float DisplayYaw;
             public float Yaw;
             public bool Seen;
         }

@@ -1399,7 +1399,7 @@ MonoBehaviour:
     alignmentPercentage: 50
     surfaceLayer:
       serializedVersion: 2
-      m_Bits: 264
+      m_Bits: 8
     lerpSpeed: 10
   - transform: {fileID: 4889700800967488987}
     bodySwayController: {fileID: 0}
@@ -1409,7 +1409,7 @@ MonoBehaviour:
     alignmentPercentage: 100
     surfaceLayer:
       serializedVersion: 2
-      m_Bits: 264
+      m_Bits: 8
     lerpSpeed: 10
   - transform: {fileID: 4185458135393788068}
     bodySwayController: {fileID: 0}
@@ -1419,7 +1419,7 @@ MonoBehaviour:
     alignmentPercentage: 100
     surfaceLayer:
       serializedVersion: 2
-      m_Bits: 264
+      m_Bits: 8
     lerpSpeed: 10
 --- !u!114 &770931407294341477
 MonoBehaviour:
@@ -1440,7 +1440,7 @@ MonoBehaviour:
     transform: {fileID: 7431470429779289264}
   groundLayer:
     serializedVersion: 2
-    m_Bits: 264
+    m_Bits: 8
   groundCheckDistance: 6
   footOffset: 0
   inputThreshold: 0.01

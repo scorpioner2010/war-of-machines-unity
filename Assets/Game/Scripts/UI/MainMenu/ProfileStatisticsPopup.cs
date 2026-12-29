@@ -27,6 +27,8 @@ namespace RAV.Scripts.UI.MainMenu
         [SerializeField] private Image vehiclePreviewPlaceholder;
         [SerializeField] private TMP_Text recordLabel;
         [SerializeField] private Image winsBar;
+        [SerializeField] private Image defeatBar;
+        [SerializeField] private TMP_Text drawsLabel;
         [FormerlySerializedAs("lossesBar")]
         [SerializeField] private Image recordBarBackground;
         [SerializeField] private TMP_Text winsLabel;
@@ -75,6 +77,7 @@ namespace RAV.Scripts.UI.MainMenu
             SetGeneralValues("...");
             SetVehicleValues("...");
             SetText(recordLabel, "RECORD (LOADING)");
+            SetText(drawsLabel, "--% DRAWS");
             SetText(winsLabel, "--% WINS");
             SetText(lossesLabel, "--% LOSSES");
             SetRecordBar(0f);
@@ -90,6 +93,7 @@ namespace RAV.Scripts.UI.MainMenu
             SetGeneralValues("-");
             SetVehicleValues("-");
             SetText(recordLabel, "NO SERVER HISTORY");
+            SetText(drawsLabel, "--% DRAWS");
             SetText(winsLabel, "--% WINS");
             SetText(lossesLabel, "--% LOSSES");
             SetRecordBar(0f);
@@ -105,6 +109,7 @@ namespace RAV.Scripts.UI.MainMenu
             SetGeneralValues("-");
             SetVehicleValues("-");
             SetText(recordLabel, "STATISTICS UNAVAILABLE");
+            SetText(drawsLabel, "--% DRAWS");
             SetText(winsLabel, "--% WINS");
             SetText(lossesLabel, "--% LOSSES");
             SetRecordBar(0f);
@@ -132,6 +137,7 @@ namespace RAV.Scripts.UI.MainMenu
             SetGeneralValue(4, statistics.mmr.ToString("N0", CultureInfo.InvariantCulture));
 
             SetText(recordLabel, "SELECT A ROBOT");
+            SetText(drawsLabel, "--% DRAWS");
             SetText(winsLabel, "--% WINS");
             SetText(lossesLabel, "--% LOSSES");
             SetRecordBar(0f);
@@ -213,23 +219,15 @@ namespace RAV.Scripts.UI.MainMenu
         {
             int wins = Mathf.Max(0, vehicle.wins);
             int losses = Mathf.Max(0, vehicle.losses);
-            int decisiveBattles = wins + losses;
+            int draws = Mathf.Max(0, vehicle.draws);
+            int total = Mathf.Max(vehicle.battles, wins + losses + draws);
 
             SetText(recordLabel, "RECORD (" + vehicle.battles.ToString(CultureInfo.InvariantCulture) + " BATTLES)");
-            if (decisiveBattles == 0)
-            {
-                SetText(winsLabel, "0% WINS");
-                SetText(lossesLabel, "0% LOSSES");
-                SetRecordBar(0f);
-                return;
-            }
-
-            float winsFill = wins / (float)decisiveBattles;
-            int winsPercent = Mathf.Clamp(Mathf.RoundToInt(winsFill * 100f), 0, 100);
-            int lossesPercent = 100 - winsPercent;
-            SetText(winsLabel, FormatWholePercent(winsPercent) + " WINS");
-            SetText(lossesLabel, FormatWholePercent(lossesPercent) + " LOSSES");
-            SetRecordBar(winsFill);
+            float fraction = total > 0 ? 1f / total : 0f;
+            SetText(winsLabel, FormatPercent(wins * fraction * 100f) + " WINS");
+            SetText(drawsLabel, FormatPercent(draws * fraction * 100f) + " DRAWS");
+            SetText(lossesLabel, FormatPercent(losses * fraction * 100f) + " LOSSES");
+            SetRecordBar(wins * fraction, losses * fraction);
         }
 
         private void ClearVehicleRows()
@@ -303,8 +301,13 @@ namespace RAV.Scripts.UI.MainMenu
             }
         }
 
-        private void SetRecordBar(float winsFill)
+        private void SetRecordBar(float winsFill, float lossesFill = 0f)
         {
+            if (defeatBar != null)
+            {
+                defeatBar.fillAmount = Mathf.Clamp01(lossesFill);
+            }
+
             if (winsBar != null)
             {
                 winsBar.fillAmount = Mathf.Clamp01(winsFill);
@@ -330,11 +333,6 @@ namespace RAV.Scripts.UI.MainMenu
         private static string FormatPercent(float value)
         {
             return value.ToString("0.0", CultureInfo.InvariantCulture) + "%";
-        }
-
-        private static string FormatWholePercent(int value)
-        {
-            return value.ToString(CultureInfo.InvariantCulture) + "%";
         }
 
         private static string FormatNumber(float value)

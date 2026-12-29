@@ -208,6 +208,59 @@ namespace RAV.Tests.PlayMode
             _battleController = controller;
         }
 
+        [UnityTest, Category("Integration"), Timeout(160000)]
+        public IEnumerator AllyClearsBlockedFireLaneBySouthHangar()
+        {
+            yield return StartMapBattle(duel: true);
+            var room = GetPrivateField<object>(_battleController, "_testRoom");
+            var player = GetPrivateField<Component>(_battleController, "_spawnedVehicle");
+            Component shooter = null, enemy = null;
+            foreach (var participant in GetPlayers(room))
+            {
+                var root = GetPlayerField<Component>(participant, "playerRoot");
+                if (root == player) continue;
+                if (GetPlayerField<object>(participant, "team").ToString() == "TeamA") shooter = root;
+                else enemy = root;
+            }
+            Assert.IsNotNull(shooter);
+            Assert.IsNotNull(enemy);
+            ((Behaviour)GetComponentField(enemy, "botBrain")).enabled = false;
+
+            Transform Place(Component robot, float z, float yaw)
+            {
+                var mover = GetComponentField(robot, "objectMover").transform;
+                var body = mover.GetComponent<CharacterController>();
+                float offset = mover.position.y - body.bounds.min.y;
+                Assert.IsTrue(Physics.Raycast(new Vector3(-379, 100, z), Vector3.down, out var hit,
+                    180f, 1 << 3, QueryTriggerInteraction.Ignore));
+                body.enabled = false;
+                mover.SetPositionAndRotation(hit.point + Vector3.up * (offset + .08f), Quaternion.Euler(0, yaw, 0));
+                body.enabled = true;
+                return mover;
+            }
+
+            var ally = Place(shooter, 78, 0);
+            var blocker = Place(player, 94, 0);
+            var target = Place(enemy, 138, 180);
+            Physics.SyncTransforms();
+            var weapon = GetComponentField(shooter, "weaponReloadController");
+            int ammo = GetIntProperty(weapon, "ServerAmmoLeft");
+            float radius = blocker.GetComponent<CharacterController>().bounds.extents.x;
+            float start = Time.time;
+            while (Time.time - start < 28f)
+            {
+                yield return null;
+                if (GetIntProperty(weapon, "ServerAmmoLeft") >= ammo) continue;
+                Vector3 lane = Vector3.ProjectOnPlane(target.position - ally.position, Vector3.up);
+                float gap = Mathf.Abs(Vector3.Cross(lane.normalized, blocker.position - ally.position).y);
+                Debug.Log($"South hangar first shot at {Time.time - start:F2}s, lane offset {gap:F2}m, blocker radius {radius:F2}m");
+                Assert.Greater(gap, radius, "The ally fired through the player.");
+                Assert.Greater(Mathf.Abs(ally.position.x - blocker.position.x), radius);
+                yield break;
+            }
+            Assert.Fail("The ally failed to move out from behind the player and fire.");
+        }
+
         [UnityTest, Category("Integration"), Timeout(120000)]
         public IEnumerator MapScopeHidesBarrelAndShotFollowsMovingMuzzle()
         {

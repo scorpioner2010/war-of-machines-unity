@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using RAV.Scripts.Audio;
 using RAV.Scripts.Gameplay.Robots;
 using RAV.Scripts.World.Maps;
 using NaughtyAttributes;
@@ -191,6 +192,10 @@ public class DeathLogic : MonoBehaviour, IVehicleRootAware
         DisableConfiguredColliders(collidersToDisableOnDeath);
         Scene mapScene = MapScopedObjectRegistry.ResolveMapScene(GetOwningScene());
         Vector3 destructionCenter = GetDeathCenter();
+        if (hasSpawnedNetworkObject && vehicleRoot != null && !vehicleRoot.IsOwner)
+        {
+            SoundCaller.PlaySfx(AudioEventNames.HullBreak, destructionCenter)?.ConfigureCannon(false);
+        }
 
         if (detachableVisuals != null && detachableVisuals.Length > 0)
         {

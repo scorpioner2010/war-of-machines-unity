@@ -93,6 +93,7 @@ Current owner scripts:
 - `Assets/Game/Scripts/Gameplay/Robots/VehicleMovementController.cs`
   - Server-side movement simulation on FishNet ticks.
   - Reads `vehicleRoot.inputManager.Move` and drives a `CharacterController`.
+  - `VehicleObstacleMotion` clips the inward horizontal portion of a server step against layer 8 before the existing Move call. The controller remains responsible for gravity, road slopes, contacts and speed reconciliation. Ground alignment, wheel suspension and walker support sample Ground (3) only. Marks retain separate projection masks.
   - Caps reverse movement at 50% of forward max speed for all vehicles, including human input, cruise control, and bot input.
   - Applies runtime stats for speed, acceleration, engine power, traverse speed, and hull traverse acceleration.
   - Uses `VehicleRuntimeStats.DefaultEnginePower` (`1000`) as the legacy engine-power baseline. During same-direction acceleration or acceleration from rest, the effective acceleration is `baseAcceleration × enginePower / 1000`, so a value of `700` reaches the same max speed more slowly than `1000`; max speed and existing stopping/braking rules do not change.
@@ -140,7 +141,9 @@ Current owner scripts:
   - On an approved/predicted visual shot, moves its inspector-wired `gun` backward along the gun's current rotated local `-Z` axis at `recoilSpeed`, holds for `returnDelay`, then smoothly returns it to the authored local position with `returnSpeed`.
   - Does not change aim, projectile origin, hit resolution, network state, or damage. `DeathLogic` stops it before detaching debris, and it also ignores an already-dead vehicle, so it cannot overwrite detached gun physics.
 - `Assets/Game/Scripts/Gameplay/Robots/VehicleAimInputSolver.cs`
-  - Converts an aim point/forward direction into target turret yaw and gun pitch.
+  - Converts an aim point/forward direction into target turret yaw and gun pitch. Both signed planar angles use atan2 of sine and cosine to preserve sub-degree movement near alignment.
+- `Assets/Game/Scripts/Gameplay/Robots/WeaponReticlePresenter.cs`
+  - Reconstructs the smoothed local and server reticle points at camera-space depth before transforming to world space. Keep this projection accurate on offset Map slots at high zoom. The HUD does not write weapon aim.
 - `Assets/Game/Scripts/Gameplay/Robots/VehicleRuntimeStats.cs`
   - Runtime stat values, API faction mapping through `RobotFaction`, and default stat resolution helpers.
 - `Assets/Game/Scripts/Gameplay/Robots/VehicleStatsProvider.cs`
@@ -199,7 +202,8 @@ Prefab/reference rule:
 - Wheel suspension and animation still reference the authored wheel parents, but death physics is owned by each wheel `MeshRenderer` child. The child collider remains disabled while alive and is enabled only by `DeathLogic`.
 - One root `CaterpillarSuspensionController` owns the authored caterpillar-link suspension targets. Raycast settings are shared and each target retains only its required position offset. Every registered IA tracked robot removes all wheel parents from that shared list and uses `Assets/Game/Scripts/Gameplay/Robots/t2/WheelSuspensionController.cs` as a separate presentation owner for the four explicitly wired central `WheelA1_02`/`WheelA1_03` parents on its left and right track sides. The universal owner uses the ground hit plus configurable `wheelRadius`, clamps each wheel center to `maxUpwardTravel` above its authored baseline, returns to baseline without contact, and applies configurable frame-rate-independent lerp. This boundary prevents the generic track-link controller from moving the front/rear wheels or writing the central wheels twice.
 - `TrackedTrackMarks` samples each track after pose updates and maintains two independently tiled ribbons in a 512-sample ring. A missing ground hit, suspension gap or visibility loss breaks the strip. Each side advances its own distance through turns.
-- Both client owners rebuild their dynamic mesh only when samples or settings change. UV1 passes birth time and lifetime to `GroundMarkRelief.hlsl` for the 30 second smooth fade. The shared shader multiplies lit terrain by a worn tread or sole pattern, with sun-facing relief and world-space wear.
+- Both client owners rebuild their dynamic mesh only when samples or settings change. UV1 holds birth time and lifetime for the 30 second smooth fade. TrackedTrackMarks.shader blends the original tread texture with soft lateral edges.
+- WalkerFootMarks.mat controls sole opacity through Color alpha, compression and apparent depth. GroundMarkRelief.hlsl lights the baked sole normal in the footprint's rotated surface frame. The pressure mask defines the dark bed and displaced rim. Both textures are generated together by Assets/Editor/WalkerFootMarkBaker.cs using RAV > Rendering > Rebuild Walker Footprint Maps. This is client shading only and does not deform terrain or affect contacts.
 - T2 tracks remain visual-only and use the enabled `CaterpillarTrackLeft/Cube` and `CaterpillarTrackRight/Cube` skinned renderers from `t2v2.fbx`. The obsolete hidden `Mesh` physics duplicates are not part of the prefab.
 - On IA death, all configured mesh-renderer objects detach and become dynamic. The centralized tracked animator stops when vehicle health is dead. Track roots without `MeshRenderer` remain visual-only and are deactivated instead of becoming debris.
 - Do not add runtime component discovery for required vehicle parts.

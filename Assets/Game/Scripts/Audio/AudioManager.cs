@@ -17,8 +17,8 @@ namespace RAV.Scripts.Audio
         public const string MusicVol = "MusicVol";
         public const string SfxVol = "SFXVol";
         public const string UIVol = "UIVol";
-        public const float DefaultSfxMinDistance = 2f;
-        public const float DefaultSfxMaxDistance = 50f;
+        public const float DefaultSfxMinDistance = 8f;
+        public const float DefaultSfxMaxDistance = 180f;
 
         public const float MusicVolParameter = 1;
         public const float SfxVolParameter = 1;

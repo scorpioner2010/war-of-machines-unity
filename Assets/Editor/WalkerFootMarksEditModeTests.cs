@@ -126,7 +126,16 @@ public sealed class WalkerFootMarksEditModeTests
             Assert.That(serializedMarks.FindProperty("backwardZOffset"), Is.Null, prefabPath);
             Assert.That(serializedMarks.FindProperty("maxMarks").intValue, Is.EqualTo(256), prefabPath);
             Assert.That(serializedMarks.FindProperty("markTexture").objectReferenceValue, Is.Not.Null, prefabPath);
-            Assert.That(serializedMarks.FindProperty("markMaterial").objectReferenceValue, Is.Not.Null, prefabPath);
+            var material = serializedMarks.FindProperty("markMaterial").objectReferenceValue as Material;
+            Assert.That(material, Is.Not.Null, prefabPath);
+            Assert.That(material.GetTexture("_SoleMap"), Is.Not.Null, prefabPath);
+            var normal = material.GetTexture("_BumpMap") as Texture2D;
+            Assert.That(normal, Is.Not.Null, prefabPath);
+            var importer = (TextureImporter)AssetImporter.GetAtPath(AssetDatabase.GetAssetPath(normal));
+            Assert.That(importer.textureType, Is.EqualTo(TextureImporterType.NormalMap));
+            Assert.That(normal.mipmapCount, Is.GreaterThan(1));
+            Assert.That(material.GetFloat("_Depth"), Is.GreaterThan(0f));
+            Assert.That(material.color.a, Is.InRange(.01f, .45f));
             Assert.That(serializedMarks.FindProperty("groundLayer").intValue, Is.EqualTo(264), prefabPath);
         }
     }

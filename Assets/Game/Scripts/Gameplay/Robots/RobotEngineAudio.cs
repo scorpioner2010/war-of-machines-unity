@@ -128,6 +128,7 @@ namespace RAV.Scripts.Gameplay.Robots
             }
 
             audio = SoundCaller.PlayLoopedSfx(element, GetAudioAnchor());
+            audio?.ConfigureEngine(_vehicleRoot.IsOwner);
             audio?.SetPlaybackVolume(0f);
         }
 
@@ -159,13 +160,13 @@ namespace RAV.Scripts.Gameplay.Robots
                 1f,
                 deltaTime * Mathf.Max(0.01f, volumeFadeSpeed));
 
-            float idleWeight = 1f - Mathf.SmoothStep(0.04f, 0.52f, _rpm01);
-            float runWeight = Mathf.SmoothStep(0.16f, 0.68f, _rpm01)
-                              * (1f - Mathf.SmoothStep(0.78f, 1f, _rpm01) * 0.3f);
-            float highWeight = Mathf.SmoothStep(0.58f, 0.98f, _rpm01);
+            float running = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.04f, .55f, _rpm01));
+            float highWeight = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.58f, .98f, _rpm01));
+            float idleWeight = 1f - running;
+            float runWeight = running * (1f - highWeight);
             if (_highAudio == null)
             {
-                runWeight = Mathf.Max(runWeight, highWeight);
+                runWeight = running;
             }
 
             float masterVolume = SoundCaller.GetEngineMasterVolume();
@@ -272,6 +273,7 @@ namespace RAV.Scripts.Gameplay.Robots
             }
 
             AudioPreset audio = SoundCaller.PlaySfx(element, GetAudioAnchor());
+            audio?.ConfigureEngine(_vehicleRoot.IsOwner);
             audio?.SetPlaybackVolume(SoundCaller.GetEngineMasterVolume());
             return audio;
         }

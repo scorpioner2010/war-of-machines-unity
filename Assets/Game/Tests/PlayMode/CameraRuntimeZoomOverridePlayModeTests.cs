@@ -8,6 +8,58 @@ namespace RAV.Tests.PlayMode
 {
     public sealed class CameraRuntimeZoomOverridePlayModeTests
     {
+        [TestCase(0.005f)]
+        [TestCase(-0.005f)]
+        public void ScopePreservesSmallSignedAimAngles(float degrees)
+        {
+            Type solver = GetType("RAV.Scripts.Gameplay.Robots.VehicleAimInputSolver, Assembly-CSharp");
+            MethodInfo method = solver.GetMethod("SignedPlanarAngle", BindingFlags.Static | BindingFlags.NonPublic);
+            Assert.NotNull(method);
+            foreach (Vector3 axis in new[] { Vector3.up, Vector3.right })
+            {
+                Vector3 direction = Quaternion.AngleAxis(degrees, axis) * Vector3.forward;
+                float actual = (float)method.Invoke(null, new object[] { Vector3.forward, direction, axis });
+                Assert.That(actual, Is.EqualTo(degrees).Within(0.00001f));
+            }
+        }
+
+        [TestCase(0f)]
+        [TestCase(8192f)]
+        [TestCase(12288f)]
+        public void ScopeReticleRoundTripsAtLongRangeOnOffsetMap(float offset)
+        {
+            var rig = new GameObject("ScopeProjection", typeof(RectTransform));
+            var texture = new RenderTexture(1920, 1080, 24);
+            try
+            {
+                Camera camera = rig.AddComponent<Camera>();
+                camera.enabled = false;
+                camera.targetTexture = texture;
+                camera.fieldOfView = 10f;
+                camera.transform.SetPositionAndRotation(new Vector3(offset - 395f, -12f, 34f),
+                    Quaternion.Euler(-4f, 354.65f, 0f));
+                Component presenter = rig.AddComponent(GetType("RAV.Scripts.Gameplay.Robots.WeaponReticlePresenter, Assembly-CSharp"));
+                var canvas = new GameObject("Overlay", typeof(RectTransform));
+                canvas.transform.SetParent(rig.transform, false);
+                canvas.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+                SetField(presenter, "_canvasRect", canvas.transform);
+                foreach (var point in new[] { new Vector2(960, 540), new Vector2(973.2f, 535.1f) })
+                {
+                    object[] args = { point, camera, 475f, Vector3.zero };
+                    Assert.IsTrue((bool)Invoke(presenter, "CanvasLocalPointToWorld", args));
+                    Vector3 screen = camera.WorldToScreenPoint((Vector3)args[3]);
+                    Assert.That(Vector2.Distance(screen, point), Is.LessThan(0.1f));
+                    Assert.That(screen.z, Is.EqualTo(475f).Within(0.01f));
+                }
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(rig);
+                UnityEngine.Object.DestroyImmediate(texture);
+            }
+        }
+
+
         [Test]
         public void CameraSyncClearsStaticReferenceWhenDisabled()
         {

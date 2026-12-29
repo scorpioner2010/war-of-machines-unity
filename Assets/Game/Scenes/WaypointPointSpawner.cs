@@ -37,6 +37,12 @@ public class WaypointPointSpawner : MonoBehaviour
     public LayerMask groundMask;
     public LayerMask obstacleMask;
 
+    [Header("Driveable surface")]
+    public bool validateSurface;
+    [Tooltip("Minimum elevation in the original, unshifted scene. Keep above water and steep banks.")]
+    public float minimumGroundY;
+    [Range(1f, 89f)] public float maximumSlope = 38f;
+
     [Header("Logical Points")]
     public bool clearOldPointsBeforeGenerate = true;
     [SerializeField, HideInInspector] private Transform pointsParent;
@@ -415,13 +421,36 @@ public class WaypointPointSpawner : MonoBehaviour
         bool hitGround = IsInLayerMask(hit.collider.gameObject.layer, groundMask);
         bool hitObstacle = IsInLayerMask(hit.collider.gameObject.layer, obstacleMask);
 
-        if (!hitGround || hitObstacle)
+        if (!hitGround || hitObstacle || (validateSurface && !AllowsGround(hit, 0f)))
         {
             position = Vector3.zero;
             return false;
         }
 
         position = hit.point;
+        return true;
+    }
+
+    private bool AllowsGround(RaycastHit hit, float offsetY)
+    {
+        return hit.point.y >= minimumGroundY + offsetY
+            && hit.normal.y >= Mathf.Cos(maximumSlope * Mathf.Deg2Rad);
+    }
+
+    // Endpoints are ground positions. A clear obstacle cast alone can span a channel or cliff.
+    public bool HasGroundAlong(Vector3 from, Vector3 to, float offsetY)
+    {
+        if (!validateSurface) return true;
+        const float tolerance = 1.6f;
+        int count = Mathf.Max(1, Mathf.CeilToInt(Vector3.Distance(from, to) / 2f));
+        for (int i = 0; i <= count; i++)
+        {
+            Vector3 sample = Vector3.Lerp(from, to, (float)i / count);
+            if (!Physics.Raycast(sample + Vector3.up * tolerance, Vector3.down, out var hit,
+                    tolerance * 2f, groundMask, QueryTriggerInteraction.Ignore)
+                || !AllowsGround(hit, offsetY))
+                return false;
+        }
         return true;
     }
 
@@ -443,7 +472,7 @@ public class WaypointPointSpawner : MonoBehaviour
             QueryTriggerInteraction.Ignore
         );
 
-        return !hitObstacle;
+        return !hitObstacle && HasGroundAlong(from, to, 0f);
     }
 
     private bool IsTooCloseToObstacle(Vector3 position)

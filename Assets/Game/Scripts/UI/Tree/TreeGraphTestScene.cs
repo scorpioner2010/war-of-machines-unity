@@ -116,7 +116,7 @@ namespace RAV.Scripts.UI.Tree
                 }
 
                 item.SetSelected(false);
-                item.ApplyVisualState(0, 0, false, false, !node.isVisible, !node.isVisible);
+                item.ApplyVisualState(new VehicleResearchProgress { Node = node, Status = node.isVisible ? VehicleResearchStatus.LockedByResearch : VehicleResearchStatus.Hidden });
                 _nodeMap[node.id] = itemTransform;
             }
         }

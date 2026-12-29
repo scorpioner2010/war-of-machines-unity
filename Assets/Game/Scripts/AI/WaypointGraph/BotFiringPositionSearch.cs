@@ -54,6 +54,14 @@ namespace RAV.Scripts.AI.WaypointGraph
             if (_hasGoal && CanShoot(context, fire, _goal, aimPoint, radius, height, out _)) return true;
             _hasGoal = false;
 
+            if (context.FriendlyBlocksFireLane && body && body.enabled &&
+                TrySideStep(context, graph, fire, body, aimPoint, radius, height, out goal))
+            {
+                _goal = goal;
+                _hasGoal = true;
+                return true;
+            }
+
             int start = graph.FindNearestNode(context.SelfPosition);
             if (start < 0) return false;
             _queue.Clear();
@@ -93,6 +101,26 @@ namespace RAV.Scripts.AI.WaypointGraph
             }
             goal = _goal;
             return _hasGoal;
+        }
+
+        private static bool TrySideStep(BotCombatTacticContext context, WaypointGraphRuntime graph,
+            BotLineOfFireChecker fire, CharacterController body, Vector3 aim, float radius, float height,
+            out Vector3 goal)
+        {
+            goal = default;
+            Vector3 side = Vector3.Cross(Vector3.up, context.TargetPosition - context.SelfPosition).normalized;
+            if (Vector3.Dot(side, context.SelfForward) < 0f) side = -side;
+            for (int i = 0; i < 4; i++)
+            {
+                float length = Mathf.Max(10f, 2f * radius + 3f) + (i / 2) * 6f;
+                Vector3 direction = (i & 1) == 0 ? side : -side;
+                if (!BotTrafficPlanner.CanPass(context.SelfRoot, context.Room, graph, body, direction, length, out var point) ||
+                    !HasClearApproach(context, point) ||
+                    !CanShoot(context, fire, point, aim, radius, height, out _)) continue;
+                goal = point;
+                return true;
+            }
+            return false;
         }
 
         private static bool HasClearApproach(BotCombatTacticContext context, Vector3 point)

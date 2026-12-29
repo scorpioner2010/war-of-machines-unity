@@ -264,6 +264,13 @@ namespace RAV.Scripts.Gameplay.Robots
                 }
             }
 
+            if (IsCameraCanvas(cam))
+            {
+                // Avoid intersecting a UI plane just in front of a large world coordinate.
+                localPoint = Rect.NormalizedToPoint(_canvasRect.rect, cam.ScreenToViewportPoint(sp));
+                return true;
+            }
+
             Camera canvasCam = _canvas == null || _canvas.renderMode == RenderMode.ScreenSpaceOverlay
                 ? null
                 : (_canvas.worldCamera != null ? _canvas.worldCamera : cam);
@@ -426,6 +433,12 @@ namespace RAV.Scripts.Gameplay.Robots
             localPoint.y = Mathf.Clamp(localPoint.y, -half.y, half.y);
         }
 
+        private bool IsCameraCanvas(Camera cam)
+        {
+            return _canvas != null && _canvas.isRootCanvas
+                   && _canvas.renderMode == RenderMode.ScreenSpaceCamera && _canvas.worldCamera == cam;
+        }
+
         private bool CanvasLocalPointToWorld(Vector2 localPoint, Camera cam, float depth, out Vector3 worldPoint)
         {
             worldPoint = default;
@@ -434,12 +447,38 @@ namespace RAV.Scripts.Gameplay.Robots
                 return false;
             }
 
-            Camera canvasCam = _canvas == null || _canvas.renderMode == RenderMode.ScreenSpaceOverlay
-                ? null
-                : (_canvas.worldCamera != null ? _canvas.worldCamera : cam);
-            Vector3 canvasWorldPoint = _canvasRect.TransformPoint(localPoint);
-            Vector2 screenPoint = RectTransformUtility.WorldToScreenPoint(canvasCam, canvasWorldPoint);
-            worldPoint = cam.ScreenToWorldPoint(new Vector3(screenPoint.x, screenPoint.y, depth));
+            Vector2 viewport;
+            if (IsCameraCanvas(cam))
+            {
+                Rect rect = _canvasRect.rect;
+                viewport = new Vector2((localPoint.x - rect.xMin) / rect.width, (localPoint.y - rect.yMin) / rect.height);
+            }
+            else
+            {
+                Camera canvasCam = _canvas == null || _canvas.renderMode == RenderMode.ScreenSpaceOverlay
+                    ? null
+                    : (_canvas.worldCamera != null ? _canvas.worldCamera : cam);
+                Vector3 canvasWorldPoint = _canvasRect.TransformPoint(localPoint);
+                viewport = cam.ScreenToViewportPoint(RectTransformUtility.WorldToScreenPoint(canvasCam, canvasWorldPoint));
+            }
+
+            // The result feeds the next frame. Reconstruct the ray in view space before
+            // applying the Map offset, or near-plane rounding grows with aim distance.
+            Vector3 view = cam.projectionMatrix.inverse.MultiplyPoint(
+                new Vector3(viewport.x * 2f - 1f, viewport.y * 2f - 1f, 0f));
+            if (cam.orthographic)
+            {
+                view.z = -depth;
+            }
+            else
+            {
+                if (Mathf.Abs(view.z) < 1e-6f)
+                {
+                    return false;
+                }
+                view *= -depth / view.z;
+            }
+            worldPoint = cam.cameraToWorldMatrix.MultiplyPoint3x4(view);
             return IsFinite(worldPoint);
         }
 

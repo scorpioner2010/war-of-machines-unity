@@ -308,7 +308,6 @@ namespace RAV.Scripts.Gameplay.Robots
             public Vector3 ImpactPoint;
             public Vector3 ImpactNormal;
             public int TargetObjectId;
-            public ImpactAudioCode ImpactAudio;
         }
 
         private struct DispersedShotRay
@@ -360,10 +359,10 @@ namespace RAV.Scripts.Gameplay.Robots
                     _predictedProjectiles[shotId] = predicted;
                 }
                 SpawnMuzzleFx(startPos, predictedRay.TargetPoint);
-                SoundCaller.PlaySfxForRobot(
+                SoundCaller.PlayCannon(
                     AudioEventSelector.GetShotEvent(vehicleRoot),
                     startPos,
-                    vehicleRoot?.RuntimeStats?.Code);
+                    vehicleRoot?.RuntimeStats?.Code, local: true);
                 vehicleRoot.gunRecoilController?.PlayRecoil();
                 AddOwnerShotDispersion();
 
@@ -1407,10 +1406,10 @@ namespace RAV.Scripts.Gameplay.Robots
             }
 
             SpawnMuzzleFx(startPos, targetPoint);
-            SoundCaller.PlaySfxForRobot(
+            SoundCaller.PlayCannon(
                 AudioEventSelector.GetShotEvent(vehicleRoot),
                 startPos,
-                vehicleRoot?.RuntimeStats?.Code);
+                vehicleRoot?.RuntimeStats?.Code, local: false);
             vehicleRoot.gunRecoilController?.PlayRecoil();
 
             bool hasBufferedResolution = _observedResolvedShots.TryGetValue(
@@ -1445,10 +1444,11 @@ namespace RAV.Scripts.Gameplay.Robots
                     bufferedResolution.ImpactPoint,
                     bufferedResolution.ImpactNormal,
                     bufferedResolution.TargetObjectId);
-                PlayImpactAudio(
-                    bufferedResolution.ImpactAudio,
-                    bufferedResolution.ImpactPoint,
-                    bufferedResolution.TargetObjectId);
+            }
+            else if (!hasBufferedResolution)
+            {
+                // A missing visual should still consume the later resolution.
+                _observedProjectiles[shotId] = null;
             }
         }
 
@@ -1585,16 +1585,22 @@ namespace RAV.Scripts.Gameplay.Robots
             bool hit,
             ImpactAudioCode impactAudio)
         {
+            // Audio belongs to the confirmed impact. Visuals can arrive later or be pooled.
+            if (hit)
+            {
+                PlayImpactAudio(impactAudio, impactPoint, targetObjectId);
+            }
+
+            var resolution = new ObservedShotResolution
+            {
+                Hit = hit,
+                ImpactPoint = impactPoint,
+                ImpactNormal = impactNormal,
+                TargetObjectId = targetObjectId
+            };
             if (!_observedProjectiles.TryGetValue(shotId, out Projectile projectile))
             {
-                _observedResolvedShots[shotId] = new ObservedShotResolution
-                {
-                    Hit = hit,
-                    ImpactPoint = impactPoint,
-                    ImpactNormal = impactNormal,
-                    TargetObjectId = targetObjectId,
-                    ImpactAudio = impactAudio
-                };
+                _observedResolvedShots[shotId] = resolution;
                 return;
             }
 
@@ -1604,22 +1610,11 @@ namespace RAV.Scripts.Gameplay.Robots
                 if (hit)
                 {
                     SpawnImpactFx(impactPoint, impactNormal, targetObjectId);
-                    PlayImpactAudio(impactAudio, impactPoint, targetObjectId);
                 }
                 return;
             }
 
-            ApplyObservedShotResolution(
-                shotId,
-                projectile,
-                new ObservedShotResolution
-                {
-                    Hit = hit,
-                    ImpactPoint = impactPoint,
-                    ImpactNormal = impactNormal,
-                    TargetObjectId = targetObjectId,
-                    ImpactAudio = impactAudio
-                });
+            ApplyObservedShotResolution(shotId, projectile, resolution);
         }
 
         private void ApplyObservedShotResolution(
@@ -1639,10 +1634,6 @@ namespace RAV.Scripts.Gameplay.Robots
                         resolution.ImpactNormal),
                     GetImpactTargetRoot(resolution.TargetObjectId),
                     MIN_REMOTE_VISUAL_FLIGHT_SECONDS);
-                PlayImpactAudio(
-                    resolution.ImpactAudio,
-                    resolution.ImpactPoint,
-                    resolution.TargetObjectId);
             }
             else
             {
@@ -1659,6 +1650,8 @@ namespace RAV.Scripts.Gameplay.Robots
         {
             string eventName = impactAudio switch
             {
+                // PlayImpactAudio is invoked only for resolved hits, never a range timeout.
+                ImpactAudioCode.None when targetObjectId == NO_NETWORK_OBJECT_ID => AudioEventNames.GroundHit,
                 ImpactAudioCode.PenetrationTurret => AudioEventNames.PenetrationTurret,
                 ImpactAudioCode.PenetrationHull => AudioEventNames.PenetrationHull,
                 ImpactAudioCode.PenetrationRear => AudioEventNames.PenetrationRear,
@@ -1681,7 +1674,11 @@ namespace RAV.Scripts.Gameplay.Robots
                 return;
             }
 
-            SoundCaller.PlaySfx(eventName, impactPoint);
+            AudioPreset impact = SoundCaller.PlaySfx(eventName, impactPoint);
+            if (eventName == AudioEventNames.GroundHit)
+            {
+                impact?.ConfigureGroundImpact();
+            }
         }
 
         private void SpawnImpactFx(Vector3 impactPoint, Vector3 impactNormal, int targetObjectId)

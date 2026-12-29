@@ -13,6 +13,19 @@ namespace RAV.Scripts.Audio
 
         [SerializeField] private Camera initialTarget;
 
+        internal static bool TryGetPosition(out Vector3 position)
+        {
+            if (_instance != null && _instance.isActiveAndEnabled && _instance._listener != null
+                && _instance._listener.enabled)
+            {
+                position = _instance.transform.position;
+                return true;
+            }
+
+            position = default;
+            return false;
+        }
+
         private AudioListener _listener;
         private Camera _targetCamera;
 

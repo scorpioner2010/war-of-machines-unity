@@ -4,6 +4,7 @@ using System.Text;
 using Cysharp.Threading.Tasks;
 using RAV.Scripts.API.Helpers;
 using RAV.Scripts.Diagnostics;
+using RAV.Scripts.Networking.Authentication;
 using UnityEngine;
 using UnityEngine.Networking;
 
@@ -15,7 +16,7 @@ namespace RAV.Scripts.API.Endpoints
             string map,
             MatchRosterInput[] participants, string roomKey)
         {
-            if (!TryGetServerCredentials(out string serverId, out string credential))
+            if (!DedicatedServerIdentity.TryGetServerCredentials(out string serverId, out string credential))
             {
                 return (false, "Dedicated server credentials are not configured.", 0);
             }
@@ -60,7 +61,7 @@ namespace RAV.Scripts.API.Endpoints
             int matchId,
             ParticipantInput[] participants, string roomKey, bool cancel)
         {
-            if (!TryGetServerCredentials(out string serverId, out string credential))
+            if (!DedicatedServerIdentity.TryGetServerCredentials(out string serverId, out string credential))
             {
                 return (false, "Dedicated server credentials are not configured.", null);
             }
@@ -192,22 +193,8 @@ namespace RAV.Scripts.API.Endpoints
             return "unknown";
         }
 
-        private static string GetEnvironmentValue(string primaryName, string legacyName)
-        {
-            string value = Environment.GetEnvironmentVariable(primaryName);
-            return string.IsNullOrWhiteSpace(value) ? Environment.GetEnvironmentVariable(legacyName) ?? string.Empty : value;
-        }
-
         internal static string SettlementServerId =>
-            TryGetServerCredentials(out string id, out _) ? id : null;
-
-        private static bool TryGetServerCredentials(out string serverId, out string credential)
-        {
-            serverId = GetEnvironmentValue("RAV_SERVER_ID", "WOM_SERVER_ID");
-            credential = GetEnvironmentValue("RAV_SERVER_CREDENTIAL", "WOM_SERVER_CREDENTIAL");
-            return string.IsNullOrWhiteSpace(serverId) == false
-                   && string.IsNullOrWhiteSpace(credential) == false;
-        }
+            DedicatedServerIdentity.TryGetServerCredentials(out string id, out _) ? id : null;
 
         private static void SetServerHeaders(UnityWebRequest request, string serverId, string credential)
         {

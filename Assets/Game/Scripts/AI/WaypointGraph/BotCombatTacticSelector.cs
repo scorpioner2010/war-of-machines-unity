@@ -74,7 +74,6 @@ namespace RAV.Scripts.AI.WaypointGraph
         private const float CandidateForwardStep = 8f;
 
         private const float OccupiedPositionRadiusSqr = OccupiedPositionRadius * OccupiedPositionRadius;
-        private const float FireLaneBlockerRadiusSqr = FireLaneBlockerRadius * FireLaneBlockerRadius;
 
         internal const float MinimumFiringRange = 20f;
         private const float CloseRange = 34f;
@@ -105,9 +104,11 @@ namespace RAV.Scripts.AI.WaypointGraph
         private float _flankSide = 1f;
         private bool _hasTactic;
         private bool _hasCachedNavigationPosition;
+        private bool _approachingReport;
 
         public void Reset()
         {
+            _approachingReport = false;
             _firingPositions.Reset();
             _currentTactic = BotCombatTactic.FiringPosition;
             _cachedNavigationTactic = BotCombatTactic.FiringPosition;
@@ -120,8 +121,57 @@ namespace RAV.Scripts.AI.WaypointGraph
             _hasCachedNavigationPosition = false;
         }
 
+        // A teammate may be the only observer. Use the report and friendly
+        // footprints here, never the hidden target's transform or armor.
+        public Vector3 ApproachReport(VehicleRoot self, ServerRoom room, Vector3 report, float now)
+        {
+            if (!_approachingReport)
+            {
+                Reset();
+                _approachingReport = true;
+            }
+
+            Vector3 start = BotCombatUtility.GetMovePosition(self);
+            Vector3 offset = Vector3.ProjectOnPlane(report - start, Vector3.up);
+            // A straight approach has no preferred flank. Avoid letting rounding
+            // select opposite 20 m flanks on successive ticks after a sidestep.
+            Vector3 fallback = offset.sqrMagnitude > 4f * MinimumFiringRange * MinimumFiringRange
+                ? report - offset.normalized * (MinimumFiringRange + 2f)
+                : KeepApproachDistance(start, report, report);
+            if (now < _nextNavigationRefreshTime)
+                return _hasCachedNavigationPosition ? _cachedNavigationPosition : fallback;
+
+            _hasCachedNavigationPosition = false;
+            _nextNavigationRefreshTime = now + .4f;
+            var body = self.objectMover ? self.objectMover.controller : null;
+            if (!body || !body.enabled || offset.sqrMagnitude < MinimumFiringRange * MinimumFiringRange ||
+                !HasFriendlyFireLaneBlocker(room, self, null, start, report)) return fallback;
+
+            var graph = WaypointGraphRuntime.FindOrCreateForScene(self.gameObject.scene);
+            if (!graph || !graph.IsBuilt) return fallback;
+            var side = Vector3.Cross(Vector3.up, offset).normalized;
+            if (Vector3.Dot(side, body.transform.forward) < 0f) side = -side;
+            float length = Mathf.Max(10f, 2f * body.bounds.extents.x + 3f);
+            for (int i = 0; i < 4; i++, side = -side)
+            {
+                // Close the distance while passing, unless the ally is too close
+                // or this would take us inside the minimum engagement range.
+                Vector3 step = side * length;
+                if (i < 2) step += offset.normalized * length;
+                if (!BotTrafficPlanner.CanPass(self, room, graph, body, step.normalized, step.magnitude, out var goal) ||
+                    KeepApproachDistance(start, report, goal) != goal ||
+                    HasFriendlyFireLaneBlocker(room, self, null, goal, report)) continue;
+                _cachedNavigationPosition = goal;
+                _hasCachedNavigationPosition = true;
+                _nextNavigationRefreshTime = now + 3f;
+                return goal;
+            }
+            return fallback;
+        }
+
         public BotCombatTacticDecision Tick(BotCombatTacticContext context, Vector3 aimPoint, BotLineOfFireChecker fire)
         {
+            if (_approachingReport) Reset();
             if (context.TargetIsDirectlySpotted && context.Settings.moveTowardTarget &&
                 (!context.HasLineOfFire || !context.HasAimSolution || context.FriendlyBlocksFireLane ||
                  (!context.CanFire && fire.FacingStrongArmor)))
@@ -1108,7 +1158,8 @@ namespace RAV.Scripts.AI.WaypointGraph
                 }
 
                 Vector3 otherPosition = BotCombatUtility.GetMovePosition(otherRoot);
-                if (IsPointNearSegment(firePosition, targetPosition, otherPosition, FireLaneBlockerRadiusSqr))
+                float width = Mathf.Max(FireLaneBlockerRadius, BotTrafficPlanner.Radius(otherRoot) + .35f);
+                if (IsPointNearSegment(firePosition, targetPosition, otherPosition, width * width))
                 {
                     return true;
                 }
@@ -1130,7 +1181,8 @@ namespace RAV.Scripts.AI.WaypointGraph
             Vector3 toPoint = point - start;
             toPoint.y = 0f;
             float t = Vector3.Dot(toPoint, segment) / segmentSqr;
-            if (t <= 0.05f || t >= 0.95f)
+            // A percentage dead zone ignored a whole friendly chassis on distant shots.
+            if (t <= 0f || t >= 1f)
             {
                 return false;
             }

@@ -67,3 +67,11 @@ Connection obstacle requirements:
 - Keep `minDistanceFromObstacles` at least `connectionCheckRadius` when possible. Smaller values are safe with the capsule check but can generate isolated waypoints that have no valid connections.
 - `Map111` uses `minDistanceFromObstacles = 1` and `connectionCheckRadius = 0.5`; this leaves a half-metre movement clearance without treating every obstacle within two metres of a point as a blocked edge.
 - A clear pair is still not guaranteed to be connected: `connectionRadius` limits the distance and `maxConnectionsPerPoint` limits each point's nearest valid links. In `Map111`, those values are 15 and 5 respectively.
+
+## Map vehicle clearance
+
+`WaypointPointSpawner` bakes connections using the chassis clearance, minimum dry ground elevation and slope limits configured for Map. `WaypointGraphRuntime` uses the baked links and applies the room offset. `BotNavigator` checks shortcuts and final approaches against the same ground rules. No transform or combat authority changes.
+
+Map owns a dedicated terrain tile for its playable central area. Large solid rocks here are Obstacle prefabs so clearance probes and steering see the same geometry. The eastern gap by the south hangar is wide enough for two heavy vehicles. Navigation checks clearance before skipping a bend or making a local detour. Dynamic traffic does not mutate the shared graph.
+
+Map uses 4.45 m radius, 3.7 m vertical offset, minimum ground Y of -35 m and a 38 degree slope limit. Rebuild Waypoint Connections after changing ground or obstacle colliders. The serialized graph preserves point IDs. Points without safe links are excluded from route searches. When a bot drops below the dry surface limit, the navigator looks for a bank node with unobstructed chassis clearance and drives to it before resuming the path.

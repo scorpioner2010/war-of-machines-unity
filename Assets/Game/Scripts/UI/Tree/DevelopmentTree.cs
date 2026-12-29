@@ -14,6 +14,7 @@ using RAV.Scripts.Core.Services;
 using RAV.Scripts.Diagnostics;
 using RAV.Scripts.MenuController;
 using RAV.Scripts.Networking.Sessions;
+using RAV.Scripts.Networking.Lobby;
 using RAV.Scripts.Player.Data;
 using RAV.Scripts.Testing;
 using RAV.Scripts.UI.Helpers;
@@ -34,6 +35,7 @@ namespace RAV.Scripts.UI.Tree
 
         [Header("Runtime tree")]
         [SerializeField] private Transform treeHost;
+        [SerializeField] private TMP_Text factionTitle, researchedCount, hangarCount, availableBolts;
         [SerializeField] private FactionTreeView factionTreePrefab;
         [SerializeField] private RectTransform levelRowPrefab;
         [SerializeField] private TreeItem treeItemPrefab;
@@ -78,6 +80,8 @@ namespace RAV.Scripts.UI.Tree
         private void Awake()
         {
             Singleton<DevelopmentTree>.Register(this);
+            BattleSessionClientState.Changed += RefreshProgressionStates;
+            ClientLanguageService.LanguageChanged += OnLanguageChanged;
 
             if (buttonBack != null)
             {
@@ -223,14 +227,13 @@ namespace RAV.Scripts.UI.Tree
                 return;
             }
 
-            BuildFactionButtons();
-
             int factionCount = Mathf.Min(_factionCodes.Length, _graphs.Length);
             for (int i = 0; i < factionCount; i++)
             {
                 BuildFactionTree(_factionCodes[i], _graphs[i]);
             }
 
+            BuildFactionButtons();
             await RebuildLayoutsAndDrawArrows();
 
             if (_views.Count > 0)
@@ -260,18 +263,42 @@ namespace RAV.Scripts.UI.Tree
 
             rightInfoPanel.Clear();
             FactionView activeView = _views[index];
+            RefreshHeader(activeView);
             SelectVehicle(activeView.DefaultTreeItem, activeView.DefaultProgress);
             RedrawActive(index).Forget();
+        }
+
+        private void RefreshHeader(FactionView view)
+        {
+            int visible = 0, owned = 0, completed = 0;
+            foreach (TreeItem card in view.ItemMap.Values)
+            {
+                if (card == null || card.Status == VehicleResearchStatus.Hidden) continue;
+                visible++;
+                if (card.Status == VehicleResearchStatus.Owned) owned++;
+                if (card.Status == VehicleResearchStatus.Owned || card.Status == VehicleResearchStatus.AvailableToBuy)
+                    completed++;
+            }
+
+            if (factionTitle != null)
+                factionTitle.text = _factionNameByCode.TryGetValue(view.Code, out var title) ? title : view.Code;
+            if (researchedCount != null) researchedCount.text = $"{completed} / {visible}";
+            if (hangarCount != null) hangarCount.text = owned.ToString();
+            if (availableBolts != null)
+            {
+                var profile = GetCurrentProfile();
+                availableBolts.text = profile == null ? "-" : VehicleCardInfo.Number(profile.bolts);
+            }
         }
 
         private void BuildFactionButtons()
         {
             ClearButtons();
 
-            for (int i = 0; i < _factionCodes.Length; i++)
+            for (int i = 0; i < _views.Count; i++)
             {
                 int factionIndex = i;
-                string code = _factionCodes[i];
+                string code = _views[i].Code;
                 string title = _factionNameByCode.TryGetValue(code, out string factionName)
                     && !string.IsNullOrWhiteSpace(factionName)
                     ? factionName
@@ -310,6 +337,7 @@ namespace RAV.Scripts.UI.Tree
             Vector2 nodeSize = GetTreeItemSize();
             TreeGraphLayout layout = _layoutPlanner.Plan(graph, nodeSize, 32f, 80f);
             List<int> depths = GetSortedDepths(layout);
+            root.FitGraph(layout, nodeSize);
             DisableLayout(root.RowsContainer);
             TreeItem defaultTreeItem = null;
             VehicleResearchProgress defaultProgress = null;
@@ -410,16 +438,7 @@ namespace RAV.Scripts.UI.Tree
                 return;
             }
 
-            bool isLocked = progress.Status == VehicleResearchStatus.Hidden
-                || progress.Status == VehicleResearchStatus.LockedByResearch;
-
-            item.ApplyVisualState(
-                progress.PurchaseCost,
-                progress.RequiredXp,
-                progress.IsOwned,
-                progress.IsResearched,
-                isLocked,
-                progress.Status == VehicleResearchStatus.Hidden);
+            item.ApplyVisualState(progress);
         }
 
         private void SelectVehicle(TreeItem item, VehicleResearchProgress progress)
@@ -482,6 +501,8 @@ namespace RAV.Scripts.UI.Tree
                         selectedProgress = progress;
                     }
                 }
+
+                if (view.Root != null && view.Root.gameObject.activeSelf) RefreshHeader(view);
             }
 
             if (selectedProgress != null && _selectedTreeItem != null)
@@ -551,7 +572,7 @@ namespace RAV.Scripts.UI.Tree
 
             return itemTransform != null && itemTransform.sizeDelta.x > 0f && itemTransform.sizeDelta.y > 0f
                 ? itemTransform.sizeDelta
-                : new Vector2(284f, 100f);
+                : new Vector2(284f, 228f);
         }
 
         private static List<int> GetSortedDepths(TreeGraphLayout layout)
@@ -760,7 +781,8 @@ namespace RAV.Scripts.UI.Tree
                 : progress.PredecessorName;
 
             Popup.ShowText(
-                ClientLocalizationRuntime.Translate("Research vehicle?\n" + predecessorName + ": -" + progress.RequiredXp + " XP"),
+                string.Format(ClientLocalizationRuntime.Translate("Research {0}?\n{1}: -{2} XP"),
+                    progress.Node.name, predecessorName, VehicleCardInfo.Number(progress.RequiredXp)),
                 Color.green,
                 () =>
                 {
@@ -811,7 +833,7 @@ namespace RAV.Scripts.UI.Tree
             }
 
             Popup.ShowText(
-                ClientLocalizationRuntime.Translate("Do you want buy?\nprice: " + vehicle.purchaseCost),
+                string.Format(ClientLocalizationRuntime.Translate("Buy {0} for {1} bolts?"), progress.Node.name, VehicleCardInfo.Number(vehicle.purchaseCost)),
                 Color.green,
                 () =>
                 {
@@ -1160,8 +1182,12 @@ namespace RAV.Scripts.UI.Tree
             return message;
         }
 
+        private void OnLanguageChanged(ClientLanguage language) => RefreshProgressionStates();
+
         private void OnDestroy()
         {
+            BattleSessionClientState.Changed -= RefreshProgressionStates;
+            ClientLanguageService.LanguageChanged -= OnLanguageChanged;
             _vehicleMutationRequestVersion++;
             EndVehicleMutationLoading();
             Singleton<DevelopmentTree>.Unregister(this);

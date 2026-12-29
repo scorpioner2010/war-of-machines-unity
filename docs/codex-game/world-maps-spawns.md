@@ -38,3 +38,7 @@ Rules when editing maps/spawns:
 - Keep the logical-team-to-physical-side assignment scoped to the owning `ServerRoom`; never use one global mapping across concurrent additive matches.
 - If spawn behavior changes, update `match-lobby-spawn.md`.
 - If map object registration changes, update this file and any affected visibility docs.
+
+- Map shoreline east of the bridge uses per-instance static mesh collision for the large sloping rocks. Keep exposed shore free of bounding-box ramps.
+
+- MapFull/Water/WaterPlane is visual only. The TerrainCollider supports vehicles at all depths. Keep bridge deck collision and the bot navigation height restrictions independent.

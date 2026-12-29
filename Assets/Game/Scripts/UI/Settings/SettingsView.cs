@@ -119,8 +119,20 @@ namespace RAV.Scripts.UI.Settings
             SoundTab.gameObject.SetActive(tab == TabType.Sounds);
             ControlsTab.gameObject.SetActive(tab == TabType.Controls);
 
+            HighlightTab(GeneralTabButton, tab == TabType.General);
+            HighlightTab(VideoTabButton, tab == TabType.Video);
+            HighlightTab(SoundTabButton, tab == TabType.Sounds);
+            HighlightTab(ControlsTabButton, tab == TabType.Controls);
             UpdateApplyButtonState();
             _hasDisplayedTab = true;
+        }
+
+        private static void HighlightTab(Button button, bool active)
+        {
+            if (button == null) return;
+            var label = button.GetComponentInChildren<TMPro.TMP_Text>(true);
+            if (label != null)
+                label.color = active ? new Color32(255, 195, 103, 255) : new Color32(244, 245, 236, 255);
         }
 
         private void OnVideoPendingChangesChanged(bool hasPendingChanges)

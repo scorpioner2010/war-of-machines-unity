@@ -2,6 +2,10 @@
 
 TEXTURE2D(_MainTex);
 SAMPLER(sampler_MainTex);
+TEXTURE2D(_SoleMap);
+SAMPLER(sampler_SoleMap);
+TEXTURE2D(_BumpMap);
+SAMPLER(sampler_BumpMap);
 CBUFFER_START(UnityPerMaterial)
     float4 _MainTex_ST;
     half4 _Color;
@@ -28,7 +32,7 @@ MarkVaryings GroundMarkVert(float3 positionOS : POSITION, float2 uv : TEXCOORD0,
     return o;
 }
 
-// Sample wear in world space so the same link never repeats the same broken edge.
+// Sample wear in world space so the same sole never repeats the same broken edge.
 float SoilGrain(float2 p)
 {
     float2 cell = floor(p);
@@ -39,61 +43,31 @@ float SoilGrain(float2 p)
     return lerp(lerp(h.x, h.y, t.x), lerp(h.z, h.w, t.x), t.y) - .5;
 }
 
-// Signed distance to a steel pad with clipped corners.
-float Pad(float2 p, float2 extent, float bevel)
-{
-    float2 d = abs(p) - extent;
-    return max(max(d.x, d.y), (d.x + d.y + bevel) * .7071);
-}
-
 half4 GroundMarkFrag(MarkVaryings i) : SV_Target
 {
-    float2 dx = ddx(i.world.xz);
-    float2 dy = ddy(i.world.xz);
-    float pixel = max(length(dx), length(dy));
-    float detail = 1.0 - smoothstep(.018, .09, pixel);
+    float3 dx = ddx(i.world);
+    float3 dy = ddy(i.world);
+    float detail = 1.0 - smoothstep(.015, .075, max(length(dx), length(dy)));
     float grain = SoilGrain(i.world.xz * 9.7) + detail * .6 * SoilGrain(i.world.xz * 38.0);
     float wear = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, i.uv).a;
-    float2 p = i.uv * 2.0 - 1.0;
-    float edge, groove, envelope;
-    #if defined(WALKER_SOLE)
-        // Four load-bearing toes, split tread blocks and a recessed central plate.
-        float2 q = abs(p);
-        float toe = Pad(q - float2(0, .65), float2(.32, .25), .105);
-        float wing = Pad(q - float2(.62, 0), float2(.28, .21), .09);
-        float hub = Pad(p, float2(.38, .35), .16);
-        float slots = max(.038 - abs(q.y - .64 + q.x * .23), .035 - abs(q.x - .62));
-        edge = min(min(toe, wing), hub);
-        groove = min(max(toe, .035 - abs(q.y - .64 + q.x * .23)),
-                     min(max(wing, slots), max(hub, .14 - length(p))));
-        envelope = 1.0 - smoothstep(.88, 1.0, max(q.x, q.y));
-    #else
-        // U is accumulated travel for this side, V is the transverse coordinate.
-        float y = abs(p.y);
-        float x = frac(i.uv.x + y * .155) * 2.0 - 1.0;
-        float pad = Pad(float2(x, y - .32), float2(.68, .28), .13);
-        float lug = Pad(float2(x, y - .785), float2(.83, .11), .07);
-        float cleat = abs(x + .17) - .145;
-        groove = min(max(pad, -cleat), lug);
-        edge = y - .87;
-        envelope = 1.0 - smoothstep(.84, 1.0, y);
-    #endif
-    float aa = min(.21, .034 + pixel * 2.2);
-    edge += grain * .115;
-    groove += grain * .064;
-    float bed = 1.0 - smoothstep(-aa, aa + .08, edge);
-    float block = 1.0 - smoothstep(-aa, aa, groove);
-    float bank = smoothstep(-.055, .026, edge) * (1.0 - smoothstep(.026, .115, edge));
-    float compaction = (.30 * bed + .70 * block) * (.92 + .15 * wear + grain * .39);
-    float height = _Depth * (bank * .29 - compaction);
+    float2 sole = SAMPLE_TEXTURE2D(_SoleMap, sampler_SoleMap, i.uv).rg;
+    float3 normalTS = UnpackNormal(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, i.uv));
 
-    // Recover the sun-facing slope from the height gradient in metres, independent of UV orientation.
-    float det = dx.x * dy.y - dx.y * dy.x;
-    float2 slope = (ddx(height) * float2(dy.y, -dy.x) + ddy(height) * float2(-dx.y, dx.x))
-                   * sign(det) / max(abs(det), 1e-9);
-    float relief = clamp(-dot(slope, _MainLightPosition.xz), -.62, .78) * detail;
-    float press = saturate(i.fade * _Pressure) * envelope;
-    float3 shade = float3(.89, .98, 1.06) * compaction;
-    // Multiply the lit surface, preserving its texture, shadows and local colour.
-    return half4(max(.19, 1.0 + press * (relief + bank * .15 - shade) * _Color.rgb), 1);
+    // WalkerFootMarkBaker encodes height derivatives for a 1 m square at 2 cm depth.
+    // Convert back to world slopes using the rotated, per-robot sole dimensions.
+    float2 gradient = -normalTS.xy / max(normalTS.z, .1) * (_Depth / .02);
+    float dhx = dot(gradient, ddx(i.uv));
+    float dhy = dot(gradient, ddy(i.uv));
+    float3 area = cross(dx, dy);
+    float3 up = area * (area.y < 0 ? -1 : 1) * rsqrt(max(dot(area, area), 1e-20));
+    float3 slope = dhx * cross(dy, up) + dhy * cross(up, dx);
+    slope *= sign(area.y) / max(abs(dot(area, up)), 1e-10);
+
+    float3 sun = _MainLightPosition.xyz;
+    float light = saturate(dot(SafeNormalize(up - slope), sun)) - saturate(dot(up, sun));
+    float compact = sole.r * _Pressure * (.88 + .12 * wear + grain * .48);
+    float3 shade = float3(.89, .98, 1.06) * compact;
+    float relief = light * detail * 2.1 * saturate(20.0 * (sole.r + sole.g)) + sole.g * .24;
+    // Neutral multiplier outside the print and at the end of its lifetime.
+    return half4(1.0 + i.fade * clamp(relief - shade, -1.45, .78) * _Color.rgb, 1);
 }

@@ -156,6 +156,21 @@ namespace RAV.Scripts.AI.WaypointGraph
 
         internal int FindNearestReachableNode(Vector3 position, int start)
         {
+            return FindNearest(position, start, 0f);
+        }
+
+        internal bool BelowDriveableSurface(float bottomY)
+        {
+            return source && source.validateSurface && bottomY < source.minimumGroundY + _worldOffset.y;
+        }
+
+        internal int FindBankEntry(Vector3 bottom, float radius)
+        {
+            return FindNearest(bottom, -1, radius);
+        }
+
+        private int FindNearest(Vector3 position, int start, float entryRadius)
+        {
             if (!IsBuilt)
             {
                 return -1;
@@ -173,12 +188,26 @@ namespace RAV.Scripts.AI.WaypointGraph
                 float distanceSqr = delta.sqrMagnitude;
                 if (distanceSqr < nearestDistanceSqr)
                 {
+                    // If pushed off the graph, a nearby deck node can be behind a solid wall.
+                    if (entryRadius > 0f)
+                    {
+                        if (distanceSqr > 60f * 60f) continue;
+                        var lift = Vector3.up * entryRadius;
+                        if (Physics.CheckCapsule(position + lift, _positions[i] + lift, entryRadius * .85f,
+                                source.obstacleMask, QueryTriggerInteraction.Ignore))
+                            continue;
+                    }
                     nearestDistanceSqr = distanceSqr;
                     nearestNodeId = i;
                 }
             }
 
             return nearestNodeId;
+        }
+
+        internal bool HasGroundAlong(Vector3 from, Vector3 to)
+        {
+            return !source || source.HasGroundAlong(from, to, _worldOffset.y);
         }
 
         public int GetRandomNodeId()

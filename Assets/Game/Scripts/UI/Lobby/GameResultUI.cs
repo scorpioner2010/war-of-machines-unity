@@ -17,13 +17,13 @@ namespace RAV.Scripts.UI.Lobby
     {
         private const int ResultDisplayDelayMilliseconds = 2000;
         private const int QueuedResultDisplayDelayMilliseconds = 350;
-        private const string GoldColor = "#D6B56A";
+        private const string GoldColor = "#FFC367";
         private const string OliveColor = "#7C8568";
-        private const string LabelColor = "#C1C2B4";
-        private const string ValueColor = "#F1EEE2";
-        private const string MutedColor = "#8E9583";
+        private const string LabelColor = "#CCD6D5";
+        private const string ValueColor = "#F4F5EC";
+        private const string MutedColor = "#A9BBBD";
         private const string PendingColor = "#D7A85C";
-        private const string WinColor = "#86BD6A";
+        private const string WinColor = "#9ADB86";
         private const string LoseColor = "#C86B5A";
         private const string DrawColor = "#83A7B8";
 
@@ -336,6 +336,7 @@ namespace RAV.Scripts.UI.Lobby
             if (data.RewardsAvailable)
             {
                 rewardLines =
+                    $"<size=17><color={GoldColor}><b>{ClientLocalizationRuntime.Translate("REWARDS")}</b></color></size>\n" +
                     BuildValueLine("XP EARNED", data.XpEarned.ToString(), GoldColor) + "\n" +
                     BuildValueLine("BOLTS", data.Bolts.ToString(), GoldColor) + "\n" +
                     BuildValueLine("FREE XP", data.FreeXp.ToString(), GoldColor) + "\n" +
@@ -344,22 +345,17 @@ namespace RAV.Scripts.UI.Lobby
             else
             {
                 rewardLines =
-                    $"<size=15><color={PendingColor}><b>{ClientLocalizationRuntime.Translate("REWARDS / SYNCHRONIZING")}</b></color></size>\n" +
-                    $"<size=15><color={MutedColor}>{ClientLocalizationRuntime.Translate("Close to refresh your profile")}</color></size>\n" +
-                    BuildValueLine("XP", "PENDING", PendingColor) + "\n" +
-                    BuildValueLine("BOLTS", "PENDING", PendingColor) + "\n" +
-                    BuildValueLine("FREE XP", "PENDING", PendingColor) + "\n" +
-                    BuildValueLine("MMR", "PENDING", PendingColor);
+                    $"<size=17><color={PendingColor}><b>{ClientLocalizationRuntime.Translate("REWARDS / SYNCHRONIZING")}</b></color></size>\n" +
+                    $"<size=17><color={MutedColor}>{ClientLocalizationRuntime.Translate("Close to refresh your profile")}</color></size>";
             }
 
             return
                 $"<align=center><size=24><color={GoldColor}><b>{ClientLocalizationRuntime.Translate("MISSION DEBRIEF")}</b></color></size>\n" +
-                $"<size=11><color={OliveColor}>------------------------------</color></size>\n" +
-                $"<size=27><color={resultColor}><b>{result}</b></color></size>\n" +
-                $"<size=15><color={MutedColor}>{ClientLocalizationRuntime.Translate("BATTLE RESULT")}</color></size>\n\n" +
-                $"<size=15><color={GoldColor}><b>{ClientLocalizationRuntime.Translate("REWARDS")}</b></color></size>\n" +
+
+                $"<size=32><color={resultColor}><b>{result}</b></color></size>\n" +
+                $"<size=17><color={MutedColor}>{ClientLocalizationRuntime.Translate("BATTLE RESULT")}</color></size>\n\n" +
                 rewardLines + "\n\n" +
-                $"<size=15><color={GoldColor}><b>{ClientLocalizationRuntime.Translate("COMBAT PERFORMANCE")}</b></color></size>\n" +
+                $"<size=17><color={GoldColor}><b>{ClientLocalizationRuntime.Translate("COMBAT PERFORMANCE")}</b></color></size>\n" +
                 BuildValueLine("KILLS", data.Kills.ToString(), ValueColor) + "\n" +
                 BuildValueLine("DAMAGE", data.Damage.ToString(), ValueColor) +
                 "</align>";
@@ -370,7 +366,7 @@ namespace RAV.Scripts.UI.Lobby
             string translatedValue = value == "PENDING"
                 ? ClientLocalizationRuntime.Translate(value)
                 : value;
-            return $"<size=17><color={LabelColor}>{ClientLocalizationRuntime.Translate(label)}</color> <color={OliveColor}>:</color> <color={valueColor}><b>{translatedValue}</b></color></size>";
+            return $"<size=20><color={LabelColor}>{ClientLocalizationRuntime.Translate(label)}</color> <color={OliveColor}>:</color> <color={valueColor}><b>{translatedValue}</b></color></size>";
         }
 
         private static string GetResultColor(string result)

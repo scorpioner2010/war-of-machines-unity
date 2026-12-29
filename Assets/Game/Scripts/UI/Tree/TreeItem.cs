@@ -1,7 +1,6 @@
-using System;
 using System.Globalization;
-using System.Threading;
-using Cysharp.Threading.Tasks;
+using RAV.Scripts.Networking.Lobby;
+using RAV.Scripts.UI.Localization;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -31,178 +30,92 @@ namespace RAV.Scripts.UI.Tree
         public CanvasGroup canvasGroup;
         public RectTransform rectTransform;
 
-        private const float StateFadeDuration = 0.4f;
-        private CancellationTokenSource _stateFadeCancellation;
+        [SerializeField] private TMP_Text status;
+        [SerializeField] private Image stateIcon;
+        [SerializeField] private Sprite hangar, combat, researched, research, locked;
+        [SerializeField] private Image statusBand;
 
-        private void OnDestroy()
+        public VehicleResearchStatus Status { get; private set; }
+
+        public void ApplyVisualState(VehicleResearchProgress progress)
         {
-            if (_stateFadeCancellation == null)
+            Status = progress.Status;
+            var info = new VehicleCardInfo(progress);
+            image.color = info.Hidden ? Color.black :
+                progress.Status == VehicleResearchStatus.LockedByResearch
+                    ? new Color32(161, 171, 177, 255) : Color.white;
+            priceValue.text = info.Bolts;
+            expValue.text = info.Xp;
+            status.text = info.Label;
+            status.color = info.Tint;
+            statusBand.color = new Color(info.Tint.r, info.Tint.g, info.Tint.b, 0.11f);
+            stateIcon.sprite = progress.Status switch
             {
-                return;
-            }
-
-            _stateFadeCancellation.Cancel();
-            _stateFadeCancellation.Dispose();
-            _stateFadeCancellation = null;
-        }
-
-        public void ApplyVisualState(
-            int purchaseCost,
-            int researchCost,
-            bool owned,
-            bool researched,
-            bool locked,
-            bool unavailable)
-        {
-            if (image != null)
-            {
-                image.color = unavailable ? Color.black : Color.white;
-            }
-
-            bool showPurchaseCost = unavailable || !owned;
-            bool showResearchCost = unavailable || !researched;
-            string purchaseValue = unavailable ? "~~~" : FormatResourceValue(purchaseCost);
-            string researchValue = unavailable ? "~~~" : FormatResourceValue(researchCost);
-
-            if (priceValue != null)
-            {
-                priceValue.text = purchaseValue;
-            }
-
-            if (expValue != null)
-            {
-                expValue.text = researchValue;
-            }
-
-            _stateFadeCancellation?.Cancel();
-            _stateFadeCancellation?.Dispose();
-            _stateFadeCancellation = new CancellationTokenSource();
-            FadeStateAsync(
-                showPurchaseCost,
-                showResearchCost,
-                owned,
-                locked,
-                _stateFadeCancellation.Token).Forget();
+                VehicleResearchStatus.Owned => info.InBattle ? combat : hangar,
+                VehicleResearchStatus.AvailableToBuy => researched,
+                VehicleResearchStatus.AvailableToResearch => research,
+                _ => locked
+            };
         }
 
         public void SetSelected(bool selected)
         {
-            if (isSelect != null)
-            {
-                isSelect.SetActive(selected);
-            }
-
-            if (canvasGroup != null)
-            {
-                canvasGroup.alpha = selected ? 1f : 0.35f;
-            }
+            if (isSelect != null) isSelect.SetActive(selected);
         }
+    }
 
-        private async UniTaskVoid FadeStateAsync(
-            bool showPurchaseCost,
-            bool showResearchCost,
-            bool showOwned,
-            bool showLocked,
-            CancellationToken cancellationToken)
+    internal readonly struct VehicleCardInfo
+    {
+        public readonly bool Hidden, InBattle;
+        public readonly string Label, Xp, Bolts;
+        public readonly Color Tint;
+
+        public VehicleCardInfo(VehicleResearchProgress p)
         {
-            float priceValueStart = PrepareGroup(
-                priceValueCanvasGroup,
-                priceValue != null ? priceValue.gameObject : null,
-                showPurchaseCost);
-            float priceTextStart = PrepareGroup(
-                priceTextCanvasGroup,
-                priceText,
-                showPurchaseCost);
-            float expValueStart = PrepareGroup(
-                expValueCanvasGroup,
-                expValue != null ? expValue.gameObject : null,
-                showResearchCost);
-            float expTextStart = PrepareGroup(
-                expTextCanvasGroup,
-                expText,
-                showResearchCost);
-            float ownedStart = PrepareGroup(isHaveCanvasGroup, isHave, showOwned);
-            float lockedStart = PrepareGroup(isCloseCanvasGroup, isClose, showLocked);
-
-            try
+            Hidden = p.Status == VehicleResearchStatus.Hidden;
+            InBattle = p.Status == VehicleResearchStatus.Owned && p.Node != null
+                && BattleSessionClientState.IsLocked(p.Node.id);
+            Xp = Hidden ? "-" : p.HasVariableResearchPrice
+                ? Format("from {0}", Number(p.RequiredXp)) : Number(p.RequiredXp);
+            Bolts = Hidden || p.Vehicle == null ? "-" : Number(p.PurchaseCost);
+            (string key, Color32 tint) = p.Status switch
             {
-                float elapsed = 0f;
-                while (elapsed < StateFadeDuration)
-                {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    float progress = Mathf.Clamp01(elapsed / StateFadeDuration);
-                    float easedProgress = Mathf.SmoothStep(0f, 1f, progress);
-
-                    SetAlpha(priceValueCanvasGroup, priceValueStart, showPurchaseCost, easedProgress);
-                    SetAlpha(priceTextCanvasGroup, priceTextStart, showPurchaseCost, easedProgress);
-                    SetAlpha(expValueCanvasGroup, expValueStart, showResearchCost, easedProgress);
-                    SetAlpha(expTextCanvasGroup, expTextStart, showResearchCost, easedProgress);
-                    SetAlpha(isHaveCanvasGroup, ownedStart, showOwned, easedProgress);
-                    SetAlpha(isCloseCanvasGroup, lockedStart, showLocked, easedProgress);
-
-                    await UniTask.Yield(PlayerLoopTiming.Update, cancellationToken);
-                    elapsed += Time.unscaledDeltaTime;
-                }
-
-                cancellationToken.ThrowIfCancellationRequested();
-                CompleteGroup(priceValueCanvasGroup, priceValue != null ? priceValue.gameObject : null, showPurchaseCost);
-                CompleteGroup(priceTextCanvasGroup, priceText, showPurchaseCost);
-                CompleteGroup(expValueCanvasGroup, expValue != null ? expValue.gameObject : null, showResearchCost);
-                CompleteGroup(expTextCanvasGroup, expText, showResearchCost);
-                CompleteGroup(isHaveCanvasGroup, isHave, showOwned);
-                CompleteGroup(isCloseCanvasGroup, isClose, showLocked);
-            }
-            catch (OperationCanceledException)
-            {
-            }
+                VehicleResearchStatus.Owned when InBattle => ("In combat", new Color32(255, 157, 112, 255)),
+                VehicleResearchStatus.Owned => ("In hangar", new Color32(130, 231, 183, 255)),
+                VehicleResearchStatus.AvailableToBuy => ("Researched", new Color32(135, 207, 252, 255)),
+                VehicleResearchStatus.AvailableToResearch => ("Ready to research", new Color32(255, 198, 106, 255)),
+                VehicleResearchStatus.LockedByResearch => ("Not researched", new Color32(208, 215, 218, 255)),
+                _ => ("Unavailable", new Color32(168, 176, 180, 255))
+            };
+            Label = ClientLocalizationRuntime.Translate(key);
+            Tint = tint;
         }
 
-        private static float PrepareGroup(CanvasGroup group, GameObject fallback, bool visible)
+        public string Hint(VehicleResearchProgress p)
         {
-            if (group == null)
+            var source = p.PredecessorName == "previous vehicle" || string.IsNullOrEmpty(p.PredecessorName)
+                ? ClientLocalizationRuntime.Translate("previous vehicle") : p.PredecessorName;
+            switch (p.Status)
             {
-                if (fallback != null)
-                {
-                    fallback.SetActive(visible);
-                }
-
-                return -1f;
+                case VehicleResearchStatus.Owned:
+                    return ClientLocalizationRuntime.Translate(InBattle
+                        ? "Purchased. Available after battle" : "Purchased and in your hangar");
+                case VehicleResearchStatus.AvailableToBuy:
+                    if (p.Vehicle == null) return ClientLocalizationRuntime.Translate("Price unavailable");
+                    return p.MissingBolts > 0 ? Format("Short by {0} bolts", Number(p.MissingBolts))
+                        : ClientLocalizationRuntime.Translate("Not in hangar");
+                case VehicleResearchStatus.LockedByResearch:
+                    return p.PredecessorVehicleId <= 0 ? Format("First acquire {0}", source)
+                        : Format("Need {0} XP on {1}", Number(p.MissingXp), source);
+                case VehicleResearchStatus.AvailableToResearch:
+                    return Format("Spend {0} XP from {1}", Number(p.RequiredXp), source);
+                default:
+                    return string.Empty;
             }
-
-            if (visible && !group.gameObject.activeSelf)
-            {
-                group.gameObject.SetActive(true);
-                group.alpha = 0f;
-            }
-
-            return group.alpha;
         }
 
-        private static void SetAlpha(CanvasGroup group, float start, bool visible, float progress)
-        {
-            if (group == null || start < 0f)
-            {
-                return;
-            }
-
-            float target = visible ? 1f : 0f;
-            group.alpha = Mathf.Lerp(start, target, progress);
-        }
-
-        private static void CompleteGroup(CanvasGroup group, GameObject fallback, bool visible)
-        {
-            if (group == null)
-            {
-                return;
-            }
-
-            group.alpha = visible ? 1f : 0f;
-            group.gameObject.SetActive(visible);
-        }
-
-        private static string FormatResourceValue(int value)
-        {
-            return value.ToString("N0", CultureInfo.InvariantCulture).Replace(",", ".");
-        }
+        internal static string Number(int n) => n.ToString("N0", CultureInfo.InvariantCulture).Replace(",", " ");
+        private static string Format(string key, params object[] args) =>
+            string.Format(ClientLocalizationRuntime.Translate(key), args);
     }
 }

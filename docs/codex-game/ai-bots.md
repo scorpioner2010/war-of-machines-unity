@@ -11,6 +11,7 @@ Current owner scripts:
   - Starts navigator and combat controller from `StartBrain(root, room)`.
 - `Assets/Game/Scripts/AI/WaypointGraph/BotNavigator.cs`
   - Server-side movement/path following controller.
+  - BotTrafficPlanner is a navigator-owned local steering helper. It reads only the room roster, nearby controller footprints and velocities, tests side routes against terrain and obstacles, and returns a direction and a forward limit. It never writes controls, goals or transforms. BotNavigator retains steering, pivot, recovery, and firing suppression. The existing proximity probes still handle wrecks and the graphless fallback.
   - Uses `WaypointGraphRuntime` and `WaypointAStarPathfinder` when a graph exists.
   - Tracks waypoint visits per bot and prefers unvisited graph nodes when no explicit combat target is active, then falls back to least-visited nodes.
   - Falls back to random movement if no graph is available, with the same nearby-robot avoidance steering.
@@ -23,6 +24,7 @@ Current owner scripts:
   - Delegates target scanning, validation, aim points, line-of-fire raycasts, lead prediction, fire gates, navigation control, input writing, and idle aim to focused helper classes in the same folder.
 - `Assets/Game/Scripts/AI/WaypointGraph/BotCombatTacticSelector.cs`
   - Plain C# server-side tactical layer used by `BotCombatController`.
+  - For reported contacts the selector owns the approach and a brief commitment to a free side lane. BotCombatController passes only the last reported location to this navigation decision. A report never authorizes aiming or shooting. The Map host test checks a blocked lane beside the south hangar.
   - Chooses the current combat tactic, keeps it stable, and outputs a navigation position, hold/move decision, fire permission, and minimum aim-readiness requirement.
   - Re-evaluates tactic choice every 3 seconds, keeps a tactic for at least 6 seconds unless a much better emergency option appears, and caches tactical navigation points briefly so bots do not repath every combat tick.
   - Uses the current `ServerRoom.GetPlayers()` list to score tactical positions against other active robots. It avoids occupied positions and refuses to hold/fire through same-team robots that are between the bot and its target.
@@ -88,7 +90,7 @@ Bot movement behavior:
 - A firing hold suppresses movement including local avoidance. The navigator resumes route following when combat releases the hold.
 - Exploration is per-bot state: `BotNavigator` increments a visit count when the nearest graph node changes. With `exploreUnvisitedNodes` enabled, destination selection first searches unvisited nodes at least `minDestinationDistance` away, then least-visited nodes.
 - Steering uses a 4-degree `turnDeadZoneAngle` by default, so tiny waypoint or avoidance errors do not flip the body between left and right. `turnInputSmoothing` defaults to 7 and exponentially smooths steering at the decision cadence, while large-angle pivot turns still stop forward movement normally.
-- Proximity avoidance is server-side and does not use scene-wide searches or runtime component creation. It casts eight horizontal directions at three vertical offsets, ignores the bot's own hierarchy, and recognizes registered live `VehicleRoot` colliders plus any server-side `Chassis` obstacles. Death debris is client-only, so server bots do not scan or simulate detached visual parts.
+- Proximity avoidance is server-side and does not use scene-wide searches or runtime component creation. The room planner uses the configured dynamic avoidance radius and weight for anticipation. Eight rays at three heights handle remaining chassis obstacles and provide fallback when the planner is inactive. Pivots count as progress for at most 205 cumulative degrees without translation, then recovery checks its reverse lane. Death debris is client-only, so server bots do not scan or simulate detached visual parts.
 - Combat navigation uses `BotNavigator.SetTargetPosition` for tactical/map positions. The navigator treats those position targets separately from transform targets, keeps them active after reaching the last waypoint node, and drives the final segment directly to the requested tactical position until combat clears or changes it.
 - `SetTarget` and `SetTargetPosition` clear the current path and allow an immediate repath so bots do not wait on `repathCooldown` before reacting to a new combat navigation command.
 - `UpdateTargetPosition` refreshes a moving target's path without resetting steering smoothing or pivot state, preventing target-motion updates from producing artificial left/right body oscillation.
@@ -202,4 +204,4 @@ Player autonomous control:
 
 BotTargetScanner ranks clear close threats before distant ones and checks the tactical friendly lane before locking on. MatchVisibilityService includes living AI takeovers after disconnect. MatchVisibilitySnapshotRecipients still excludes departed clients. PlayMode tests in BotBattle10v9PlayModeTests measure authoritative shots on Map with and without a pilot.
 
-BotCombatTacticSelector owns engagement spacing and close manoeuvres. BotCombatEngagementController owns settling and firing phases. BotCombatController combines them with the tactical reload hold. BotFiringPositionSearch filters unsafe firing distances. BotFireDecision owns shot tolerance while tracking and at short range. BotNavigator still owns steering.
+BotCombatTacticSelector owns engagement spacing and close manoeuvres. BotCombatEngagementController owns settling and firing phases. BotCombatController combines them with the tactical reload hold. BotFiringPositionSearch filters unsafe firing distances. The tactic selector measures friendly lane obstruction using chassis width and the whole segment, including close allies. When blocked, firing position search favors a clear lateral lane with a free approach. The fire checker still verifies the actual shot. BotFireDecision owns shot tolerance while tracking and at short range. BotNavigator still owns steering.

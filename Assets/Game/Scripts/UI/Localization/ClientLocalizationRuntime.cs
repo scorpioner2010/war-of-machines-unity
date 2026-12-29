@@ -124,6 +124,14 @@ namespace RAV.Scripts.UI.Localization
         private static readonly Dictionary<string, string[]> ExactTranslations =
             new Dictionary<string, string[]>(StringComparer.Ordinal)
             {
+                { "Battle server", new[] { "Ігровий сервер", "Игровой сервер" } },
+                { "Online", new[] { "Онлайн", "Онлайн" } },
+                { "Ping", new[] { "Пінг", "Пинг" } },
+                { "ms", new[] { "мс", "мс" } },
+                { "Checking servers...", new[] { "Перевірка серверів...", "Проверка серверов..." } },
+                { "Server list unavailable", new[] { "Список серверів недоступний", "Список серверов недоступен" } },
+                { "No servers online", new[] { "Немає активних серверів", "Нет активных серверов" } },
+                { "Choose another server", new[] { "Виберіть інший сервер", "Выберите другой сервер" } },
                 { "Server crosshair", new[] { "Приціл сервера", "Прицел сервера" } },
                 { "Hull Armor", new[] { "Броня корпусу", "Броня корпуса" } },
                 { "Turret Traverse Speed", new[] { "Поворот башти", "Поворот башни" } },
@@ -157,6 +165,26 @@ namespace RAV.Scripts.UI.Localization
                 { "Unable to load server statistics.", new[] { "Не вдалося завантажити статистику.", "Не удалось загрузить статистику." } },
                 { "SELECT A ROBOT", new[] { "ВИБЕРІТЬ РОБОТА", "ВЫБЕРИТЕ РОБОТА" } },
                 { "NO BATTLE HISTORY", new[] { "БОЇВ ЩЕ НЕ БУЛО", "БОЁВ ПОКА НЕ БЫЛО" } },
+                { "In hangar", new[] { "В ангарі", "В ангаре" } },
+                { "Researched", new[] { "Досліджено", "Исследовано" } },
+                { "Ready to research", new[] { "Можна дослідити", "Можно исследовать" } },
+                { "Not researched", new[] { "Не досліджено", "Не исследовано" } },
+                { "In combat", new[] { "У бою", "В бою" } },
+                { "Buy {0} for {1} bolts?", new[] { "Купити {0} за {1} болтів?", "Купить {0} за {1} болтов?" } },
+                { "Research {0}?\n{1}: -{2} XP", new[] { "Дослідити {0}?\n{1}: -{2} XP", "Исследовать {0}?\n{1}: -{2} XP" } },
+                { "previous vehicle", new[] { "попередню машину", "предыдущую машину" } },
+                { "In collection", new[] { "Придбано", "Куплено" } },
+                { "from {0}", new[] { "від {0}", "от {0}" } },
+                { "First acquire {0}", new[] { "Спершу придбайте {0}", "Сначала купите {0}" } },
+                { "Need {0} XP on {1}", new[] { "Бракує {0} XP на {1}", "Не хватает {0} XP на {1}" } },
+                { "Spend {0} XP from {1}", new[] { "Витратити {0} XP з {1}", "Потратить {0} XP с {1}" } },
+                { "Short by {0} bolts", new[] { "Бракує болтів: {0}", "Не хватает болтов: {0}" } },
+                { "Purchased and in your hangar", new[] { "Придбано й додано до ангара", "Куплено и добавлено в ангар" } },
+                { "Purchased. Available after battle", new[] { "Придбано. Доступно після бою", "Куплено. Доступно после боя" } },
+                { "Not in hangar", new[] { "Немає в ангарі", "Нет в ангаре" } },
+                { "Price unavailable", new[] { "Ціна недоступна", "Цена недоступна" } },
+                { "Research cost", new[] { "Вартість дослідження", "Стоимость исследования" } },
+                { "Purchase cost", new[] { "Вартість у болтах", "Стоимость в болтах" } },
                 { "Owned", new[] { "У наявності", "В наличии" } },
                 { "Unavailable", new[] { "Недоступно", "Недоступно" } },
                 { "--% WINS", new[] { "--% ПЕРЕМОГ", "--% ПОБЕД" } },
@@ -210,9 +238,9 @@ namespace RAV.Scripts.UI.Localization
                 { "Sniper sensitivity", new[] { "Чутливість в оптиці", "Чувствительность в оптике" } },
                 { "Vertical sync", new[] { "Вертикальна синхронізація", "Вертикальная синхронизация" } },
                 { "FPS limit", new[] { "Ліміт FPS", "Лимит FPS" } },
-                { "resolution", new[] { "роздільна здатність", "разрешение" } },
-                { "quality", new[] { "якість", "качество" } },
-                { "gamma", new[] { "гамма", "гамма" } },
+                { "Resolution", new[] { "Роздільна здатність", "Разрешение" } },
+                { "Graphics quality", new[] { "Якість графіки", "Качество графики" } },
+                { "Gamma", new[] { "Гамма", "Гамма" } },
                 { "General", new[] { "Загальні", "Общие" } },
                 { "Video", new[] { "Відео", "Видео" } },
                 { "Sound", new[] { "Звук", "Звук" } },
@@ -244,16 +272,16 @@ namespace RAV.Scripts.UI.Localization
                 { "Do you want to return to the \nmain menu?", new[] { "Повернутися до\nголовного меню?", "Вернуться в\nглавное меню?" } },
                 { "PENETRATION STATUS", new[] { "СТАТУС ПРОБИТТЯ", "СТАТУС ПРОБИТИЯ" } },
                 { "aim status", new[] { "статус прицілювання", "статус прицеливания" } },
-                { "music", new[] { "музика", "музыка" } },
-                { "sfx", new[] { "звукові ефекти", "звуковые эффекты" } },
-                { "UI", new[] { "ІНТЕРФЕЙС", "ИНТЕРФЕЙС" } },
+                { "Music", new[] { "Музика", "Музыка" } },
+                { "Sound effects", new[] { "Звукові ефекти", "Звуковые эффекты" } },
+                { "Interface", new[] { "Інтерфейс", "Интерфейс" } },
                 { "Vehicle", new[] { "Машина", "Машина" } },
                 { "Player", new[] { "Гравець", "Игрок" } },
                 { "Robot name", new[] { "Назва машини", "Название машины" } },
                 { "VEHICLE STATISTICS", new[] { "СТАТИСТИКА МАШИНИ", "СТАТИСТИКА МАШИНЫ" } },
-                { "ROBOTS PLAYED", new[] { "ЗІГРАНО НА МАШИНАХ", "БОЕВ НА МАШИНАХ" } },
+                { "ROBOTS PLAYED", new[] { "МОЇ МАШИНИ", "МОИ МАШИНЫ" } },
                 { "Turn Acceleration", new[] { "Прискорення повороту", "Ускорение поворота" } },
-                { "mode", new[] { "режим", "режим" } },
+                { "Display mode", new[] { "Режим екрана", "Режим экрана" } },
                 { "TYPE", new[] { "ТИП", "ТИП" } },
                 { "Nickname", new[] { "Нікнейм", "Никнейм" } },
                 { "bolts", new[] { "болти", "болты" } },
@@ -280,6 +308,7 @@ namespace RAV.Scripts.UI.Localization
                 { "Log in before connecting to the battle server.", new[] { "Увійдіть перед підключенням до бойового сервера.", "Войдите перед подключением к боевому серверу." } },
                 { "Free XP conversion is disabled in offline menu test mode.", new[] { "Конвертацію вільного досвіду вимкнено в автономному тестовому режимі меню.", "Конвертация свободного опыта отключена в автономном тестовом режиме меню." } },
                 { "Profile service is not available.", new[] { "Сервіс профілю недоступний.", "Сервис профиля недоступен." } },
+                { "Choose vehicle", new[] { "Оберіть машину", "Выберите машину" } },
                 { "Choose a vehicle and XP amount.", new[] { "Оберіть машину та кількість досвіду.", "Выберите машину и количество опыта." } },
                 { "Unable to convert Free XP.", new[] { "Не вдалося конвертувати вільний досвід.", "Не удалось конвертировать свободный опыт." } },
                 { "Free XP conversion timed out.", new[] { "Час очікування конвертації вільного досвіду вичерпано.", "Время ожидания конвертации свободного опыта истекло." } },
@@ -538,7 +567,14 @@ namespace RAV.Scripts.UI.Localization
                 }
             }
 
-            string winSuffix = translationIndex == 0 ? " ПЕРЕМОГИ" : " ПОБЕДЫ";
+            string drawSuffix = translationIndex == 0 ? " НІЧИЇХ" : " НИЧЬИХ";
+            if (value.EndsWith(drawSuffix, StringComparison.Ordinal))
+            {
+                source = value.Substring(0, value.Length - drawSuffix.Length) + " DRAWS";
+                return true;
+            }
+
+            string winSuffix = translationIndex == 0 ? " ПЕРЕМОГ" : " ПОБЕД";
             string lossSuffix = translationIndex == 0 ? " ПОРАЗОК" : " ПОРАЖЕНИЙ";
             if (value.EndsWith(winSuffix, StringComparison.Ordinal))
             {
@@ -639,10 +675,15 @@ namespace RAV.Scripts.UI.Localization
             {
                 string value = source.Substring(0, separatorIndex);
                 string suffix = source.Substring(separatorIndex);
+                if (suffix == " DRAWS")
+                {
+                    return value + (translationIndex == 0 ? " НІЧИЇХ" : " НИЧЬИХ");
+                }
+
                 if (suffix == " WINS" || suffix == " LOSSES")
                 {
                     string translatedSuffix = suffix == " WINS"
-                        ? (translationIndex == 0 ? " ПЕРЕМОГИ" : " ПОБЕДЫ")
+                        ? (translationIndex == 0 ? " ПЕРЕМОГ" : " ПОБЕД")
                         : (translationIndex == 0 ? " ПОРАЗОК" : " ПОРАЖЕНИЙ");
                     return value + translatedSuffix;
                 }
@@ -1110,9 +1151,9 @@ namespace RAV.Scripts.UI.Localization
             RectTransform cloneRect = clone.GetComponent<RectTransform>();
             if (cloneRect != null)
             {
-                Vector2 anchoredPosition = cloneRect.anchoredPosition;
-                anchoredPosition.x = 150f;
-                cloneRect.anchoredPosition = anchoredPosition;
+                // Keep the language selector aligned with the sign-in card.
+                cloneRect.anchoredPosition = new Vector2(420f, 344f);
+                cloneRect.sizeDelta = new Vector2(510f, cloneRect.sizeDelta.y);
             }
 
             clone.SetActive(true);

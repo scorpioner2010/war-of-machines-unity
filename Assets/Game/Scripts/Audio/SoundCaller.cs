@@ -19,6 +19,8 @@ namespace RAV.Scripts.Audio
         public float sfxMaxDistance = AudioManager.DefaultSfxMaxDistance;
         public AudioRolloffMode sfxRolloffMode = AudioRolloffMode.Logarithmic;
 
+        [Min(1f)] public float distantShotMeters = 155f;
+        private AudioPreset _battleAir;
         private static bool _battleAudioActive;
         private float _appliedSfxMinDistance = float.NaN;
         private float _appliedSfxMaxDistance = float.NaN;
@@ -271,6 +273,25 @@ namespace RAV.Scripts.Audio
             _in.Manager.PlayMusic(element);
         }
 
+        public static AudioPreset PlayCannon(string eventName, Vector3 position, string robotCode, bool local)
+        {
+            if (!CanPlay()) return null;
+
+            AudionElement sound = null;
+            if (!local && AudioListenerRoot.TryGetPosition(out Vector3 listener)
+                && (position - listener).sqrMagnitude >= _in.distantShotMeters * _in.distantShotMeters)
+            {
+                string distant = eventName == AudioEventNames.HeavyShot
+                    ? AudioEventNames.DistantHeavyShot : AudioEventNames.DistantShot;
+                sound = _in.resources.GetResource(distant, SoundType.Sfx);
+            }
+
+            sound ??= _in.resources.GetResource(eventName, SoundType.Sfx, robotCode);
+            var preset = _in.Manager.PlaySfx(sound, position);
+            preset?.ConfigureCannon(local);
+            return preset;
+        }
+
         public static void StartBattleAudio()
         {
             if (!CanPlay())
@@ -285,6 +306,9 @@ namespace RAV.Scripts.Audio
 
             _battleAudioActive = true;
             PlayMusic(AudioEventNames.BattleMusic);
+            var wind = _in.resources.GetResource(AudioEventNames.BattleAir, SoundType.Sfx);
+            _in._battleAir = _in.Manager.PlaySfx(wind, Vector3.zero, loop: true);
+            _in._battleAir?.ConfigureForeground(105);
         }
 
         public static void StopBattleAudio()
@@ -302,6 +326,11 @@ namespace RAV.Scripts.Audio
                 return;
             }
 
+            if (_in._battleAir != null && _in._battleAir.EventName == AudioEventNames.BattleAir)
+            {
+                _in._battleAir.Stop();
+            }
+            _in._battleAir = null;
             StopMusic();
             PlayUi(AudioEventNames.UiBattleFinished);
         }
@@ -377,6 +406,7 @@ namespace RAV.Scripts.Audio
             }
             else if (type == MenuType.GameResult)
             {
+                StopBattleAudio();
                 PlayMusic(AudioEventNames.BattleResultMusic);
             }
         }

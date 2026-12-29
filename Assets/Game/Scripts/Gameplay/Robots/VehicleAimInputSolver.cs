@@ -80,7 +80,7 @@ namespace RAV.Scripts.Gameplay.Robots
             {
                 chassisFwd.Normalize();
                 targetYawFlat.Normalize();
-                turretYawLocal = Vector3.SignedAngle(chassisFwd, targetYawFlat, Vector3.up);
+                turretYawLocal = SignedPlanarAngle(chassisFwd, targetYawFlat, Vector3.up);
 
                 float maxLocalYaw = vehicleRoot.robotHullRotation.maxLocalYaw;
                 if (maxLocalYaw > 0f)
@@ -103,6 +103,15 @@ namespace RAV.Scripts.Gameplay.Robots
             result.CameraAimPoint = targetAimPoint;
             result.CameraAimForward = targetAimForward;
             return result;
+        }
+
+        // For nearly parallel directions the dot product alone rounds to 1.
+        // Retain the signed sine so tiny changes at high zoom remain continuous.
+        private static float SignedPlanarAngle(Vector3 from, Vector3 to, Vector3 axis)
+        {
+            float sine = Vector3.Dot(axis, Vector3.Cross(from, to));
+            float cosine = Vector3.Dot(from, to);
+            return Mathf.Atan2(sine, cosine) * Mathf.Rad2Deg;
         }
 
         private static float ComputeTargetGunPitch(
@@ -163,7 +172,7 @@ namespace RAV.Scripts.Gameplay.Robots
             forwardProjected.Normalize();
             targetProjected.Normalize();
 
-            float pitch = Vector3.SignedAngle(forwardProjected, targetProjected, pitchAxisWorld) + weaponAim.pitchOffset;
+            float pitch = SignedPlanarAngle(forwardProjected, targetProjected, pitchAxisWorld) + weaponAim.pitchOffset;
             return Mathf.Clamp(pitch, weaponAim.minPitch, weaponAim.maxPitch);
         }
     }

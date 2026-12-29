@@ -227,8 +227,9 @@ namespace RAV.Scripts.Gameplay.Robots
 
                 Vector3 positionBeforeMove = controller.transform.position;
                 Vector3 move = new Vector3(horizontalVelocity.x, _vVel, horizontalVelocity.z) * dt;
+                bool blocked = VehicleObstacleMotion.Constrain(controller, ref move);
                 CollisionFlags collisionFlags = controller.Move(move);
-                if ((collisionFlags & CollisionFlags.Sides) != 0)
+                if (blocked || (collisionFlags & CollisionFlags.Sides) != 0)
                 {
                     ReconcileForwardSpeedAfterSideCollision(positionBeforeMove, horizontalVelocity, dt);
                 }

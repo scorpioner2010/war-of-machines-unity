@@ -43,6 +43,11 @@ namespace RAV.Scripts.Audio
         public const string WalkerTurn = "Walker_Turn";
         public const string WalkerReloadReady = "Walker_Reload_Ready";
 
+        public const string BattleAir = "Battle_Air";
+        public const string DistantShot = "Cannon_Distant";
+        public const string DistantHeavyShot = "Cannon_Distant_Heavy";
+        public const string GroundHit = "Combat_Ground_Hit";
+        public const string HullBreak = "Combat_Hull_Break";
         public const string StandardShot = "Cannon_Medium_Shot";
         public const string HeavyShot = "Cannon_Heavy_Shot";
         public const string NoPenetrationTurret = "Combat_NoPenetration_Turret";

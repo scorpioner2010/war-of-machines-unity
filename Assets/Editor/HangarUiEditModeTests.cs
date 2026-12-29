@@ -79,6 +79,21 @@ public sealed class HangarUiEditModeTests
                 CheckCaption(button.GetComponentInChildren<TMP_Text>(true), button.rectTransform);
             }
 
+            var password = canvas.Find("Auth/AnimationPanel/InputFieldPassword").GetComponent<TMP_InputField>();
+            Assert.AreEqual(TMP_InputField.InputType.Password, password.inputType);
+
+            // Opaque skins must stay behind the scrollable roster, health fill and map.
+            void AssertBehind(string parent, string background, string content)
+            {
+                var host = canvas.Find(parent);
+                Assert.Less(host.Find(background).GetSiblingIndex(), host.Find(content).GetSiblingIndex(), parent);
+            }
+
+            AssertBehind("ProfileStatisticsPopup/ProfileStatisticsWindow", "StatsB2", "RobotsPlayedPanel");
+            const string hud = "GameplayHUD/GameplayHudContent/";
+            AssertBehind(hud + "GameplayHudPanels/VehicleStatusPanel/Hp", "backgroundHp2", "barHp");
+            AssertBehind(hud + "MiniMapRoot", "BorderImage", "SquareMask");
+
             var panel = canvas.Find("RightInfoPanel");
             void CheckHeading(string column, string divider)
             {
@@ -131,6 +146,7 @@ public sealed class HangarUiEditModeTests
     [TestCase("No penetration", "Не пробито", "Не пробито")]
     [TestCase("DAMAGE", "ШКОДА", "УРОН")]
     [TestCase("NO BATTLE HISTORY", "БОЇВ ЩЕ НЕ БУЛО", "БОЁВ ПОКА НЕ БЫЛО")]
+    [TestCase("Choose vehicle", "Оберіть машину", "Выберите машину")]
     public void DisplayLabelsSwitchLanguages(string key, string ukrainian, string russian)
     {
         Assert.AreEqual(ukrainian, ClientLocalizationRuntime.Translate(key, ClientLanguage.Ukrainian));

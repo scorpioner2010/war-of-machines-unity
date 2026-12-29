@@ -98,16 +98,20 @@ Current owner scripts:
   - Registers and opens the HUD through `MenuManager` when present; otherwise opens the HUD `Menu` directly because VehicleTest has no scene `MenuManager`.
   - Hides the scene-owned `GameplayHUD` while the centered expanded test panel is open, then reopens it when the panel is collapsed or vehicle control resumes. The test panel is responsive: it scales with the screen and switches its vehicle catalog/statistics card from two columns to a vertical layout on narrow screens.
   - Rebinds `GunCrosshair` canvas references against the scene Canvas.
+  - Owns test-mode HUD activation. Re-registering the scene menu deactivates its object. Reset its old fade state before reopening so the minimap and HUD can become visible when control resumes.
   - When the test controller spawns the test player or a bot, it directly binds the prefab's `VehicleHUD` to the test camera, vehicle root, and nickname so the standard in-world HP bar is visible and scales/rotates correctly.
 - `Assets/Game/Scripts/UI/HUD/GameplayMapHud.cs`
   - Gameplay map HUD for `MiniMapRoot` and `FullMapRoot`.
+  - GameplayMapProjection defines one north-up square from the four Map boundary walls for both the editor terrain bake and the two HUD views. Track the live map translation, including additive match slots. Keep image and robot layers registered at unit scale and zero offset in Client.
+  - Tactical indicators belong to the HUD. Read the local view and heading on the client and use only GameplayMapVisibilityState for other vehicle locations, including last-known and destroyed markers.
   - Uses an object-ID index for tracked vehicle markers and reuses inactive mini/full marker instances across visibility snapshots; the first allocation and all authored local-player marker references remain unchanged.
   - Keeps `MiniMapImage` and the independent `MiniMapRobotCanvas` as separate presentation layers: image scale/X/Y/offset changes do not scale or move the robot marker coordinate canvas.
   - Keeps `FullMapImage` and the independent `FullMapRobotCanvas` as separate presentation layers as well, so full-map alignment is not affected by mini-map tuning.
   - Reads separate full-map and mini-map image scale/X/Y/offset, robot-canvas scale/X/Y/offset, marker X/Y scale, and marker offset from `ClientSettings.gameplayRuntime` every frame, so both map views can be tuned during Play Mode without changing the scene hierarchy.
   - Keeps `mapTrackedVehicleIconScale` as the relative size of tracked robot markers compared with the local-player marker; existing markers are resized immediately when the setting changes.
   - Continues refreshing tracked ally/enemy markers during death spectator mode after the local network vehicle is despawned; only the dead local-player icon is hidden.
-  - Cloned tracked-vehicle markers receive the serialized `friendly_marker.png` or `enemy_marker.png` sprite while visibility, relation color, and destroyed-state behavior continue to come from `GameplayMapVisibilityState`.
+  - Uses Hud_Map_Tactical for both views. The raster covers 632.235 m around X -431.63 and Z 274.00, including an 8% margin in total. The source is the orthographic Map scene, terrain height and road layers, with the actual buildings and water. Refresh the sprite if the terrain or landmarks change.
+  - GameplayMapViewGraphic draws the camera field of view and gun direction below the marker layer. The yellow arrow follows the chassis. Blue and red triangles use the existing HUD sprites with white tint, faded red preserves a last known location and a cross marks destruction. Hold M for the larger view.
 - `Assets/Game/Scripts/UI/HUD/GameplayMapVisibilityState.cs`
   - Shared client visibility snapshot state used by both the map and vehicle visibility presenters.
   - Stores `Enemy` for direct team spotting and `EnemyLastKnown` for spotted-memory map markers.
@@ -160,3 +164,9 @@ Autonomous control UI:
 - The static button and indicator are authored in `Assets/Game/Scenes/Client.unity`; neither is created or discovered at runtime.
 
 GunCrosshair translates the shot status at presentation time. Shot outcomes and the wire format remain owned by gameplay.
+
+## RAV interface presentation
+
+The Client HUD hierarchy owns the performance label and panel visuals. PerformanceStatsHud owns live readings. Crosshair anchors, map projection, visibility, game state and fill values remain under the existing presenters. Player list rows use their own shared prefab.
+
+- Client.unity owns the vehicle strip and compact report geometry. Player and spectator share speedHudDisplaySpeedMultiplier (3.6 km/h per m/s). Do not scale movement.

@@ -3296,7 +3296,7 @@ MonoBehaviour:
   raycastLength: 4
   surfaceLayer:
     serializedVersion: 2
-    m_Bits: 264
+    m_Bits: 8
   groundOffset: 0
   maxVerticalCorrection: 0.5
   applyVerticalCorrection: 0
@@ -3334,7 +3334,7 @@ MonoBehaviour:
   rayDistance: 1.5
   groundLayer:
     serializedVersion: 2
-    m_Bits: 264
+    m_Bits: 8
   lerpSpeed: 10
   raycastInterval: 0.05
 --- !u!114 &7227677677995702757
@@ -3573,7 +3573,7 @@ MonoBehaviour:
   rayDistance: 2
   groundLayer:
     serializedVersion: 2
-    m_Bits: 264
+    m_Bits: 8
   lerpSpeed: 10
   raycastInterval: 0.05
 --- !u!114 &839321119422476913

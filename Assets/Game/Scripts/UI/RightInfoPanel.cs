@@ -31,6 +31,9 @@ namespace RAV.Scripts.UI
         [SerializeField] private Image levelIcon;
         [SerializeField] private Sprite[] levelSprites;
         [SerializeField] private TMP_Text progression;
+        [SerializeField] private GameObject hangarExperience;
+        [SerializeField] private GameObject catalogCosts;
+        [SerializeField] private TMP_Text researchPrice, purchasePrice, ownership, requirement;
 
         [Header("Survivability")]
         [SerializeField] private TMP_Text hitPoints;
@@ -243,6 +246,11 @@ namespace RAV.Scripts.UI
 
         private void SetContextButtons(Context context)
         {
+            bool tree = context == Context.DevelopmentTree;
+            if (hangarExperience != null) hangarExperience.SetActive(!tree);
+            if (catalogCosts != null) catalogCosts.SetActive(tree);
+            if (ownership != null) ownership.gameObject.SetActive(tree);
+            if (requirement != null) requirement.gameObject.SetActive(tree);
             if (battleButton != null)
             {
                 battleButton.gameObject.SetActive(context == Context.MainMenu);
@@ -326,7 +334,12 @@ namespace RAV.Scripts.UI
                 : node.factionCode);
             SetVehicleImage(node.code, !progress.IsVisible);
             SetLevelIcon(node.level);
-            SetText(progression, BuildProgressionText(progress));
+            var info = new VehicleCardInfo(progress);
+            SetText(researchPrice, info.Xp);
+            SetText(purchasePrice, info.Bolts);
+            SetText(ownership, info.Label);
+            if (ownership != null) ownership.color = info.Tint;
+            SetText(requirement, info.Hint(progress));
             SetText(hitPoints, vehicle != null ? vehicle.hp.ToString() : string.Empty);
             SetText(viewRange, FormatFloat(vehicle != null ? vehicle.viewRange : node.viewRange));
             SetText(turretArmor, vehicle != null ? vehicle.turretArmor : string.Empty);
@@ -353,7 +366,10 @@ namespace RAV.Scripts.UI
             SetText(faction, string.Empty);
             SetVehicleImage(null, false);
             SetLevelIcon(0);
-            SetText(progression, string.Empty);
+            SetText(researchPrice, string.Empty);
+            SetText(purchasePrice, string.Empty);
+            SetText(ownership, string.Empty);
+            SetText(requirement, string.Empty);
             SetText(hitPoints, string.Empty);
             SetText(viewRange, string.Empty);
             SetText(turretArmor, string.Empty);
@@ -372,27 +388,23 @@ namespace RAV.Scripts.UI
             SetText(accuracy, string.Empty);
             SetText(aimTime, string.Empty);
 
-            if (buyButton != null)
-            {
-                buyButton.interactable = false;
-            }
-
-            if (researchButton != null)
-            {
-                researchButton.interactable = false;
-            }
+            SetButtonStates(null);
         }
 
         private void SetButtonStates(VehicleResearchProgress progress)
         {
+            bool buy = progress?.Status == VehicleResearchStatus.AvailableToBuy && progress.Vehicle != null;
+            bool research = progress?.Status == VehicleResearchStatus.AvailableToResearch;
             if (buyButton != null)
             {
-                buyButton.interactable = progress.Status == VehicleResearchStatus.AvailableToBuy;
+                buyButton.gameObject.SetActive(buy);
+                buyButton.interactable = buy && progress.MissingBolts == 0;
             }
 
             if (researchButton != null)
             {
-                researchButton.interactable = progress.Status == VehicleResearchStatus.AvailableToResearch;
+                researchButton.gameObject.SetActive(research);
+                researchButton.interactable = research;
             }
         }
 
@@ -447,31 +459,6 @@ namespace RAV.Scripts.UI
 
             levelIcon.enabled = hasIcon;
             levelIcon.sprite = hasIcon ? levelSprites[spriteIndex] : null;
-        }
-
-        private static string BuildProgressionText(VehicleResearchProgress progress)
-        {
-            if (progress.Status == VehicleResearchStatus.Owned)
-            {
-                return "Owned";
-            }
-
-            if (progress.Status == VehicleResearchStatus.AvailableToBuy)
-            {
-                return "Purchase: " + progress.PurchaseCost;
-            }
-
-            if (progress.Status == VehicleResearchStatus.AvailableToResearch)
-            {
-                return "Research: " + progress.RequiredXp + " XP";
-            }
-
-            if (progress.Status == VehicleResearchStatus.LockedByResearch)
-            {
-                return "XP " + progress.CurrentXp + "/" + progress.RequiredXp;
-            }
-
-            return "Unavailable";
         }
 
         private static string BuildDamageText(VehicleLite vehicle, VehicleNode node)

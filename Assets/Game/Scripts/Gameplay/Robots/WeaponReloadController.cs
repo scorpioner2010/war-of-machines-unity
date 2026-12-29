@@ -173,7 +173,7 @@ namespace RAV.Scripts.Gameplay.Robots
                     SoundCaller.PlaySfxForRobot(
                         AudioEventSelector.GetReloadReadyEvent(vehicleRoot),
                         vehicleRoot != null ? vehicleRoot.transform.position : transform.position,
-                        vehicleRoot?.RuntimeStats?.Code);
+                        vehicleRoot?.RuntimeStats?.Code)?.ConfigureForeground(45);
                 }
 
                 _wasReloadingForAudio = isReloadingForAudio;

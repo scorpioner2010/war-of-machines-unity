@@ -129,7 +129,6 @@ namespace RAV.Scripts.UI.HUD
             if (nicknameText != null)
             {
                 ClientLocalizationRuntime.PreserveValue(nicknameText);
-                ClientLocalizationRuntime.PreserveValue(nicknameText);
                 nicknameText.text = string.IsNullOrEmpty(_nickname) ? "-" : _nickname;
             }
 

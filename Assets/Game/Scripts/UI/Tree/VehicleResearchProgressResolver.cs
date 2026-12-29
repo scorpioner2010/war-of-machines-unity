@@ -25,6 +25,8 @@ namespace RAV.Scripts.UI.Tree
         public bool IsResearchUnlocked;
         public int PredecessorVehicleId;
         public int PurchaseCost;
+        public int MissingBolts;
+        public bool HasVariableResearchPrice;
         public int RequiredXp;
         public int CurrentXp;
         public int MissingXp;
@@ -34,6 +36,7 @@ namespace RAV.Scripts.UI.Tree
     public class VehicleResearchProgressResolver
     {
         private readonly VehicleGraph _graph;
+        private readonly int _bolts;
         private readonly Dictionary<int, OwnedVehicleDto> _ownedByVehicleId = new Dictionary<int, OwnedVehicleDto>();
         private readonly Dictionary<int, bool> _researchedByVehicleId = new Dictionary<int, bool>();
         private readonly Dictionary<int, VehicleLite> _vehiclesById = new Dictionary<int, VehicleLite>();
@@ -41,6 +44,7 @@ namespace RAV.Scripts.UI.Tree
         public VehicleResearchProgressResolver(PlayerProfile profile, VehicleGraph graph, VehicleLite[] vehicles)
         {
             _graph = graph;
+            _bolts = profile?.bolts ?? 0;
             IndexOwnedVehicles(profile);
             IndexResearchedVehicles(profile);
             IndexVehicles(vehicles);
@@ -68,6 +72,26 @@ namespace RAV.Scripts.UI.Tree
             {
                 progress.Status = VehicleResearchStatus.Hidden;
                 return progress;
+            }
+
+            progress.MissingBolts = System.Math.Max(0, progress.PurchaseCost - _bolts);
+            if (progress.IsOwned || progress.IsResearched)
+            {
+                // The profile stores completion, not the historical edge/payment.
+                // Keep this display price independent of the XP left after research.
+                int? minimum = null;
+                if (_graph?.edges != null)
+                {
+                    foreach (VehicleEdge edge in _graph.edges)
+                    {
+                        if (edge == null || edge.toId != node.id) continue;
+                        if (minimum.HasValue && minimum.Value != edge.requiredXp)
+                            progress.HasVariableResearchPrice = true;
+                        minimum = System.Math.Min(minimum ?? edge.requiredXp, edge.requiredXp);
+                    }
+                }
+
+                progress.RequiredXp = minimum ?? 0;
             }
 
             if (progress.IsOwned)
@@ -134,7 +158,9 @@ namespace RAV.Scripts.UI.Tree
                     continue;
                 }
 
-                if (!hasAffordableLink && missingXp < bestMissingXp)
+                // An owned predecessor is actionable even if an unowned branch costs less.
+                bool sameOwnership = (predecessor != null) == (progress.PredecessorVehicleId > 0);
+                if (!hasAffordableLink && (sameOwnership ? missingXp < bestMissingXp : predecessor != null))
                 {
                     bestMissingXp = missingXp;
                     progress.RequiredXp = requiredXp;

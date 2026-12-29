@@ -8662,3 +8662,287 @@ COMPLETED - Applied GameplaySpawner readiness ordering and VehicleRoot root orie
 - Limitation: Unity Editor EditMode tests were not launched because the project is already open in the existing Editor; assembly compilation and live API health validation passed.
 - Status: `COMPLETED`
 - Completed: 2026-12-26 (Asia/Manila).
+
+## IN_PROGRESS - Diagnose intermittent long-range crosshair shake, particularly sniper mode. Reproduce with frame data, distinguish camera, gun, HUD and zoom. Preserve existing changes. No production modifications requested. 2026-12-27T15:13:24
+
+Owners WeaponReticlePresenter, WeaponAimController, camera, VehicleAimInputSolver and GunCrosshair. No other working changes at baseline. Sample circle center, diameter, aim depth, camera, gun and turret per frame using a temporary local PlayMode host, stationary TZ-42 and controlled zoom. User identifies local circle or point. 2026-12-27T15:16:34
+
+Baseline 2/2, 4590 frames. At camera FOV 10, YUG shifted, d180, raw aim jumps 0.883px reversing each frame. Initial HUD cached old rect after zoom so repeat fetching active rect, native viewport and sweeping small angles. 2026-12-27T15:20:15
+
+Small angle sweep 2/2. In shifted Map, YUG at 476m, raw X reverses 0.35px while UI rect jumps 5.29px at 1080 height equivalent. Test native viewport, ensure HUD hierarchy active and replace cached world point only in second half of each run to isolate screen-to-world feedback. 2026-12-27T15:22:27
+
+Visible HUD Map with +4096 offset: alternating UI center YUG Titan 2.603 vs 0.219 px equivalent, TZ42 1.513 vs 0.173, when only cached world reconstruction changes. Camera direction stable. Real zoom logs include TZ23 near x7826, N17 near x11673. Exercise +8192 and +12288, actual 1920x1080 camera texture and camera-space HUD. 2026-12-27T15:23:39
+
+User requested fix and repeat. Full HD stress with camera-space canvas: TZ23 9.13px and Titan 20.36px jumps near 476m. Changes in existing VehicleAimInputSolver and WeaponReticlePresenter only, plus control doc and regression tests. Preserve zoom, timing, network payload and dispersion. Validate without probe feedback injection. 2026-12-27T15:26:12
+
+44/44 passed incl. new tests, zoom, shot, dispersion and Map. On 38 static scope phases per model (last 16 samples), FullHD max UI jump dropped from 20.41px to 0.001px on Titan and 9.13 to 0.022px on TZ23. Verify production overlay on four offsets with time steps 30/60/100 Hz and large pans. 2026-12-27T15:28:50
+
+COMPLETED 2026-12-27T15:30:21 - Fixed small-angle aim precision and stable view-space reticle reconstruction. Local Unity D3D11 PlayMode 44/44 plus 4/4 stock HUD Map tests on TZ-42, TZ-23 101F and YUG Titan with offsets 0/4096/8192/12288. Included scope shot, zoom, dispersion, fixed dt 30/60/100Hz. Temporary probes archived outside project in C:\Users\TorasPC\Documents\Codex\2026-12-16\d-programing-unityprojects-rav-unity-map-2\AimQA, results.csv and fixed.xml/overlay.xml. No standalone build or remote multiplayer retest.
+
+## IN_PROGRESS - Restore historic tracked marks, lighten walker footprints and create and bind normal maps. Verify old visuals, new lighting and Map. Preserve prior uncommitted aim solver/presenter, zoom tests, robot control docs and journal. 2026-12-27T15:47:27
+
+Historic shader before 84d5cc7f used the original alpha-blended texture. Keep modern UV1 fade, independent movement and gap/visibility logic. Walker owner controls placement, shader and material own lighting. Capture baseline with the earlier eight model probe in temporary files. 2026-12-27T15:48:53
+
+Initial Map before.xml passed, 34 walker stamps median/max below .001 m, stationary deltas zero. Restore original alpha tracks using timing UV1. WalkerFootMarkBaker persists a sole normal and pressure/rim texture, shader uses world derivatives for actual rotated sole sizes, alpha .32, pressure .90, depth .018 m. Verify material bindings and import on every walker. 2026-12-27T15:51:47
+
+First bake generated both maps but reimport of the second asset left the first unbound in the material. Bind both after importing, guard missing resources, suppress neutral normal rounding outside sole, rerun bake and focused EditMode tests. 2026-12-27T15:52:55
+
+Rebake succeeded and both maps have serialized GUIDs. Focused EditMode 8/8. Use deterministic catalog cycling in temporary probe to cover all eight models. Capture visible marks, no-depth variants and bare ground. 2026-12-27T15:53:47
+
+Map after.xml passed with 42 aligned stamps; all eight models stopped cleanly. Relief subtle on actual 2-4 m soles. Increase optical depth to .045m, edge light and slight compression for visibility. Keep alpha .32. Compare to previous shader on exact same stamps, including normal off and bare views. 2026-12-27T15:55:59
+
+Map final.xml passed, 27 stamps, former material vs new at same UV and light reduced mean luminance loss from 27-30% to 9-11% in three samples. ARGUS had one mark, camera threshold excluded it. Tune alpha to .38 for slightly better reading on grass. Require every model to have enough geometry and include single walker marks in comparisons. 2026-12-27T15:57:13
+
+Verified Map 1/1, 45 aligned stamps, zero additions after stop for all eight vehicles. Matched comparisons on four walkers: mean luma loss in previously darkened pixels ~28-29% to ~12%. Normals on/off change lighting as expected. Archive temporary fixture, late observer and old comparison shader; update docs and retest. 2026-12-27T15:58:18
+
+COMPLETED - Original tracked texture, alpha blend, edge falloff restored while retaining UV1 fade and visibility/gap handling. WalkerFootMarks alpha .38 pressure 1.04 depth .045m; WalkerSoleNormal and WalkerSolePressure baked, bound and validated. Final clean EditMode 8/8, Map PlayMode D3D11 1/1, real Map images reviewed, git diff --check clean. Evidence C:\Users\TorasPC\Documents\Codex\2026-12-16\d-programing-unityprojects-rav-unity-map-2\MarksQA\cleanEdit.xml, verified.xml, verified images, measurements.csv. Unity local host only, no player rebuild. 2026-12-27T15:58:57
+
+## IN_PROGRESS - Audit desktop Sounds library, improve weak tier 2 shots and battlefield audio, preserve local engine/guns at far camera, attenuate remote shots over full Map. Plan before changes, verify in Unity. Existing aim, marks, MapBorderDashes, docs and journal changes retained. 2026-12-28T02:08:00
+
+398 files decoded (390 unique), auditioned representative excerpts of each; 3653s total. 29 baked SFX in scratch, first ogg export failed, switched to verified WAV. Pre-change Map regression. Existing owners AudioPreset/Manager/Resources, SoundCaller, RobotEngineAudio, NetworkWeaponShooter and client DeathLogic. Client engine master .05 and 4/50m log, active high loop at idle, 32 physical sources for 20 robots. Goal: optimize prioritization, stable owner, distant variants, ambience and ground impacts without RPC changes. 2026-12-28T02:17:23
+
+Baseline passed. User also requested balance all sounds. 106 configured event records, 122 active clip entries. Install staged clips/configs and test lookup. 2026-12-28T02:24:14
+
+EditMode audio passed 12/12. Running temporary 20-vehicle Map test of owner engine, shot mix, wind, pooled source and volume. 2026-12-28T02:25:41
+
+Map test + scope 2/2. Test camera shifted but listener stayed at origin. Bind to local camera on Init and rebind. Check rendered mix using offline capture. 2026-12-28T02:28:18
+
+Offline Unity render positive, 20 concurrent shots active, distance 15 to 1095 m, 36m zoom, listener aligned. Verify actual FishNet bot firing while observing unmodified battle. 2026-12-28T02:29:50
+
+Live bot test 18 of 18 RPC shots, 8 ground hits. Some sources still flagged virtual in the start frame. Measure again after 80-300 ms to verify voice allocation. 2026-12-28T02:31:15
+
+22/22 active bot reports after mixer update. Test isolated UI, Music and SFX gains at 100/50/0/100%, restore in-memory editor values in finally. 2026-12-28T02:32:55
+
+All three independent gain checks passed and originals restored. Archive temporary play fixture and verify full active bank in EditMode. 2026-12-28T02:33:57
+
+Expanded test first failed because it assumed a mandatory stop event. Five original profiles intentionally transition to idle with no optional stop recording. Validate all assigned events. Run git diff --check outside sandbox due to git-lfs runtime access denial. 2026-12-28T02:35:02
+
+COMPLETED - Analyzed 398 files and listened to excerpts from each. Added 29 prepared SFX and balanced 122 active clip bindings, preserving user faders and disabled old ambience. Six tier II pairs, distant shots from 155m with 1300m curve, engine mixing, owner zoom, camera binding, new impacts, steps, reload and ambience. 64 real voices. Updated audio-presentation.md. Final bank.xml EditMode 13/13, capture.xml Map 1/1 (36m zoom aligned, offline mix 20 of 20 shots, peak .353 sampled), live.xml 2/2 incl scope and 18 shots, settle.xml 1/1 22 of 22 after mixer update, levels.xml 1/1. Removed temporary fixture. git diff --check passed. Evidence and RAV-II.wav in C:\Users\TorasPC\Documents\Codex\2026-12-16\d-programing-unityprojects-rav-unity-map-2\SoundQA. Local FishNet host in Unity batch only, no standalone, separate network clients or speaker test. Client rebuild required. 2026-12-28T02:35:35
+
+## IN_PROGRESS - Fix bots trapped under Map bridge and vehicles climbing non-driveable objects. Reproduce on Map, preserve deck crossings, terrain travel, movement authority and previous work. Verify regression and live gameplay. 2026-12-28T05:03:48
+
+Baseline: pre-existing changes in audio, marks, aim, Client, Terrain and docs retained. Inspect bridge geometry, graph edges, vehicle capsule sizes and existing offset tests. 2026-12-28T05:05:12
+
+Initial diagnostic used null conditional on Unity fake-null root collider, fixed the probe. Recheck baseline. 2026-12-28T05:06:27
+
+Scan passed 10/10. Bridge has a 30m deck, two full depth obstacle walls, graph allows water-bottom waypoints and uses 0.5m clearance vs radii 2.76-4.2m. User confirmed climbing houses and Obstacle. Baseline capsule drives. 2026-12-28T05:09:02
+
+Flat boxes stopped controllers, deck crossed both ways. Found combined Ground + Obstacle support masks (264) on wheel and chassis prefabs. Test actual houses, inclined objects, and roads separately. 2026-12-28T05:10:46
+
+Baseline confirmed ARGUS 4.36 m lift beside Hangar_v1_full (2), obstacle ramp climbed. Stage horizontal server motion guard, 29 support masks on 8 prefabs, generator ground checks and editor bake. Preserve existing mark masks and other scenes. 2026-12-28T05:13:03
+
+Updated movement passes all ramp checks and 16 deck drives, 12/12 baseline suite. Editor graph produced 21588 links in one connected component. Measure unmodified bot navigation on original Map links before installing bake. 2026-12-28T05:14:40
+
+Original Map targeted YUG Titan only crossed on 2/6 center approaches, sides reached water Y=-38 and jammed. Apply editor baked links and corridor/approach steering, test same six cases with YUG Titan. 2026-12-28T05:16:35
+
+26 AI tests passed. No routes entered water, 4 side approaches failed timing. Low turn effort on slow tracks with original 90-degree full input threshold. Use vehicle turn speed for steering ramp. 2026-12-28T05:37:51
+
+YUG Titan routes now 6/6 on deck, AI 26/26. Check ARGUS-7B and a live Map host match with 20 vehicles. 2026-12-28T05:39:26
+
+ARGUS 6/6, 90s 20 vehicle battle 19 moving bots 174 shots. Run new driving and room offset tests, roof contact sampling for real map buildings. Prepare TZ-18 at normal time. 2026-12-28T05:42:29
+
+First unit ramp test queried before the chassis reached the slope. Exercise multiple steps instead. Real drive test: 16/16 crossings, no sampled roof support on four Map hangars across eight models. Re-test. 2026-12-28T05:43:21
+
+EditMode 23/23 incl actual map, ground-only vs Obstacle inclines and translated route graph. Run normal speed TZ-18 at both bank entries with bot regression tests. 2026-12-28T05:43:59
+
+TZ-18 at 1x passes 6/6, no roof support in real building sweep. Additional forced-start test after collision near water: deck nodes could be nearer than bank nodes behind the wall. 2026-12-28T05:45:21
+
+Forced starts all reached dry ground but some reversed 14m from the wall and wandered for 16.9s. Prioritize an unobstructed first node for off-graph recovery and compare. 2026-12-28T05:46:45
+
+Forced return to bank passed 4/4 in 4.6 to 4.8 seconds at 1x, AI PlayMode 26/26. Archive only temporary QA fixtures after hash check, keep MapVehiclePassageEditModeTests and verify clean editor. 2026-12-28T05:47:56
+
+COMPLETED - Map bridge navigation and Obstacle climbing. Serialized 21,588 edges, 4318 connected nodes, dry elevation >= -35, slope <=38 and 4.45m clearance. Server VehicleMovementController uses VehicleObstacleMotion to clip inward horizontal motion, support masks on 8 prefabs limited to ground, marks unchanged. WaypointPointSpawner bake, WaypointGraphRuntime room-aware bank recovery, BotNavigator steering, corridor and final approach checks. MapVehiclePassageEditModeTests and docs updated. No Terrain edit. Unity batch D3D11 in C:\Users\TorasPC\Documents\Codex\2026-12-16\d-programing-unityprojects-rav-unity-map-2\BridgeQA: YUG baseline 2/6 vs steer.xml 6/6, walker.xml ARGUS 6/6 + live 20 robots, 19 moving & 174 shots; tz18.xml 6/6 at 1x. bankExit.xml 27/27 incl 4 forced water exits 4.6 to 4.8s and AI regressions. road.xml 23/23 incl 16/16 controller traversals and no roof support at four hangars for sampled angles, vertical variation on uneven approaches still up to 1.55m. Temporary probes archived. final.xml 22/22 clean EditMode incl translated graph and contact tests. git diff --check clean. No standalone/dedicated network verification or rebuild. Existing work preserved. 2026-12-28T05:49:27
+
+## IN_PROGRESS - Trace Dedicated/API/client networking, implement server list at startup with per-server ping, online and explicit endpoint selection. Verify multi-server, fallback and connection flow. 2026-12-28T05:54:57
+
+Confirmed authenticated register/status/heartbeat API and ticket binding. Add serialized Auth browser, endpoint-specific UDP probes, unified Dedicated identity, count authenticated peers only. Preserve existing local/remote guard. 2026-12-28T06:00:39
+
+Apply Unity discovery, browser, authentication ID and ping, verify serialized scene, multi-port loopback, localization and server lifecycle. 2026-12-28T06:05:19
+
+First EditMode passed 14/14. Render pre-login view at 1280 and 1920 in all languages with a temporary isolated scene capture. 2026-12-28T06:06:56
+
+Rendered UI passed 2/2. Prepare isolated temporary server-only development build to exercise two Dedicated processes on loopback. No user builds replaced. 2026-12-28T06:09:03
+
+Standalone server-only build passed. Test two actual QA servers, choose qa-02, login, check authenticated counts then disconnect. 2026-12-28T06:11:47
+
+qa-02 passed including selected count 1, other 0, both 0 after disconnect. Pin ticket refresh, handle stale ID on login and test return to auth before joining qa-01. 2026-12-28T06:14:04
+
+qa-01 passed stale selection recovery, two clients sequentially verified authenticated online and disconnect. Retest qa-02 with three-sample RTT and final ticket client. 2026-12-28T06:17:03
+
+RTT warmup correction and real second server verified, both QA Dedicated clients showed 1ms local. Recheck long server names, no-response timeout, client auth and localization. 2026-12-28T06:18:19
+
+17/17 incl rendered screenshots UA/RU/EN in 720p and 1080p, silent port timeout. Archive only temporary fixtures after hash check, final regression run. 2026-12-28T06:19:15
+
+## COMPLETED - Auth server browser in Client.unity, API registry lookup and selected endpoint ticket, browser UDP ping, authenticated online and shared ID for registration/redemption/settlement. Browser polls every ~5s, requires explicit reselection for missing server. Linux deployment notes updated. Tests in C:\Users\TorasPC\Documents\Codex\2026-12-16\d-programing-unityprojects-rav-unity-map-2\ServersQA final.xml 30/30, renderFinal.xml 17/17 (UA/RU/EN 720p + 1080p). Isolated Windows Dedicated development build running two processes with local HTTPS API/SQLite and DTLS Unity PlayMode client: join2.xml, join1.xml including stale ID and median.xml passed. Selected online 1, other 0, both 0 on leave. All QA processes closed, temporary scripts archived, git diff --check clean. No production builds or deployment. Existing staging host needs UDP 17770 alongside 7770 and updated client and Dedicated. External IPv4 reachability and Linux/PostgreSQL not tested. 2026-12-28T06:20:04
+
+## IN_PROGRESS - Follow-up to server browser. Correct stretched frame in Auth/BattleServers. Preserve list logic and artwork, verify corners and spacing on empty/short/long lists at multiple resolutions. 2026-12-28T15:14:31
+
+Client.unity unchanged since previous QA baseline. Old simple image squeezed frame vertically. Reuse login sprite with border metadata and serialized non-interactive ServerFrame behind unchanged row and heading layout. Compare sliced and tiled renders. 2026-12-28T15:17:20
+
+First renders passed 16/16 tests but corner bolts make panel busy. Restore previous login popup metadata, compare straight bevel with muted thin frame. Same selection and scroll layout. 2026-12-28T15:19:28
+
+Plain comparison 16/16. Choose existing Statistics_Vehicle_Panel_Alternate tiled artwork with built-in borders to avoid seams through heading, remove experimental metadata and layer. Render counts 0/1/2/3/6 and scrolled bottom, assert visibility. 2026-12-28T15:21:09
+
+16/16 browser, localization, ping and rendered scroll tests. Inspected 720p, 1080p, 1440p previews, 63 captures zero TMP overflow. Fixed corner contour for 1 to 4 visible rows. Archive temporary capture files only. Recheck with final scene. 2026-12-28T15:22:47
+
+## COMPLETED - Server list frame changed only in Client.unity / Auth / BattleServers. Serialized Tiled Statistics_Vehicle_Panel_Alternate with existing sprite borders, multiplier 1.2 and 424 width, viewport aligned to retain row width. All temporary sprite settings returned to original byte content and QA capture helper archived. No network/login code or original PNG changes. Unity batch D3D11 EditMode Frame/bronze.xml 16/16, inspected previews and validated 63 rendered cases in three sizes and languages including scrollbar bottom and stale selection. Frame/final.xml 22/22 after cleanup and git diff --check passed. Evidence under C:\Users\TorasPC\Documents\Codex\2026-12-16\d-programing-unityprojects-rav-unity-map-2\ServersQA\Frame. EditMode only, no player rebuild. 2026-12-28T15:23:26
+
+## IN_PROGRESS - Rebuild outdated gameplay HUD minimap for actual Map. Trace legacy setup, generate accurate tactical art and configure live markers, orientation, visibility and validation in a battle including translated coordinates. 2026-12-28T16:19:52
+
+Check actual Map border geometry, spawn positions and north-up orthographic render before changing HUD. 2026-12-28T16:23:42
+
+Repeat inspection with transform-only diagnostics for Terrain and spawn points. 2026-12-28T16:24:34
+
+Measure terrain elevation and road masks, isolate buildings and bridge for tactical art. 2026-12-28T16:25:55
+
+Sample intersecting terrain tiles by their actual origins. Capture separate road, vegetation, water and structure layers. 2026-12-28T16:26:50
+
+Install tactical sprite, border projection, local FOV/aim overlays and visibility-based markers. Verify Client sizes and translated map in EditMode. 2026-12-28T16:31:33
+
+Marker math and 8192m shift passed, first capture blank. Validate visible pixels as well as positions and inspect UI camera and layer. 2026-12-28T16:32:22
+
+Recheck inset frame, contrast for local player and countdown stacking in real Client Canvas at 720/1080/1440. 2026-12-28T16:33:40
+
+Run isolated PlayMode host with player plus 19 bots and force a close encounter. Verify HUD tracks spotted, hidden, allied units, yaw and both positions. 2026-12-28T16:34:19
+
+Map binding and 9 allies found. Inspect disabled HUD ancestor in host test mode, use the test menu opening path then validate position/rotation after movement. 2026-12-28T16:35:25
+
+Replicate actual match entry through MenuManager.OpenMenu(GameplayHUD) in the harness. The test controller re-registers and deactivates an already open HUD. 2026-12-28T16:36:25
+
+20-vehicle host passed 275 marker samples via normal match menu. Fix stale test-mode HUD menu state and repeat with no manual menu calls. Add projection regression tests. 2026-12-28T16:38:39
+
+Second side live host passed without forced HUD opening. Archive only temporary QA sources. Run map HUD, slot offset, spectator HUD and menu layering regressions. 2026-12-28T16:39:32
+
+## COMPLETED - Gameplay minimap for current Map. Baked Hud_Map_Tactical (2048 square) from Unity orthographic geometry, road coverage, elevation, vegetation and water into Client mini and full views. Shared 632.235m north-up projection follows the battle walls during translation. Client marker interpolation respects visibility snapshots. Added view/aim graphic, marker styles, test-mode HUD menu reset, ownership notes and two regression tests. No Map edits, builds or network changes. Evidence C:\Users\TorasPC\Documents\Codex\2026-12-16\d-programing-unityprojects-rav-unity-map-2\ServersQA\Mini, polish.xml and six previews at 720/1080/1440 including 8192m shift. Live3 and live4 PlayMode 20 vehicles on opposite spawns with an 8m movement, rotation and a forced close encounter. Live4 HUD auto-opened, 216 ally and 46 enemy samples, 194 hidden checks. Temporary QA files archived. Final EditMode final.xml 23/23, git diff --check clean for touched paths. Local test host only, no external dedicated client. Future layout edits need a new raster. 2026-12-28T16:40:15
+
+## IN_PROGRESS - Bot traffic near rocks/hangar and firing behind allies. Establish baseline, prevent crowding and provide safe detours for obstructed shooters, test real Map battles and existing movement/weapon regressions. 2026-12-28T16:56:14
+
+Preexisting changes include BotNavigator, WaypointGraphRuntime, Map, robots and Client. Preserve all. Baseline before edits: existing bot AI regression suite. 2026-12-28T16:56:34
+
+Baseline AI 26/26. User added map edits for deceptive rock/building gaps. Survey live collider bounds, terrain data and waypoint settings before relocating geometry. 2026-12-28T20:22:13
+
+Capture baseline pair clearance and engagement activity over 75 seconds of Map with 20 vehicles. 2026-12-28T20:23:52
+
+Baseline 618/3819 samples below 0.5m clearance, 69 shots. Hangar_v7 at -400,128. Survey its terrain instances and physical clearances. 2026-12-28T20:25:15
+
+TerrainHigh is shared with a demo. Create Map-only TerrainData and preview scene copy, move five overgrown rocks east, promote all 18 solid rocks to Obstacle prefabs, adjust local vegetation and validate edges. 2026-12-28T20:27:53
+
+Ownership: BotNavigator sole input writer, local traffic solver for swept footprints & avoidance, tactic selector and firing search for blocked lanes. Preserve authority, weapon gates, graph and test fallback. 2026-12-28T20:28:44
+
+Five rocks relocated and 18 solid rocks on Obstacle, 140 vegetation cells cleared, 22 restored, 366 unsafe edges removed preserving original node IDs. Run same battle telemetry with collision prediction and friendly lane change. 2026-12-28T20:31:02
+
+Traffic Map: baseline 618/3819 close samples, 69 shots vs first revision 33/4009, 60 shots in 75 s, 27/27 PlayMode. Check dual lane, obstacle layers and capture HUD map. 2026-12-28T20:34:57
+
+18/18 EditMode. Map cartography orthographic culling omitted smaller boulders. Force detail only during capture. Improve tangent clearance and planar distance test. 2026-12-28T20:37:20
+
+Map physics dual heavy lane 22.4m gap, 18/18 EditMode after revised clearance. Exercise a stationary player blocking an allied shot on this lane, then full FishNet host battle. 2026-12-28T20:38:10
+
+Tangent revision 81 shots, 26/3990 close, 26 AI checks passed. Three-vehicle case failed to fire within 28s. Check direct short routes with temporary diagnostics. Re-generated tactical texture with new rocks. 2026-12-28T20:40:31
+
+Observed shot at 7.51 s. Initial contact shared only. BotCombatTacticSelector now chooses a free approach for team reports before direct sight, without fire permission. Repeat two host battles. 2026-12-28T20:42:26
+
+Report scenario passed in 23s but crossed back over the lane. Use clear diagonals and stop floating-point sign changes in straight approaches. Added repeatable regression in the existing Map fixture. 2026-12-28T20:44:16
+
+29/29 PlayMode, both lane shots, 30/3990 near, 68 shots. One pivot exceeded 200 degrees near a stationary teammate. Limit cumulative turn without motion, preserve dynamic weight and ray fallback. Repeat verification. 2026-12-28T20:48:42
+
+Final PlayMode 30/30, 61 shots, 108/3990 near, 11.65s and 11.52s lane checks, no foreign terrain under 48 spawns. Archive only hash-matched temporary probes. Test live Map and routes including translated room. 2026-12-28T20:51:37
+
+## COMPLETED - Bot traffic and Map passages
+Room-based chassis prediction, following, committed passing, reverse clearance, pivot recovery, safe firing sidesteps for direct and reported contacts. South hangar width ~22.4m, 5 rocks shifted, 18 solid rocks explicit on Obstacle, local detail density and tactical HUD bake updated. 4,257 active nodes connected. Shared demo data untouched. Existing project edits retained.
+Unity 6000.3.13f1 hidden batch PlayMode confirm.xml 30 passed, 0 failed. EditMode final.xml 25 passed, 0 failed. Map and translated routes, 48 spawn ground checks, blocked gun lane (11.65/11.52s), 75s local FishNet host 19 bots + one player: 108/3990 nearest clearance samples under 0.5m vs 618/3819 baseline. 61 shots vs 69. Matches vary, temporary close encounters still possible. No separate dedicated build or exhaustive match coverage. Pre-existing bridge negative scale warnings. Temporary tools archived, git diff --check clean. Evidence folder C:\Users\TorasPC\Documents\Codex\2026-12-16\d-programing-unityprojects-rav-unity-map-2\ServersQA\Traffic. 2026-12-28T20:52:43
+
+## IN_PROGRESS - Refresh all RAV game UI. Inventory windows, preserve existing functions and user edits, improve visual hierarchy, layout, states and typography. Inspect Unity captures, validate localized layouts, interaction and existing regressions. 2026-12-29T01:35:32
+
+Existing uncommitted Client, HUD, browser, localization and assets preserved. Inventory and baseline capture with focused EditMode tests before UI edits. 2026-12-29T01:37:07
+
+Baseline EditMode 55/56. PerformanceStatsText double-parented. New reusable graphics pair with original art preserved. Owner docs updated before UI implementation. Bake Roboto Condensed Medium SDF for Cyrillic and English. 2026-12-29T01:41:36
+
+Shared sliced surfaces and typography applied in Client and reusable prefabs. Corrected PerformanceStatsText parent. QA capture and regressions pending. 2026-12-29T01:49:03
+
+56/56 first pass. Review caught two occlusion issues: StatsB2 covering roster and barHp under track. Corrected ordering, labels, dropdown insets, controls and tree anchoring. Validate offline interaction on a temporary copy. 2026-12-29T01:53:58
+
+Previous batch exited code 1 on test-only variable name. Verified Unity process absent. Resume offline QA. 2026-12-29T01:55:06
+
+Offline flow and supporting checks 59/59. Verify tree containment on resize, new readable team rows, in-game dynamic XP translation, shared map surround and tap areas. 2026-12-29T01:59:17
+
+61/61 including filled faction layout and localized XP popup. Added layering and translation regressions. Check 1920x1080, 2100x900 and 1280x800. 2026-12-29T02:03:21
+
+64/64 including three size captures, no TMP overflow. Mask auth password, which was authored as Standard, and verify on the offline sign-in form. Strip trailing spaces in added scene blocks. 2026-12-29T02:05:13
+
+Masked password verified in temporary offline scene. 64/64. Repeat three sizes with simulated server list and 20 team rows, preserving the original login data. 2026-12-29T02:06:53
+
+Re-run capture with directly initialized health bars and verify offline preview. 2026-12-29T10:14:00
+
+64/64. Confirmed the offline test creates 20 preview meshes below a disabled scene NetworkObject. Enable RobotView only for the offline test roster. New assertions verify the camera preview without any fixture activation. 2026-12-29T10:15:58
+
+64/64. Offline panel and hangar now active without fixture assistance. Fit eight complete carousel cards in the 16:9 reference width and validate again. 2026-12-29T10:17:36
+
+64/64 after carousel. Archive only the verified temporary UI test files, then run PlayMode HUD and Map tests. 2026-12-29T10:18:36
+
+14/14 PlayMode including Map scope and spectator. Verify the remaining permanent EditMode tests with the temporary probes removed. 2026-12-29T10:19:59
+
+## COMPLETED
+
+RAV Client UI refresh. Shared RavPanel and RavAction sliced textures (93 scene references) plus RavCondensed SDF. Reused icons and backgrounds. Fixed layering, menu spacing, faction graph fitting, localized conversion and settings, masked sign-in, offline-only hangar activation and HUD text hierarchy. Normal networking and game rules unchanged.
+
+Automated QA in Unity 6000.3.13f1. cards.xml 64/64 with temporary offline journey and captures (18 screens in 3 languages, 1920x1080, 1280x800, 2100x900, no TMP overflow reported). Reviewed captures with 15 offline vehicles. HUD roster and server entries use fixture data. Temporary tools archived. Permanent tests rerun 60/60 EditMode and 14/14 PlayMode including Map scope and spectator. git diff --check clean for UI changes. No independent dedicated multiplayer client build or manual acceptance claimed. Evidence C:\Users\TorasPC\Documents\Codex\2026-12-16\d-programing-unityprojects-rav-unity-map-2\RavUI\cards\overview.png, permanent.xml, combat.xml. 2026-12-29T10:20:52
+
+## IN_PROGRESS — recovery, PC tech tree clarity and icon consistency
+Request: report research/ownership/garage states, XP and bolt prices, harmonize icons across RAV UI and address visual issues. Acceptance: review state transitions, populated tree/menus/HUD and translations at PC resolutions. Preserve network operations, game rules and original art. 2026-12-29T10:47:14
+
+Existing changes in Client, UI code, prefabs and art retained. Baseline tests before updates. 2026-12-29T10:47:27
+
+Baseline passed 61/61. Staged catalog prices, localized states, shared sprites and details panel. Checking offline client and UI flows in Unity. 2026-12-29T10:55:53
+
+First pass 64/64. Visual inspection caught tilted inherited status layer. Corrected alignment and mask, faction counters, confirmation details and profile record contrast. Checking all card bounds, lock and tab changes. 2026-12-29T11:00:42
+
+Corrected variable name collision in temporary UI test harness. Repeating visual checks. 2026-12-29T11:01:17
+
+Card bounds, prices and ownership passed. Corrected temporary faction switch test lookup (controller is outside Canvas). Added permanent regression coverage for sale, catalog prices, branches and missing data. 2026-12-29T11:02:50
+
+68/68 including mixed states, route validation and all UI layouts. Corrected profile draw denominator and tab alignment for missing factions. Inspecting final profile and settings glyphs. 2026-12-29T11:05:02
+
+68/68 passed. Visual check found Unity Filled Image needs a sprite for proportional rendering. Assigned existing white pixel, aligned profile row columns and localized tier headings. 2026-12-29T11:07:14
+
+68/68 passed. Verified the three profile bar colors in capture and reviewed both factions. Archiving temporary harness, running permanent EditMode suite in clean project. 2026-12-29T11:08:36
+
+Clean EditMode tests passed. Running existing PlayMode coverage for profile loading, HUD, reticle and spectator Map. 2026-12-29T11:09:08
+
+## COMPLETED — PC tech tree clarity and icon consistency
+Implemented purchase/research/garage/combat states and catalog prices, faction counters, dynamic actions and translated requirements in the RAV Client UI. Single 16-sprite RavSymbols sheet reused in tree, hangar, profile, sign-in and settings. Kept registry portraits, faction identities, tactical markers and crosshairs. Profile record handles draws, independent row columns. Added VehicleCardEditModeTests and updated mechanic notes.
+Validated in Unity: 68/68 including temporary offline menu journey and screen captures (18 screens x 3 languages x 3 PC sizes). Reviewed mixed-state, profile and second faction images. Archived temporary harness outside Assets. Permanent filtered EditMode 64/64 and PlayMode 14/14 including Map. git diff --check clean for edited tracked files. Verification artifacts: C:\Users\TorasPC\Documents\Codex\2026-12-16\d-programing-unityprojects-rav-unity-map-2\TechUI\clean. No real account or paid transactions. Catalog prices are not transaction history. No client build.
+End of entry. 2026-12-29T11:10:34
+
+## IN_PROGRESS — RAV HUD and after-action layout recovery, speed, hangar, impact mix and river bank
+Acceptance: inspect and correct speed numbers, preserve robot handling unless specified, light and dress the hangar, verify long HUD names and compact panels, nearby blasts and local destruction, locate and test the invisible support by bridge in Map. 2026-12-29T18:37:47
+
+Pre-existing edits to Map, Client, robots and AudioManager retained. Baseline for HUD, Map movement and combat audio. 2026-12-29T18:38:53
+
+Baseline 51 passed. Local/spectator HUD use x10, not km/h. Minimap projects to ~(-347,477), between water and two large rock boxes. Inspecting serialized geometry, visual mesh and garage transform baseline. 2026-12-29T18:41:30
+
+Map scan passed. Replace shoreline box overrides in audit copy and prepare hangar service bay with existing industrial assets. 2026-12-29T18:47:21
+
+ServiceBay authored. Validate five scoped mesh overrides, shared km/h display, HUD strip, compact modal geometry and lit hangar. 2026-12-29T18:49:56
+
+Initial scene inspection and menu journey passed. Resolve pending Russian text overflow, remove foreground lights occluding preview, verify shore traversal with actual TZ-42 capsule. 2026-12-29T18:53:02
+
+8/8 passed including two-way shoreline drive, multilingual UI and offline journey. Exercise confirmed impact audio, local death, camera, HUD and combat on Map. 2026-12-29T18:54:22
+
+15/15 PlayMode passed. Verify delayed TeamB visual vs server hit and speed conversion. Additional scope from user: water support, profile-aware shadows and AO in hangar. 2026-12-29T18:56:40
+
+Remote probe passed with TeamB authoritative hit before visual exactly once and 10m/s -> 36. Remove water collider only on Map, check underwater travel. Validate indoor URP AO slot and light/shadow tiers with four renders. 2026-12-29T19:01:07
+
+Retry after temporary capture tool variable collision. 2026-12-29T19:01:52
+
+11/12. Current terrain floor is -40 and water -38.08, maximum 1.92m. Probe submerged floor at >=1.75m. Verify emissive fixtures and shadow contribution via A/B renders. 2026-12-29T19:03:35
+
+12/12 graphics and bank checks passed. Water level -38.0755, chassis bottom -39.92 over bed -40 after 3m. User prefers brighter first hangar: brighten equipment, add broad fill, keep contact and beam shadows. Compare menu variants. 2026-12-29T19:04:53
+
+Brighter all-tier menu and 3 resolutions passed 4/4. Move only verified temporary QA fixtures out of Assets. Final EditMode regression on clean project with fixed river coordinates. 2026-12-29T19:06:47
+
+Final EditMode 71/71 passed. Validate gameplay after hangar graphics and water changes, including adjacent offset maps, combat camera and spectator transition. 2026-12-29T19:07:31
+
+## COMPLETED — RAV HUD, hangar, audio and bridge / river support
+Client.unity, ClientSettings and inspector: actual horizontal m/s x 3.6 for player and spectator, no driving changes. HUD name now clear of HP. Compact results, pause, search and confirmation panels, pending state in GameResultUI. ServiceBay prefab and three materials, four lights, HangarGraphicsQuality and indoor SSAO renderer on High/Very High, brighter diffuse fill per feedback. AudioManager, AudioPreset, NetworkWeaponShooter: new world impact attenuation and priority, stronger own blast, observer audio independent of late visual. Map: five override-only rock colliders follow visible meshes and WaterPlane no longer supports vehicles. Bot routing unchanged. Two permanent shoreline regression cases and own death audio bank coverage. Temporary tools removed from Assets.
+Validation (ServiceBay in Codex workspace): last.xml 71/71 EditMode, game.xml 15/15 PlayMode including offset Map, scope and spectator. bright.xml 4/4 offline menu, 3 screen sizes, 3 languages, all four lighting tiers and shadow comparison. remote.xml 1/1 twenty-robot host, injected TeamB ground hit and delayed visual exactly one playback, own death gain .54, HUD 36 at 10m/s. Underwater test drove capsule on bed y -40. Diagnostics from Unity, not an acoustic listening test or standalone server/client run. Two pre-existing Client YAML trailing spaces confirmed from snapshot. Rebuild client and dedicated server together for map physics.
+End of entry. 2026-12-29T19:09:03
