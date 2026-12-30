@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using RAV.Scripts.Gameplay.Robots;
 
 namespace RAV.Scripts.AI.WaypointGraph
 {
@@ -26,6 +27,9 @@ namespace RAV.Scripts.AI.WaypointGraph
         }
 
         public bool FindPath(int startNodeId, int goalNodeId, List<int> result)
+            => FindPath(startNodeId, goalNodeId, result, 0f);
+
+        internal bool FindPath(int startNodeId, int goalNodeId, List<int> result, float radius)
         {
             if (result == null)
             {
@@ -58,6 +62,7 @@ namespace RAV.Scripts.AI.WaypointGraph
             ResetState(_graph.NodeCount);
 
             _open.Clear();
+            int scene = _graph.gameObject.scene.handle;
             _open.Add(startNodeId);
             _openSet[startNodeId] = true;
             _gScore[startNodeId] = 0f;
@@ -94,6 +99,8 @@ namespace RAV.Scripts.AI.WaypointGraph
                         continue;
                     }
 
+                    if (radius > 0f && WreckObstacle.Blocks(scene, _graph.GetNodePosition(current),
+                            _graph.GetNodePosition(neighbor), radius)) continue;
                     _cameFrom[neighbor] = current;
                     _gScore[neighbor] = tentativeG;
                     _fScore[neighbor] = tentativeG + Heuristic(neighbor, goalNodeId);

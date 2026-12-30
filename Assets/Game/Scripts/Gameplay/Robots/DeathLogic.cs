@@ -4,7 +4,6 @@ using RAV.Scripts.Gameplay.Robots;
 using RAV.Scripts.World.Maps;
 using NaughtyAttributes;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 
 public class DeathLogic : MonoBehaviour, IVehicleRootAware
 {
@@ -19,7 +18,11 @@ public class DeathLogic : MonoBehaviour, IVehicleRootAware
         public Behaviour[] behavioursToDisable = System.Array.Empty<Behaviour>();
     }
 
-    private const string DeathDebrisLayerName = "Chassis";
+    [Header("Mechanical wreck")]
+    [Range(.32f, .65f)] public float foldedHeight = .39f;
+    [Range(0f, 40f)] public float gunDepression = 18f;
+    public MechanicalWreck.Leg[] wreckLegs = System.Array.Empty<MechanicalWreck.Leg>();
+    private WreckObstacle _wreck;
 
     public DetachableVisual[] detachableVisuals = System.Array.Empty<DetachableVisual>();
     public Collider[] colliders;
@@ -31,15 +34,9 @@ public class DeathLogic : MonoBehaviour, IVehicleRootAware
     [SerializeField] private RobotDestructionParticleController destructionParticleController;
     public GameObject[] forTurnOff;
 
-    private readonly List<GameObject> _detachedDebrisObjects = new List<GameObject>(32);
-    private readonly List<Collider> _detachedDebrisColliders = new List<Collider>(32);
-    private readonly List<Vector3> _detachedDebrisCenters = new List<Vector3>(32);
     private readonly List<Renderer> _impactRenderers = new List<Renderer>(32);
     private readonly List<MeshCollider> _impactMeshColliders = new List<MeshCollider>(32);
     private bool _deathHandled;
-    private bool _debrisDestroyed;
-    private bool _preserveDetachedDebrisOnDestroy;
-
     private void Awake()
     {
         RegisterImpactMeshColliders();
@@ -62,29 +59,23 @@ public class DeathLogic : MonoBehaviour, IVehicleRootAware
         RegisterImpactMeshColliders();
     }
 
-    private void Start()
+    internal void PresentDeath(WreckPose pose)
     {
-        if (vehicleRoot == null || vehicleRoot.health == null)
-        {
-            enabled = false;
-            return;
-        }
+        InstallWreck(pose);
+        Death();
+    }
 
-        vehicleRoot.health.onDeath.AddListener(Death);
+    // The server installs the solid before despawn. A host shares that same solid
+    // with the local observer. Remote observers use the server pose, not interpolated bounds.
+    internal void InstallWreck(WreckPose pose)
+    {
+        if (_wreck || pose.Radius <= 0f) return;
+        var scene = MapScopedObjectRegistry.ResolveMapScene(gameObject.scene);
+        _wreck = WreckObstacle.Create(scene, pose, wreckLegs.Length != 0);
     }
 
     private void OnDestroy()
     {
-        if (vehicleRoot != null && vehicleRoot.health != null)
-        {
-            vehicleRoot.health.onDeath.RemoveListener(Death);
-        }
-
-        if (!_preserveDetachedDebrisOnDestroy)
-        {
-            DestroyDetachedDebris();
-        }
-
         VehicleColliderRegistry.UnregisterImpactMeshColliders(vehicleRoot);
     }
 
@@ -161,7 +152,8 @@ public class DeathLogic : MonoBehaviour, IVehicleRootAware
             return;
         }
 
-        _preserveDetachedDebrisOnDestroy = hasSpawnedNetworkObject;
+        if (vehicleRoot && vehicleRoot.objectMover && !_wreck)
+            InstallWreck(WreckObstacle.Capture(vehicleRoot));
 
         if (vehicleRoot != null && vehicleRoot.inputManager != null)
         {
@@ -176,13 +168,12 @@ public class DeathLogic : MonoBehaviour, IVehicleRootAware
         DisableVehicleAnimationControllers();
         ClearEditorSelectionForDyingVehicle();
 
-        bool renderDebris = true;
+        bool visibleAtDeath = true;
         if (vehicleRoot != null && vehicleRoot.clientVisibility != null)
         {
-            renderDebris = vehicleRoot.clientVisibility.ReleaseRenderersForDeath();
+            visibleAtDeath = vehicleRoot.clientVisibility.ReleaseRenderersForDeath();
         }
 
-        int debrisLayer = ResolveDeathDebrisLayer();
         if (vehicleRoot != null && vehicleRoot.armorController != null)
         {
             vehicleRoot.armorController.SetArmorCollidersEnabled(false);
@@ -190,26 +181,19 @@ public class DeathLogic : MonoBehaviour, IVehicleRootAware
 
         DisableVehicleGameplayColliders();
         DisableConfiguredColliders(collidersToDisableOnDeath);
-        Scene mapScene = MapScopedObjectRegistry.ResolveMapScene(GetOwningScene());
         Vector3 destructionCenter = GetDeathCenter();
-        if (hasSpawnedNetworkObject && vehicleRoot != null && !vehicleRoot.IsOwner)
+        if (visibleAtDeath && hasSpawnedNetworkObject && vehicleRoot != null && !vehicleRoot.IsOwner)
         {
             SoundCaller.PlaySfx(AudioEventNames.HullBreak, destructionCenter)?.ConfigureCannon(false);
         }
 
-        if (detachableVisuals != null && detachableVisuals.Length > 0)
+        // Solids must remain visible even when the *live* enemy was unspotted.
+        // Do not reveal that enemy with a remote explosion or sound.
+        if (_wreck && !_wreck.GetComponent<MechanicalWreck>())
         {
-            DetachConfiguredVisuals(mapScene, debrisLayer, renderDebris);
+            _wreck.gameObject.AddComponent<MechanicalWreck>().Capture(vehicleRoot, detachableVisuals,
+                wreckLegs, foldedHeight, gunDepression, destructionParticleController, visibleAtDeath);
         }
-        else
-        {
-            DetachLegacyDebris(mapScene, debrisLayer, renderDebris);
-        }
-
-        destructionParticleController?.PlayDestruction(
-            destructionCenter,
-            _detachedDebrisObjects,
-            _detachedDebrisCenters);
 
         if (forTurnOff != null)
         {
@@ -234,155 +218,6 @@ public class DeathLogic : MonoBehaviour, IVehicleRootAware
     internal static bool ShouldReleaseClientDebris(bool hasSpawnedNetworkObject, bool isClientInitialized)
     {
         return !hasSpawnedNetworkObject || isClientInitialized;
-    }
-
-    private void DetachConfiguredVisuals(Scene mapScene, int debrisLayer, bool renderDebris)
-    {
-        for (int i = 0; i < detachableVisuals.Length; i++)
-        {
-            DetachableVisual visual = detachableVisuals[i];
-            if (visual == null || visual.root == null)
-            {
-                if (HasConfiguredDetachableVisualReferences(visual))
-                {
-                    Debug.LogError($"{nameof(DeathLogic)} on {name} has an unconfigured detachable visual at index {i}.", this);
-                }
-
-                continue;
-            }
-
-            if (visual.collider == null || visual.rigidbody == null)
-            {
-                Debug.LogError($"{nameof(DeathLogic)} on {name} has no collider or Rigidbody configured for {visual.root.name}.", this);
-                continue;
-            }
-
-            if (!IsConfiguredForDynamicRigidbody(visual.collider, visual.meshCollider))
-            {
-                Debug.LogError($"{nameof(DeathLogic)} on {name} has non-convex debris MeshCollider {visual.collider.name}. Configure it as convex in the prefab before using it with a dynamic Rigidbody.", this);
-                continue;
-            }
-
-            visual.root.transform.SetParent(null, true);
-            MapScopedObjectRegistry.Register(mapScene, visual.root);
-            MapScopedObjectRegistry.MoveRootToScene(mapScene, visual.root);
-            SetLayerRecursively(visual.root.transform, debrisLayer);
-
-            Vector3 debrisCenter = visual.renderer != null
-                ? visual.renderer.bounds.center
-                : visual.collider.bounds.center;
-            RegisterDetachedDebris(visual.root, visual.collider, debrisCenter);
-
-            DisableConfiguredBehaviours(visual.behavioursToDisable);
-            DetachedPartGravity.Release(visual.rigidbody);
-            visual.collider.enabled = true;
-
-            if (visual.renderer != null)
-            {
-                visual.renderer.enabled = true;
-                visual.renderer.forceRenderingOff = !renderDebris;
-            }
-        }
-    }
-
-    private static bool HasConfiguredDetachableVisualReferences(DetachableVisual visual)
-    {
-        if (visual == null)
-        {
-            return false;
-        }
-
-        if (visual.collider != null || visual.rigidbody != null || visual.renderer != null || visual.meshCollider != null)
-        {
-            return true;
-        }
-
-        Behaviour[] configuredBehaviours = visual.behavioursToDisable;
-        if (configuredBehaviours == null)
-        {
-            return false;
-        }
-
-        for (int i = 0; i < configuredBehaviours.Length; i++)
-        {
-            if (configuredBehaviours[i] != null)
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    private void DetachLegacyDebris(Scene mapScene, int debrisLayer, bool renderDebris)
-    {
-        if (colliders == null)
-        {
-            return;
-        }
-
-        for (int i = 0; i < colliders.Length; i++)
-        {
-            Collider coll = colliders[i];
-            if (coll == null)
-            {
-                continue;
-            }
-
-            Rigidbody rigidbody = debrisRigidbodies != null && i < debrisRigidbodies.Length
-                ? debrisRigidbodies[i]
-                : null;
-            if (rigidbody == null)
-            {
-                Debug.LogError($"{nameof(DeathLogic)} on {name} has no configured debris Rigidbody for {coll.name}.", this);
-                continue;
-            }
-
-            MeshCollider meshCollider = debrisMeshColliders != null && i < debrisMeshColliders.Length
-                ? debrisMeshColliders[i]
-                : null;
-            if (!IsConfiguredForDynamicRigidbody(coll, meshCollider))
-            {
-                Debug.LogError($"{nameof(DeathLogic)} on {name} has non-convex debris MeshCollider {coll.name}. Configure it as convex in the prefab before using it with a dynamic Rigidbody.", this);
-                continue;
-            }
-
-            GameObject debrisObject = coll.gameObject;
-            coll.transform.SetParent(null, true);
-            MapScopedObjectRegistry.Register(mapScene, debrisObject);
-            MapScopedObjectRegistry.MoveRootToScene(mapScene, debrisObject);
-            SetLayerRecursively(coll.transform, debrisLayer);
-
-            DetachedPartGravity.Release(rigidbody);
-            coll.enabled = true;
-
-            Renderer obj = debrisRenderers != null && i < debrisRenderers.Length
-                ? debrisRenderers[i]
-                : null;
-            Vector3 debrisCenter = obj != null ? obj.bounds.center : coll.bounds.center;
-            RegisterDetachedDebris(debrisObject, coll, debrisCenter);
-
-            if (obj != null)
-            {
-                obj.enabled = true;
-                obj.forceRenderingOff = !renderDebris;
-            }
-        }
-    }
-
-    private void RegisterDetachedDebris(GameObject debrisObject, Collider debrisCollider, Vector3 debrisCenter)
-    {
-        if (debrisObject != null && !_detachedDebrisObjects.Contains(debrisObject))
-        {
-            _detachedDebrisObjects.Add(debrisObject);
-            _detachedDebrisCenters.Add(debrisCenter);
-        }
-
-        if (debrisCollider != null && !_detachedDebrisColliders.Contains(debrisCollider))
-        {
-            _detachedDebrisColliders.Add(debrisCollider);
-        }
-
     }
 
     private Vector3 GetDeathCenter()
@@ -420,52 +255,6 @@ public class DeathLogic : MonoBehaviour, IVehicleRootAware
             : vehicleRoot != null ? vehicleRoot.transform.position : transform.position;
     }
 
-    private void DestroyDetachedDebris()
-    {
-        if (_debrisDestroyed)
-        {
-            return;
-        }
-
-        _debrisDestroyed = true;
-
-        for (int colliderIndex = 0; colliderIndex < _detachedDebrisColliders.Count; colliderIndex++)
-        {
-            Collider debrisCollider = _detachedDebrisColliders[colliderIndex];
-            if (debrisCollider != null)
-            {
-                debrisCollider.enabled = false;
-            }
-        }
-
-        for (int debrisIndex = 0; debrisIndex < _detachedDebrisObjects.Count; debrisIndex++)
-        {
-            GameObject debrisObject = _detachedDebrisObjects[debrisIndex];
-            if (debrisObject != null)
-            {
-                Destroy(debrisObject);
-            }
-        }
-
-        _detachedDebrisObjects.Clear();
-        _detachedDebrisColliders.Clear();
-        _detachedDebrisCenters.Clear();
-    }
-
-    private Scene GetOwningScene()
-    {
-        if (vehicleRoot != null)
-        {
-            Scene vehicleScene = vehicleRoot.gameObject.scene;
-            if (vehicleScene.IsValid())
-            {
-                return vehicleScene;
-            }
-        }
-
-        return gameObject.scene;
-    }
-
     private static void DisableConfiguredColliders(Collider[] configuredColliders)
     {
         if (configuredColliders == null)
@@ -494,23 +283,6 @@ public class DeathLogic : MonoBehaviour, IVehicleRootAware
         if (movementCollider != null)
         {
             movementCollider.enabled = false;
-        }
-    }
-
-    private static void DisableConfiguredBehaviours(Behaviour[] configuredBehaviours)
-    {
-        if (configuredBehaviours == null)
-        {
-            return;
-        }
-
-        for (int i = 0; i < configuredBehaviours.Length; i++)
-        {
-            Behaviour configuredBehaviour = configuredBehaviours[i];
-            if (configuredBehaviour != null)
-            {
-                configuredBehaviour.enabled = false;
-            }
         }
     }
 
@@ -570,46 +342,5 @@ public class DeathLogic : MonoBehaviour, IVehicleRootAware
             }
         }
 #endif
-    }
-
-    private static int ResolveDeathDebrisLayer()
-    {
-        int layer = LayerMask.NameToLayer(DeathDebrisLayerName);
-        if (layer >= 0)
-        {
-            return layer;
-        }
-
-        return LayerMask.NameToLayer("Ignore Raycast");
-    }
-
-    private static void SetLayerRecursively(Transform root, int layer)
-    {
-        if (root == null || layer < 0)
-        {
-            return;
-        }
-
-        root.gameObject.layer = layer;
-        for (int i = 0; i < root.childCount; i++)
-        {
-            SetLayerRecursively(root.GetChild(i), layer);
-        }
-    }
-
-    private static bool IsConfiguredForDynamicRigidbody(Collider collider, MeshCollider configuredMeshCollider)
-    {
-        MeshCollider meshCollider = configuredMeshCollider;
-        if (meshCollider == null)
-        {
-            meshCollider = collider as MeshCollider;
-        }
-
-        if (meshCollider == null)
-        {
-            return true;
-        }
-
-        return meshCollider.convex;
     }
 }

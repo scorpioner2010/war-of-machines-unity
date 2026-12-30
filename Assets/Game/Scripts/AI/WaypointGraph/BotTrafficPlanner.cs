@@ -7,7 +7,7 @@ namespace RAV.Scripts.AI.WaypointGraph
     // Per navigator. The shared waypoint graph never contains transient robot positions.
     internal sealed class BotTrafficPlanner
     {
-        private const float Buffer = 1.15f;
+        private const float Buffer = 1.65f;
         private const float Horizon = 1.15f;
         private VehicleRoot _passing;
         private Vector3 _passSide;
@@ -71,7 +71,7 @@ namespace RAV.Scripts.AI.WaypointGraph
                 if (Mathf.Abs(delta.y) >= body.bounds.extents.y + otherBody.bounds.extents.y) continue;
                 delta.y = 0f;
                 float safe = radius + otherBody.bounds.extents.x + Buffer;
-                float scan = safe + lookahead + speed * Horizon;
+                float scan = safe + lookahead + cruise * Horizon;
                 if (delta.sqrMagnitude > scan * scan) continue;
                 Vector3 velocity = Velocity(other);
                 float ahead = Vector3.Dot(delta, route);
@@ -81,7 +81,8 @@ namespace RAV.Scripts.AI.WaypointGraph
                     Conflict(delta, velocity - forward * cruise, safe, out _))
                 {
                     float closing = Mathf.Max(0f, speed - Vector3.Dot(velocity, forward));
-                    float limit = Mathf.InverseLerp(.25f + closing * .22f, 3f + closing * .65f, gap);
+                    // Slow early enough for the chassis to brake at its current speed.
+                    float limit = Mathf.InverseLerp(.6f + closing * .3f, 5f + closing * .8f, gap);
                     throttle = Mathf.Min(throttle, limit);
                 }
                 if (ahead <= 0f || ahead > scan) continue;
@@ -109,7 +110,11 @@ namespace RAV.Scripts.AI.WaypointGraph
             if (following && roomAhead > -.5f)
             {
                 // Match a moving column instead of darting around every slower vehicle.
-                throttle = Mathf.Min(throttle, Mathf.Clamp01((roomAhead + leaderSpeed * .4f) / 5f));
+                // Match world speed. Identical inputs on a scout and a heavy chassis
+                // produce very different velocities, especially with scaled vehicles.
+                float desiredSpeed = leaderSpeed + (roomAhead - 2f) / Horizon;
+                float speedLimit = Mathf.Max(.01f, self.objectMover.ForwardSpeedLimit);
+                throttle = Mathf.Min(throttle, Mathf.Clamp01(desiredSpeed / speedLimit));
                 _waitingSince = -1f;
                 return route;
             }

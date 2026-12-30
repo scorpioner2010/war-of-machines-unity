@@ -28,21 +28,20 @@ Current owner scripts:
   - `VehicleHUD` consumes the same event for pooled floating damage text and applies the target's ally/enemy HP color without changing authoritative health behavior.
   - On a confirmed death, disables configured hit colliders immediately, sends the observer death event with the attacker's network object id, then despawns the spawned vehicle `NetworkObject` on the server. The client never decides the network object lifetime.
 - `Assets/Game/Scripts/Gameplay/Robots/DeathLogic.cs`
-  - Releases configured visual debris only from the client observer death event. A server-only instance does not detach or simulate any debris.
-  - Detached client parts are unparented before the network vehicle is despawned, so they remain local dynamic physics objects after the dead root is destroyed and can be pushed by other client-side physics objects.
-  - Disables the root tracked, suspension, walker, ground-alignment, and gun-recoil presentation controllers before detaching debris, preventing post-death transform writes against deactivated or detached renderers.
+  - VehicleHealth sends WreckPose on the existing confirmed death RPC. Silent removals still despawn without a wreck. WreckObstacle creates one scene-owned Obstacle proxy on the server and each observer. The host reuses the server proxy. It survives vehicle despawn until Map cleanup.
+  - DeathLogic hands the last rendered pose to MechanicalWreck. Only the copied mesh hierarchy moves after despawn. Folded height, gun depression and paired hinge pivots are serialized on DeathLogic. Only a spotted death produces a burst, while solid wrecks are visible to all observers.
   - In Editor play mode only, scans the full multi-selection and clears it when any selected object belongs to the dying vehicle before hierarchy mutation, avoiding Unity SceneView selection-outline renderer assertions. Player builds contain no editor-selection code.
   - Every registered IA/NV robot prefab has one configured detachable visual per non-armor `MeshRenderer` object. Meshes below `Armor` remain editor-only and are excluded from the serialized death list. The list contains only valid mesh-renderer roots and has no null placeholder entries.
-  - `detachableVisuals` separates each visual debris root, debris collider, rigidbody, and renderer from the colliders that receive gameplay hits.
+  - The existing "detachableVisuals" list maps the visual rig to its impact meshes. No rigidbody on the live vehicle is released.
  - Registers the serialized detachable visual renderers and mesh colliders during `Awake`, `OnEnable`, and `SetVehicleRoot`; impact-surface data therefore remains available even when a vehicle prefab omits `DeathLogic` from `VehicleRoot.rootAwareBehaviours`.
-  - Fully empty `detachableVisuals` slots are ignored so prefab inspector capacity does not produce runtime errors; a slot with any assigned collider, rigidbody, renderer, mesh collider, or behaviour but no root still logs a configuration error.
-  - Optional `behavioursToDisable` entries stop visual animation before a detached rigidbody becomes dynamic.
-  - The legacy parallel debris arrays are empty on registered IA/NV robot prefabs; all death debris uses `detachableVisuals`.
-- Detached client parts are registered with `MapScopedObjectRegistry` and remain physically/renderably present until map unload. The network root is destroyed immediately after the death observer event; client `DeathLogic` deliberately does not destroy already-detached parts during that root teardown, while map cleanup still owns their final destruction.
+  - MechanicalWreck solves a gravity drop and damped bearing response. The knee rotates in its original flexion plane with a 123 degree limit. A ground probe limits barrel depression.
+  - WreckClearance compares candidate poses against the original socket depths with Physics.ComputePenetration. Rigid groups and directly connected pins are excluded. A stopped link cannot skip through a collider later in the fall.
+  - The client samples the motion once, interpolates it for about 1.67 seconds, then disables the solver. Dedicated servers keep only the obstacle.
+  - WreckObstacle has a body and a turret collider on Obstacle. Scene ownership, registry cleanup and bot routing use the same battle slot.
 - `Assets/Game/Scripts/Gameplay/Robots/RobotDestructionParticleController.cs`
-  - Focused client-side destruction presentation owner. It spawns the center `ExplosionMain` burst plus one random standard and one random free explosion, then attaches persistent `PartFire` instances to the mandatory first detached visual and up to three additional randomly selected detached visuals.
-  - `DeathLogic` remains responsible for the death/debris lifecycle and passes the computed robot center and detached roots into this controller; the controller does not own health, network authority, physics detachment, or gameplay damage.
-  - One-shot destruction effects use the existing bounded `ProjectileRuntimePool`; looping `PartFire` is parented to detached debris, keeps world scale `1,1,1`, and is explicitly destroyed after 30 seconds.
+  - Spawns ExplosionMain, a standard explosion, a free explosion and a limited number of fires on the visible wreck.
+  - MechanicalWreck supplies the burst center and copied rig. Fire moves with the settling parts.
+  - One-shot effects use ProjectileRuntimePool. PartFire lives on the wreck for the configured lifetime.
 - `Assets/Game/Scripts/Gameplay/Robots/VehicleArmorController.cs`
   - Single root-level armor owner for a vehicle prefab.
   - `turretColliders` and `hullColliders` are the only armor-surface lists. `additionalVehicleColliders` registers non-armor hit surfaces with the vehicle root.
@@ -126,8 +125,8 @@ Fire flow:
   - `GunShoot` is the client muzzle effect. `NetworkWeaponShooter` computes the muzzle-to-target direction and spawns it with that vector mapped to local `+Z`; it does not receive the impact camera offset.
 - `ExplosionProjectileGround` is the non-robot impact effect. `Projectile` and authoritative hit RPCs pass the normalized collision normal as local `+Z`, so a floor hit points upward and a wall hit points away from the wall.
   - `ExplosionProjectileRobot` is the robot-hit effect. It is spawned at the collision point with its authored root scale and follows the hit robot when the network path provides an attachment root; its restored decal projectors remain configured by `PooledImpactFx`.
-  - Robot destruction presentation is separate from projectile impact presentation: `RobotDestructionParticleController` receives the death center and detached visual roots from `DeathLogic`, while all health/death authority remains in `VehicleHealth` and FishNet RPCs.
-  - `RobotDestructionParticleController` starts one mandatory `ExplosionMain`, one random standard explosion, one random free explosion, and looping `PartFire` instances on detached parts. Each `PartFire` keeps world scale `1,1,1` and is destroyed after 30 seconds.
+  - Wreck presentation and projectile impacts are independent. Only a confirmed combat death installs a wreck.
+  - RobotDestructionParticleController receives the copied rig once and does not change combat physics.
   - The impact projector is centered on the corrected surface point, with angle fade from `0` to `90` degrees; the active ground and robot profiles use their authored `0.6`-unit projection depth. Centering the volume prevents thin flat Map meshes from being clipped when the physics hit lies on the projection boundary. Proxy world objects that need exact visual alignment must add `ImpactVisualSurface` and wire their physics collider, visible non-convex `MeshCollider`, and renderers in the prefab; the resolver temporarily enables disabled visual colliders and restores their state. `impactDecalSurfaceOffset` remains the signed fallback for hits without a visual-surface mapping; set the relevant profile to a small negative value such as `-0.05` only for intentionally larger proxy colliders. Map scene renderers and the shared world prefab renderer sources use rendering-layer mask `3` so world decals use bit `1` without changing the default light bit.
 - Static Map obstacles which use the same mesh for `MeshFilter`, `MeshRenderer`, and `MeshCollider` must keep `MeshCollider.Convex` disabled when they have no `Rigidbody`. `Assets/Game/Content/Map_v100_v200/Environment/Buildings/Industrial/Hangars/Hangar_v1/Hangar_v1_full.prefab` is configured this way (`m_Convex: 0`); a convex hull can sit outside recessed or concave visible surfaces, causing `Projectile` to receive an incorrect `RaycastHit.point` and placing both the projectile and `PooledImpactFx` on the wrong surface. Do not compensate this asset with `impactDecalSurfaceOffset`; use that offset only for intentionally larger proxy colliders.
 - The impact FX root may remain camera-facing, but robot hits are parented with world position/rotation/scale preserved to the hit mesh/collider transform so the projector follows hull/turret movement. Static Map/world hits use the world-space projector with no attachment parent and remain world-static. Pool release always returns the root to the FX pool hierarchy and restores target renderer masks.
@@ -141,17 +140,17 @@ T2 armor and destruction prefab contract:
 - Registered Iron Alliance robot prefabs under `Assets/Game/Content/Robots/IronAlliance` register only colliders below objects named `Armor` as armor damage surfaces.
 - Its single root `VehicleArmorController` contains six hull colliders and seven turret/gun colliders. `ChassisT2` is the one registry-only non-armor collider.
 - `CabineReal`, `WeaponReal`, `MeshReal`, and wheel holders are transform/animation parents only. Each non-armor `MeshRenderer` child owns the matching disabled convex `MeshCollider` and kinematic `Rigidbody`, using that object's `MeshFilter.sharedMesh`. Armor mesh objects remain editor-only and keep their armor-controller collider setup.
-- On death, all configured mesh-renderer objects detach, move recursively to the `Chassis` layer, enable their mesh colliders, and become non-kinematic. Wheel and body presentation behaviours are disabled before physics starts.
-- `CaterpillarTrackLeft` and `CaterpillarTrackRight` remain visual-only and are deactivated on death instead of detaching.
-- `VehicleClientVisibility` releases the death renderers from future spotting changes while preserving whether the vehicle was visible at the death moment. Visible debris stays visible until map unload; already-hidden enemies do not reveal debris.
+- The turret and gun settle while the chassis and wheels stay together.
+- Both skinned tracks are baked at the final suspension pose. The wreck releases these two runtime meshes on cleanup.
+- VehicleClientVisibility releases the original renderers. A hidden enemy death suppresses the burst and sound. The solid wreck remains visible.
 
 T1 Hunter destruction prefab contract:
 - Registered Nova Syndicate robot prefabs under `Assets/Game/Content/Robots/NovaSyndicate` currently use eight armor damage surfaces. The root armor controller assigns the three cubes below `Body` to its turret array and the central hull cube plus four leg-section cubes below `Chassis/ChassisMain` to its hull array.
 - The root `VehicleArmorController` contains three turret/gun colliders and five hull/leg colliders. Child armor objects contain only Unity collider/renderer components.
 - Their local position, rotation, and scale are authored independently. Adding or duplicating an armor cube requires adding its collider to the matching root armor array and the health collider list.
 - On death, `DeathLogic` asks the centralized armor controller to disable all configured armor surfaces.
-- The previous legacy debris arrays and parent-level rigidbodies/mesh colliders are removed. Each NV mesh-renderer object is directly assigned as a `DeathLogic.detachableVisuals` root and remains disabled physically until death.
-- Death detaches and simulates each rendered mesh object, so every visual body/gun/turret/leg part uses its own mesh-aligned center of mass and collider shape.
+- DeathLogic.wreckLegs references the hip, knee, ankle and sole collider for each side. Keep the original joint hierarchy.
+- Feet settle toward ground support while the hull descends to its configured stop or the available leg clearance, whichever comes first.
 
 Dispersion and aim:
 - `NetworkWeaponShooter` updates server and owner dispersion in `Update`.

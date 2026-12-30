@@ -34,6 +34,7 @@ namespace RAV.Scripts.Gameplay.Robots
         private TerrainTreeImpactController _terrainTreeImpactController;
 
         public float CurrentForwardSpeed => _forwardSpeed;
+        internal float ForwardSpeedLimit => GetMaxSpeed(ServerSettings.GetRobotMovement());
         public float CurrentTraverseSpeedDegPerSecond => _traverseSpeedDegPerSecond;
 
         private void Awake()
@@ -228,6 +229,7 @@ namespace RAV.Scripts.Gameplay.Robots
                 Vector3 positionBeforeMove = controller.transform.position;
                 Vector3 move = new Vector3(horizontalVelocity.x, _vVel, horizontalVelocity.z) * dt;
                 bool blocked = VehicleObstacleMotion.Constrain(controller, ref move);
+                if (grounded) FollowDescent(controller, ref move);
                 CollisionFlags collisionFlags = controller.Move(move);
                 if (blocked || (collisionFlags & CollisionFlags.Sides) != 0)
                 {
@@ -243,6 +245,27 @@ namespace RAV.Scripts.Gameplay.Robots
                     }
                 }
             }
+        }
+
+        // At speed a fixed down velocity loses the bank before the feet do.
+        // Probe the next support with the chassis radius. Keep gravity on real drops.
+        private static void FollowDescent(CharacterController body, ref Vector3 move)
+        {
+            float travel = new Vector2(move.x, move.z).magnitude;
+            if (travel <= -move.y) return;
+
+            Bounds bounds = body.bounds;
+            float radius = bounds.extents.x;
+            float skin = body.skinWidth + .02f;
+            Vector3 origin = bounds.center + new Vector3(move.x, 0f, move.z);
+            origin.y = bounds.min.y + radius + skin;
+            // Only a walkable Ground surface within one step, including bridge decks.
+            const int ground = 1 << 3;
+            if (!Physics.SphereCast(origin, radius, Vector3.down, out var hit, travel + 2f * skin,
+                    ground, QueryTriggerInteraction.Ignore) ||
+                hit.normal.y < Mathf.Cos(body.slopeLimit * Mathf.Deg2Rad)) return;
+
+            move.y = Mathf.Min(move.y, -hit.distance);
         }
 
         private void SimulateLockedLanding(float dt)

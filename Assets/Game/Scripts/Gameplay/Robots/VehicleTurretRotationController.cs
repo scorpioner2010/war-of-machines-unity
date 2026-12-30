@@ -10,6 +10,9 @@ namespace RAV.Scripts.Gameplay.Robots
     {
         public VehicleRoot vehicleRoot;
 
+        [Range(0f, 1f)] public float chassisTiltFraction = .25f;
+        private Quaternion _lean = Quaternion.identity;
+
         public float rotationSpeed = 30f;
         public float maxLocalYaw = 0f;
         public bool startAlignedToChassis = true;
@@ -76,7 +79,39 @@ namespace RAV.Scripts.Gameplay.Robots
             }
 
             _targetYawServer = _localYaw;
-            transform.rotation = _chassisTransform.rotation * Quaternion.Euler(0f, _localYaw, 0f);
+            ApplyPose();
+        }
+
+        private void ApplyPose()
+        {
+            // Sample the aligned hull, never the yaw-only movement controller or the feet.
+            var alignment = vehicleRoot.groundAlignmentController;
+            var hull = alignment && alignment.targets != null && alignment.targets.Length > 0
+                ? alignment.targets[0]?.transform : null;
+            _lean = hull && hull.up.y > 0f
+                ? Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(Vector3.up, hull.up), chassisTiltFraction)
+                : Quaternion.identity;
+            var walker = vehicleRoot.walkerAnimationController;
+            if (walker && walker.isActiveAndEnabled)
+            {
+                Quaternion heading = _chassisTransform.rotation;
+                _lean *= heading * walker.LoadRotation * Quaternion.Inverse(heading);
+            }
+
+            transform.rotation = _lean * _chassisTransform.rotation * Quaternion.Euler(0f, _localYaw, 0f);
+        }
+
+        internal Quaternion StabilizedParent(Transform parent)
+        {
+            return Quaternion.Inverse(_lean) * parent.rotation;
+        }
+
+        // The pivot follows the leaning armor but the gun axes stay horizon-stabilized.
+        internal void PredictGunFrame(Transform gun, Quaternion heading, out Vector3 pivot, out Quaternion axes)
+        {
+            Quaternion delta = heading * Quaternion.Inverse(transform.rotation);
+            pivot = transform.position + _lean * delta * (gun.position - transform.position);
+            axes = gun.parent ? delta * gun.parent.rotation : heading;
         }
 
         [Server]
@@ -110,7 +145,7 @@ namespace RAV.Scripts.Gameplay.Robots
                 float step = rotationSpeed * Time.deltaTime;
                 _localYaw = Mathf.MoveTowardsAngle(_localYaw, _targetYawServer, step);
 
-                transform.rotation = _chassisTransform.rotation * Quaternion.Euler(0f, _localYaw, 0f);
+                ApplyPose();
                 bool isRotating = HasTargetYawError(_localYaw, _targetYawServer);
                 UpdateRotationAudio(isRotating, wasRotating);
             }

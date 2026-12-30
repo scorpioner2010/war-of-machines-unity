@@ -128,15 +128,8 @@ namespace RAV.Scripts.Gameplay.Robots
                 return 0f;
             }
 
-            Transform turret = vehicleRoot.robotHullRotation.transform;
-            Transform chassis = vehicleRoot.objectMover.transform;
-            Quaternion targetTurretRotation = chassis.rotation * Quaternion.Euler(0f, targetYawDeg, 0f);
-            Quaternion turretDelta = targetTurretRotation * Quaternion.Inverse(turret.rotation);
-
-            Vector3 targetGunPosition = turret.position + turretDelta * (gun.position - turret.position);
-            Quaternion targetParentRotation = gun.parent != null
-                ? turretDelta * gun.parent.rotation
-                : targetTurretRotation;
+            Quaternion heading = vehicleRoot.objectMover.transform.rotation * Quaternion.Euler(0f, targetYawDeg, 0f);
+            vehicleRoot.robotHullRotation.PredictGunFrame(gun, heading, out var targetGunPosition, out var targetParentRotation);
 
             Quaternion baseGunRotation = targetParentRotation * weaponAim.InitialLocalRotation;
             Vector3 pitchAxisWorld = baseGunRotation * WeaponAimController.AxisToVector(weaponAim.localPitchAxis);

@@ -261,6 +261,7 @@ MonoBehaviour:
   _addedNetworkObject: {fileID: 5447552231213821675}
   _networkObjectCache: {fileID: 5447552231213821675}
   vehicleRoot: {fileID: 4822079852371630191}
+  chassisTiltFraction: 0.25
   rotationSpeed: 50
   maxLocalYaw: 0
   startAlignedToChassis: 1
@@ -1079,6 +1080,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0ddc6b0aae129f145b1654cabbd6d5b0, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  foldedHeight: 0.39
+  gunDepression: 15
+  wreckLegs: []
   detachableVisuals:
   - root: {fileID: 5698553778311387092}
     collider: {fileID: 1609521792976143290}

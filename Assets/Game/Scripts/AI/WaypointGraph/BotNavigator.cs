@@ -10,6 +10,7 @@ namespace RAV.Scripts.AI.WaypointGraph
 {
     public sealed class BotNavigator : MonoBehaviour
     {
+        private int _wreckRevision;
         private const float FailedRepathBackoffSeconds = 2f;
         private const float MinimumPivotProgressDegrees = 4f;
         private const int ProximityDirectionCount = 8;
@@ -115,13 +116,22 @@ namespace RAV.Scripts.AI.WaypointGraph
                 Vector3 advance = Vector3.ProjectOnPlane(center - _lastProgressPosition, Vector3.up);
                 if (advance.sqrMagnitude > 80f * 80f)
                 {
-                    float width = Mathf.Min(65f, advance.magnitude * .28f);
-                    int slot = _vehicleRoot.networkObject ? _vehicleRoot.networkObject.ObjectId % 7 : 3;
-                    Vector3 flank = Vector3.Cross(Vector3.up, advance.normalized);
-                    _openingGoal = center + flank * ((slot - 3) * width / 3f) + advance.normalized * 18f;
+                    _openingGoal = center;
                     _opening = true;
                 }
             }
+        }
+
+        // Read the existing server navigation intent. No global table or stale reservations
+        // after holding, changing targets, quitting a match or recycling a vehicle.
+        internal bool TryGetDestination(out Vector3 destination)
+        {
+            destination = _targetPosition;
+            if (!_isInitialized || !isActiveAndEnabled || _movementSuppressed) return false;
+            if (_hasExplicitPositionTarget) return true;
+            if (!_graph || !_graph.IsBuilt || _destinationNodeId < 0 || _path.Count == 0) return false;
+            destination = _graph.GetNodePosition(_destinationNodeId);
+            return true;
         }
 
         public void SetTarget(Transform newTarget)
@@ -249,6 +259,15 @@ namespace RAV.Scripts.AI.WaypointGraph
 
                 _nextTickTime = now + settings.thinkInterval;
                 TrackVisitedNode();
+                if (_wreckRevision != WreckObstacle.Revision)
+                {
+                    _wreckRevision = WreckObstacle.Revision;
+                    if (PathHitsWreck())
+                    {
+                        ClearPath();
+                        _nextRepathTime = now;
+                    }
+                }
 
                 if (_graph == null || !_graph.IsBuilt || _pathfinder == null)
                 {
@@ -307,6 +326,36 @@ namespace RAV.Scripts.AI.WaypointGraph
                    && _inputReceiver != null;
         }
 
+        private int NearestFreeNode(Vector3 position, int original, float radius)
+        {
+            int nearest = -1;
+            float best = float.PositiveInfinity;
+            for (int i = 0; i < _graph.NodeCount; i++)
+            {
+                Vector3 node = _graph.GetNodePosition(i);
+                float distance = (position - node).sqrMagnitude;
+                if (distance >= best || !_graph.AreConnected(original, i) ||
+                    WreckObstacle.Blocks(gameObject.scene.handle, node, node, radius)) continue;
+                nearest = i;
+                best = distance;
+            }
+            return nearest;
+        }
+
+        private bool PathHitsWreck()
+        {
+            if (!_graph || !_graph.IsBuilt) return false;
+            var from = GetMovePosition();
+            float radius = BotTrafficPlanner.Radius(_vehicleRoot);
+            for (int i = Mathf.Max(0, _pathIndex); i < _path.Count; i++)
+            {
+                var to = _graph.GetNodePosition(_path[i]);
+                if (WreckObstacle.Blocks(gameObject.scene.handle, from, to, radius)) return true;
+                from = to;
+            }
+            return false;
+        }
+
         private void Repath(BotWanderSettings settings, float now)
         {
             if (now < _nextRepathTime)
@@ -334,7 +383,13 @@ namespace RAV.Scripts.AI.WaypointGraph
                 return;
             }
 
-            if (!_pathfinder.FindPath(startNodeId, goalNodeId, _path))
+            float clearance = BotTrafficPlanner.Radius(_vehicleRoot);
+            int scene = _graph.gameObject.scene.handle;
+            if (WreckObstacle.Blocks(scene, _graph.GetNodePosition(startNodeId), _graph.GetNodePosition(startNodeId), clearance))
+                startNodeId = NearestFreeNode(GetMovePosition(), startNodeId, clearance);
+            if (WreckObstacle.Blocks(scene, _graph.GetNodePosition(goalNodeId), _graph.GetNodePosition(goalNodeId), clearance))
+                goalNodeId = NearestFreeNode(_graph.GetNodePosition(goalNodeId), goalNodeId, clearance);
+            if (!_pathfinder.FindPath(startNodeId, goalNodeId, _path, clearance))
             {
                 ClearPath();
                 _nextRepathTime = now + Mathf.Max(settings.repathCooldown, FailedRepathBackoffSeconds);
@@ -357,10 +412,36 @@ namespace RAV.Scripts.AI.WaypointGraph
             return moved.sqrMagnitude >= targetRepathDistance * targetRepathDistance;
         }
 
+        private Vector3 OpeningGoal(Vector3 center)
+        {
+            // Sort the completed roster by spawn side, not object id. Parallel lanes
+            // avoid sending vehicles on opposite sides across one another at spawn.
+            Vector3 origin = GetMovePosition();
+            Vector3 advance = Vector3.ProjectOnPlane(center - origin, Vector3.up);
+            Vector3 flank = Mathf.Abs(advance.z) >= Mathf.Abs(advance.x) ? Vector3.right : Vector3.forward;
+            int rank = 0, count = 1;
+            if (_room != null)
+            {
+                foreach (var player in _room.GetPlayers())
+                {
+                    var other = player?.playerRoot;
+                    if (!other || other == _vehicleRoot || !other.objectMover ||
+                        !BotCombatTacticSelector.IsFriendly(_vehicleRoot, other, player)) continue;
+                    float side = Vector3.Dot(BotCombatUtility.GetMovePosition(other) - origin, flank);
+                    if (side < 0f || (side == 0f && other.GetInstanceID() < _vehicleRoot.GetInstanceID())) rank++;
+                    count++;
+                }
+            }
+            float width = Mathf.Min(95f, advance.magnitude * .42f);
+            float lane = count == 1 ? 0f : 2f * rank / (count - 1) - 1f;
+            return center + flank * (lane * width) + advance.normalized * 18f;
+        }
+
         private int PickRandomDestinationNode(int startNodeId, BotWanderSettings settings)
         {
             if (_opening && startNodeId >= 0)
             {
+                if (_openingAttempts == 0) _openingGoal = OpeningGoal(_openingGoal);
                 // A short reverse at spawn should not discard the opening objective.
                 var advance = Vector3.ProjectOnPlane(_openingGoal - GetMovePosition(), Vector3.up);
                 if (advance.sqrMagnitude > 25f * 25f && _openingAttempts < 4)

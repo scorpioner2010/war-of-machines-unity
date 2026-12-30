@@ -186,11 +186,18 @@ namespace RAV.Scripts.Gameplay.Robots
         [Server]
         private void DeathServer(int killerObjectId, bool broadcastDeathPresentation = true)
         {
+            WreckPose pose = default;
+            var death = GetComponent<DeathLogic>();
+            if (broadcastDeathPresentation && death && death.vehicleRoot && death.vehicleRoot.objectMover)
+            {
+                pose = WreckObstacle.Capture(death.vehicleRoot);
+                death.InstallWreck(pose);
+            }
             SetCollidersEnabled(false);
             OnServerDeath?.Invoke(this);
             if (broadcastDeathPresentation)
             {
-                DiedObserversRpc(killerObjectId);
+                DiedObserversRpc(killerObjectId, pose);
             }
             if (ShouldDespawnAfterDeath(IsServerInitialized, IsSpawned))
             {
@@ -268,9 +275,13 @@ namespace RAV.Scripts.Gameplay.Robots
         }
 
         [ObserversRpc(BufferLast = false)]
-        private void DiedObserversRpc(int killerObjectId)
+        private void DiedObserversRpc(int killerObjectId, WreckPose pose)
         {
             SetObservedHealth(0f, maxHealth, true);
+            // FishNet may have already deactivated the host GameObject during
+            // despawn. DeathLogic is colocated with health on the registered rigs.
+            var death = GetComponent<DeathLogic>();
+            if (death) death.PresentDeath(pose);
             onDeath?.Invoke();
             OnClientDeath?.Invoke(killerObjectId);
         }

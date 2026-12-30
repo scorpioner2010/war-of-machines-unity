@@ -37,6 +37,7 @@ namespace RAV.Scripts.AI.WaypointGraph
         public bool TargetLookingAtSelf;
         public bool HasSideOrRearShot;
         public bool FriendlyBlocksFireLane;
+        public bool YieldSpace;
         public float Distance;
         public float AimReadiness01;
         public float SelfHealth01;
@@ -64,7 +65,7 @@ namespace RAV.Scripts.AI.WaypointGraph
         private const float CurrentTacticStickiness = 0.12f;
         private const float NavigationRefreshIntervalSeconds = 1.8f;
         private const float NavigationRefreshDistance = 10f;
-        private const float OccupiedPositionRadius = 9f;
+        private const float OccupiedPositionRadius = 12f;
         private const float FireLaneBlockerRadius = 2.5f;
         private const float FireLaneSideStepDistance = 18f;
         private const float FireLaneBackStepDistance = 8f;
@@ -73,7 +74,6 @@ namespace RAV.Scripts.AI.WaypointGraph
         private const float CandidateBackStep = 12f;
         private const float CandidateForwardStep = 8f;
 
-        private const float OccupiedPositionRadiusSqr = OccupiedPositionRadius * OccupiedPositionRadius;
 
         internal const float MinimumFiringRange = 20f;
         private const float CloseRange = 34f;
@@ -143,9 +143,11 @@ namespace RAV.Scripts.AI.WaypointGraph
 
             _hasCachedNavigationPosition = false;
             _nextNavigationRefreshTime = now + .4f;
+            var occupancy = new BotCombatTacticContext { Room = room, SelfRoot = self };
             var body = self.objectMover ? self.objectMover.controller : null;
             if (!body || !body.enabled || offset.sqrMagnitude < MinimumFiringRange * MinimumFiringRange ||
-                !HasFriendlyFireLaneBlocker(room, self, null, start, report)) return fallback;
+                (!HasFriendlyFireLaneBlocker(room, self, null, start, report) &&
+                 ScorePositionOccupancy(occupancy, fallback) <= 0f)) return fallback;
 
             var graph = WaypointGraphRuntime.FindOrCreateForScene(self.gameObject.scene);
             if (!graph || !graph.IsBuilt) return fallback;
@@ -159,6 +161,7 @@ namespace RAV.Scripts.AI.WaypointGraph
                 Vector3 step = side * length;
                 if (i < 2) step += offset.normalized * length;
                 if (!BotTrafficPlanner.CanPass(self, room, graph, body, step.normalized, step.magnitude, out var goal) ||
+                    ScorePositionOccupancy(occupancy, goal) > 0f ||
                     KeepApproachDistance(start, report, goal) != goal ||
                     HasFriendlyFireLaneBlocker(room, self, null, goal, report)) continue;
                 _cachedNavigationPosition = goal;
@@ -172,9 +175,13 @@ namespace RAV.Scripts.AI.WaypointGraph
         public BotCombatTacticDecision Tick(BotCombatTacticContext context, Vector3 aimPoint, BotLineOfFireChecker fire)
         {
             if (_approachingReport) Reset();
+            // Keep the front gun firing. A trailing bot uses its reload window to
+            // find an open lane, without breaking a shot already lined up.
+            context.YieldSpace = !context.CanFire && context.HasLineOfFire &&
+                                 context.TargetIsDirectlySpotted && ShouldSpread(context);
             if (context.TargetIsDirectlySpotted && context.Settings.moveTowardTarget &&
                 (!context.HasLineOfFire || !context.HasAimSolution || context.FriendlyBlocksFireLane ||
-                 (!context.CanFire && fire.FacingStrongArmor)))
+                 context.YieldSpace || (!context.CanFire && fire.FacingStrongArmor)))
             {
                 if (_firingPositions.TryFind(context, aimPoint, fire, out var position))
                 {
@@ -218,7 +225,7 @@ namespace RAV.Scripts.AI.WaypointGraph
 
             decision.HoldPosition = clear && context.Settings.holdPositionWithLineOfFire
                                     && (context.Distance <= PreferredFireMinRange
-                                        || (decision.HoldPosition && context.Distance <= KiteDangerRange))
+                                        || (decision.HoldPosition && context.Distance <= PreferredFireMaxRange))
                                     && (!crowded || context.CanFire);
             if (decision.HoldPosition)
             {
@@ -939,6 +946,25 @@ namespace RAV.Scripts.AI.WaypointGraph
             return score;
         }
 
+        private static bool ShouldSpread(BotCombatTacticContext context)
+        {
+            if (context.Room == null || !context.SelfRoot) return false;
+            foreach (var player in context.Room.GetPlayers())
+            {
+                var ally = player?.playerRoot;
+                if (!ally || ally == context.SelfRoot || !ally.objectMover ||
+                    (ally.health && ally.health.IsDead) || !IsFriendly(context.SelfRoot, ally, player)) continue;
+                Vector3 position = BotCombatUtility.GetMovePosition(ally);
+                float gap = BotTrafficPlanner.Radius(context.SelfRoot) + BotTrafficPlanner.Radius(ally) + 4f;
+                if (HorizontalDistanceSqr(position, context.SelfPosition) >= gap * gap) continue;
+                float ahead = HorizontalDistanceSqr(position, context.TargetPosition) -
+                              HorizontalDistanceSqr(context.SelfPosition, context.TargetPosition);
+                if (!player.isBot || ahead < 0f || (ahead == 0f && ally.GetInstanceID() < context.SelfRoot.GetInstanceID()))
+                    return true;
+            }
+            return false;
+        }
+
         internal static float ScorePositionOccupancy(BotCombatTacticContext context, Vector3 candidate)
         {
             if (context.Room == null)
@@ -967,19 +993,16 @@ namespace RAV.Scripts.AI.WaypointGraph
                     continue;
                 }
 
-                Vector3 otherPosition = BotCombatUtility.GetMovePosition(otherRoot);
-                float distanceSqr = HorizontalDistanceSqr(candidate, otherPosition);
-                if (distanceSqr >= OccupiedPositionRadiusSqr)
+                bool ally = IsFriendly(context.SelfRoot, otherRoot, player);
+                float clearance = ally ? OccupiedPositionRadius : 9f;
+                float distanceSqr = HorizontalDistanceSqr(candidate, BotCombatUtility.GetMovePosition(otherRoot));
+                if (ally && otherRoot.botBrain && otherRoot.botBrain.navigator &&
+                    otherRoot.botBrain.navigator.TryGetDestination(out var destination))
                 {
-                    continue;
+                    distanceSqr = Mathf.Min(distanceSqr, HorizontalDistanceSqr(candidate, destination));
                 }
-
-                float occupancy01 = 1f - Mathf.Clamp01(distanceSqr / OccupiedPositionRadiusSqr);
-                score += occupancy01 * 850f;
-                if (IsFriendly(context.SelfRoot, otherRoot, player))
-                {
-                    score += occupancy01 * 250f;
-                }
+                if (distanceSqr >= clearance * clearance) continue;
+                score += (1f - distanceSqr / (clearance * clearance)) * (ally ? 1300f : 850f);
             }
 
             return score;
@@ -1191,7 +1214,7 @@ namespace RAV.Scripts.AI.WaypointGraph
             return HorizontalDistanceSqr(point, closest) <= radiusSqr;
         }
 
-        private static bool IsFriendly(VehicleRoot selfRoot, VehicleRoot otherRoot, LobbyPlayer otherPlayer)
+        internal static bool IsFriendly(VehicleRoot selfRoot, VehicleRoot otherRoot, LobbyPlayer otherPlayer)
         {
             MatchTeam selfTeam = ResolveTeam(selfRoot, null);
             MatchTeam otherTeam = ResolveTeam(otherRoot, otherPlayer);

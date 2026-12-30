@@ -197,6 +197,14 @@ namespace RAV.Scripts.Gameplay.Robots
             return forward;
         }
 
+        private Quaternion GunParentFrame()
+        {
+            Transform parent = gun.parent;
+            if (!parent) return transform.rotation;
+            var turret = vehicleRoot ? vehicleRoot.robotHullRotation : null;
+            return turret && parent.IsChildOf(turret.transform) ? turret.StabilizedParent(parent) : parent.rotation;
+        }
+
         public Vector3 GetLogicalAimForwardWorld()
         {
             if (gun == null)
@@ -206,7 +214,7 @@ namespace RAV.Scripts.Gameplay.Robots
 
             Quaternion logicalLocalRotation = _initialLocalRotation
                                               * Quaternion.AngleAxis(_targetPitchServer, AxisToVector(localPitchAxis));
-            Quaternion parentRotation = gun.parent != null ? gun.parent.rotation : transform.rotation;
+            Quaternion parentRotation = GunParentFrame();
             Quaternion logicalWorldRotation = parentRotation * logicalLocalRotation;
             Vector3 forward = logicalWorldRotation * AxisToVector(localForwardAxis);
             if (!IsFinite(forward) || forward.sqrMagnitude <= 0.000001f)
@@ -232,7 +240,7 @@ namespace RAV.Scripts.Gameplay.Robots
                 {
                     _localPitch = SmoothAngle(_localPitch, _targetPitchServer, smoothSpeed, Time.deltaTime);
                     Quaternion localRot = _initialLocalRotation * Quaternion.AngleAxis(_localPitch, AxisToVector(localPitchAxis));
-                    gun.localRotation = localRot;
+                    gun.rotation = GunParentFrame() * localRot;
                 }
 
                 UpdateCurrentAimPoint();

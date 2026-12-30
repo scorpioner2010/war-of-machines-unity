@@ -8946,3 +8946,79 @@ Final EditMode 71/71 passed. Validate gameplay after hangar graphics and water c
 Client.unity, ClientSettings and inspector: actual horizontal m/s x 3.6 for player and spectator, no driving changes. HUD name now clear of HP. Compact results, pause, search and confirmation panels, pending state in GameResultUI. ServiceBay prefab and three materials, four lights, HangarGraphicsQuality and indoor SSAO renderer on High/Very High, brighter diffuse fill per feedback. AudioManager, AudioPreset, NetworkWeaponShooter: new world impact attenuation and priority, stronger own blast, observer audio independent of late visual. Map: five override-only rock colliders follow visible meshes and WaterPlane no longer supports vehicles. Bot routing unchanged. Two permanent shoreline regression cases and own death audio bank coverage. Temporary tools removed from Assets.
 Validation (ServiceBay in Codex workspace): last.xml 71/71 EditMode, game.xml 15/15 PlayMode including offset Map, scope and spectator. bright.xml 4/4 offline menu, 3 screen sizes, 3 languages, all four lighting tiers and shadow comparison. remote.xml 1/1 twenty-robot host, injected TeamB ground hit and delayed visual exactly one playback, own death gain .54, HUD 36 at 10m/s. Underwater test drove capsule on bed y -40. Diagnostics from Unity, not an acoustic listening test or standalone server/client run. Two pre-existing Client YAML trailing spaces confirmed from snapshot. Rebuild client and dedicated server together for map physics.
 End of entry. 2026-12-29T19:09:03
+
+## IN_PROGRESS — Recovery: Map water visual/physics on complete vehicle, lighting, walker gait and turret response, squad spacing
+Verify actual submersion, improve track legibility, stance slip and weighted movement, 25% tilt preserving aim, combat dispersion and clear fire lanes. Baseline and automated host checks in FordQA. 2026-12-30T02:10:24
+
+Starting focused baseline. Working tree clean before journal. Preserve control, visibility, weapon authority, contact effects and existing hangar. 2026-12-30T02:10:56
+
+33/33 baseline. Full Map play probe for TZ-42 chassis and render height plus N-17 contact motion. 2026-12-30T02:13:58
+
+Baseline host: complete TZ-42 submerged at -394,428. CC -39.92, water -38.08. N-17 drifts during stance. Test loaded walk, tilt + gun stabilization and softer Map lighting. 2026-12-30T02:18:26
+
+Full host passed. N-17 stance targets stationary, reverse sole drift .001-.015 m. Chassis tilt 14.61 deg, turret 3.65, level gun. Baseline squad traffic and firing on Map. 2026-12-30T02:20:12
+
+Baseline 20: 2418/6100 adjacent, 366 densely clustered, 88 shots over 85s. Test spread by spawn, live destination occupancy, reloading reposition, and friendly lane. 2026-12-30T02:22:05
+
+Team 2/2. Cluster samples 366/6100 to 63/6040. User clarified walker case, measuring N-17 bank crossing vs bed. 2026-12-30T02:26:27
+
+Wade 2/2 but 0.93m gap at z=425.62 while descending, stranded by a visible rock. Add bounded capsule support for slopes and correct client-side pose guard. Two driving lines. 2026-12-30T02:29:08
+
+Two crossings: measured bed clearance at x=-365 between .08 and .10 in sampled channel. Refine steep bank support and stance release, shadow-side fill, repeat squad telemetry. 2026-12-30T02:32:31
+
+Repeat 20 vehicle host: 62 packed /6080, 87 shots, occasional close contacts. Match speed of leading chassis. Add permanent slope, stance and river regression coverage. 2026-12-30T02:35:21
+
+EditMode 38/38. Pin river crossing to actual N-17, test firing lane and convoy adjustment against live teams. 2026-12-30T02:37:10
+
+3/3 host, real N-17 crossing and sidestep verified. Squad run 527/6060 close, 1 densely grouped sample, 65 shots. Archive temporary telemetry. Run integrated scope, adjacent scenes, movement and combat checks. 2026-12-30T02:39:00
+
+17/18. Muzzle attachment transform passed but chassis traveled just .14m. Isolate the drive from traffic and local keyboard refresh on a known open lane with identical input, assertions and timing. 2026-12-30T02:41:53
+
+Isolated scope check passed. Actual chassis 17.69m, flash 6.93m, 89 particles and 20.20 degrees. Re-run full final selection without instrumentation. 2026-12-30T02:42:40
+
+## COMPLETED — Map vehicle support, gait, aim, lighting and team movement (2026-12-30T02:44:57)
+- Kept Map water visual. Fast bank descent lost ground before the feet. Added bounded near-ground support to the server movement step. N-17 crossed at x=-365 with 550/550 underwater samples grounded. The steep x=-394 line had one ungrounded sample (0.211 m center clearance) vs a previously observed 0.93 m. Shallow water does not cover the whole vehicle.
+- Anchored stance, distance-driven stride, damped walking load, quarter hull lean and stable gun world axes. Map-only sky, ground bounce and shadow adjustment. No menu changes.
+- Live waypoint and aim validation, ally intent, spread and world-speed following. 85s host run saw 527/6060 close and 1 packed vs baseline 2418/6100 and 366. Some brief contacts remain. Individual matches vary.
+- FordQA checks.xml 38/38 EditMode, live.xml 3/3 PlayMode incl temporary traffic instrumentation, verified.xml 18/18 PlayMode after isolating the moving scope test from local input and spawn traffic. Archived temporary instrumentation. Excluded automatic Unity TerrainData serialization. No standalone builds, no separate dedicated and client session.
+End of entry.
+
+## IN_PROGRESS — Articulated vehicle wrecks
+Keep weapon, turret and legs attached on death. Test constrained weight, persistent obstruction, AI detours, teardown, and visual Map results. 2026-12-30T02:52:09
+
+Prior work in eight prefabs, gameplay, bots, tests, docs and journal preserved. Baseline DeathLogic client breakup, server wreck missing. Baseline tests. 2026-12-30T02:52:32
+
+Baseline EditMode 19/19. VehicleHealth owns authoritative death, exports support pose before despawn. DeathLogic remains presentation entry. New WreckObstacle owns scene-scoped solid and route clearance; MechanicalWreck owns post-despawn articulated mesh snapshot only. Retain live impact registrations, camera, scoring and FX. 2026-12-30T02:55:24
+
+Install serialized eight rigs, dynamics, RPC support pose, map obstacle and path checks. Compile and run baseline. 2026-12-30T02:58:22
+
+Compile and baseline 19/19 passed. Test snapshot, death, persistence and actual AI passage with a FishNet host. 2026-12-30T02:59:45
+
+Host 1/2: walker drop 3.31m bot passed at 5.95m. Tracked snapshot invisible in first capture and not asleep after 1.92s. Inspect world poses and bounded substeps under slow frames. 2026-12-30T03:01:15
+
+User requires mesh stops. RPC arrives asynchronously on host, previous first frame captured before snapshot. Synchronize capture with presentation arrival. Measure convex mesh contacts on paths. 2026-12-30T03:02:46
+
+Observer-synchronized tests passed 2/2. Visible decline on TZ-42 and N-17. Check contact with temporary active convex shapes and unobscured soles. 2026-12-30T03:04:06
+
+Observed convex turret/base contact of 0.156 m on TZ and overfold of N-17 on bare ground. Raise leg stops, reduce turret sink and rock, evaluate all eight against existing mesh proxies. 2026-12-30T03:05:45
+
+Trial host 8/8. Visual review detected missing skinned belts despite both mesh snapshots. Inspect scale and bounds. Preserve tracked support plane, only turret seating lowers. Cap knee at 123 degrees. 2026-12-30T03:08:04
+
+Cap flex at 123 degrees, measured 2/2. Apply per-pose convex clearance checks before playback; preserve initial sockets; reset baked belt scale to unity. Check all machines with belt size assertions. 2026-12-30T03:10:21
+
+Validated original stops 8/8 and measured N-17 pass at 5.91 m. Check templates directly to avoid recooking convex shapes. Hold contacted links, check half frames, test sideways poses and present directly in confirmed RPC. 2026-12-30T03:15:54
+
+Without Start callback the ten checks timed out on host observation. Verify server installs solid before host delivery and resolve DeathLogic on the same GameObject even during FishNet deactivation. 2026-12-30T03:18:37
+
+First direct run timed out during initial Map load before robot spawn. Recheck core set on fresh host. 2026-12-30T03:20:37
+
+RPC 3/3 confirmed inactive host object. Require same-object lookup and use temporary active convex triggers only during capture. Titan contact regression, quarter-frame validation, 8 models plus side aim and PlayMode regression suite. 2026-12-30T03:22:49
+
+PlayMode verify.xml 55/56. All ten wreck cases plus spectator, path clearance and slot checks passed. HEAD Client.unity lacks the unrelated button color required by the existing UI test. Review docs and rerun EditMode on final code. 2026-12-30T13:13:00
+
+## COMPLETED — Mechanical wrecks and contact stops (2026-12-30T13:14:21)
+- Replaced combat breakup for all eight rigs with a constrained mechanical fall, retained tracks and limited knee travel. Confirmed combat deaths create a map-owned obstacle on the server and observers. Bot routing now checks wrecks. Silent removal still leaves no wreck.
+- WreckQA/verify.xml PlayMode 55/56. Ten wreck scenarios passed including sideways aim, quarter-frame contact checks and host despawn. N-17 detour nearest center separation 6.02 m. Slot, spectator and firing lane regressions passed. The existing ClientSceneAuthorsAutonomousButtonAndHudIndicator color assertion fails against the unchanged Client scene in HEAD.
+- WreckQA/finalEdit.xml 19/19. Reviewed Map screenshots in WreckQA/verify and stops. Terrain hash unchanged. No builds. Use matching client/server revisions for the updated death RPC.
+- Contact checks use convex hull approximations (Unity simplifies several meshes), preserving socket contact. No standalone two-peer run or exhaustive slope coverage.
+End of entry.

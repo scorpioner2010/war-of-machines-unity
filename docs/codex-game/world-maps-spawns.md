@@ -42,3 +42,5 @@ Rules when editing maps/spawns:
 - Map shoreline east of the bridge uses per-instance static mesh collision for the large sloping rocks. Keep exposed shore free of bounding-box ramps.
 
 - MapFull/Water/WaterPlane is visual only. The TerrainCollider supports vehicles at all depths. Keep bridge deck collision and the bot navigation height restrictions independent.
+
+- MapGraphicsQuality owns sunlight and diffuse sky/ground bounce per tier. Map water is visual only. Check a complete vehicle and the rendered track against the bed, including server scene offsets.

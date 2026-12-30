@@ -702,6 +702,7 @@ MonoBehaviour:
   _addedNetworkObject: {fileID: 8373391785206311523}
   _networkObjectCache: {fileID: 8373391785206311523}
   vehicleRoot: {fileID: 5798367828239414435}
+  chassisTiltFraction: 0.25
   rotationSpeed: 50
   maxLocalYaw: 0
   startAlignedToChassis: 1
@@ -1291,6 +1292,17 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0ddc6b0aae129f145b1654cabbd6d5b0, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  foldedHeight: 0.58
+  gunDepression: 22
+  wreckLegs:
+  - hip: {fileID: 7155548098021085642}
+    knee: {fileID: 9064929382389866134}
+    ankle: {fileID: 4874553303243556467}
+    sole: {fileID: 514166795001960376}
+  - hip: {fileID: 6237617736594132214}
+    knee: {fileID: 6493642937806251741}
+    ankle: {fileID: 6218552900282534621}
+    sole: {fileID: 7191925473301647407}
   detachableVisuals:
   - root: {fileID: 5986365599967639351}
     collider: {fileID: 549419050254999174}

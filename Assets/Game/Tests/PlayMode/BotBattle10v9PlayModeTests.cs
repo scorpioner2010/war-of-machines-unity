@@ -155,7 +155,7 @@ namespace RAV.Tests.PlayMode
         }
 
 
-        private IEnumerator StartMapBattle(bool includeAllies = true, bool duel = false)
+        private IEnumerator StartMapBattle(bool includeAllies = true, bool duel = false, string botCode = null)
         {
             Assert.IsFalse(UnityEditor.AssetDatabase.IsValidFolder(BenchmarkDirectory),
                 "An earlier benchmark scene exists. Preserve it before rerunning.");
@@ -191,6 +191,18 @@ namespace RAV.Tests.PlayMode
             InvokePrivate(controller, "SpawnSelectedAsync");
             yield return WaitUntil(() => GetPrivateField<Component>(controller, "_spawnedVehicle") != null,
                 SetupTimeoutSeconds, "Player failed to spawn. status="+GetPrivateField<string>(controller,"_status"));
+            if (botCode != null)
+            {
+                var catalog = (Array)localCatalog;
+                var pool = Array.CreateInstance(catalog.GetType().GetElementType(), 1);
+                foreach (var item in catalog)
+                {
+                    var code = (string)item.GetType().GetField("Code").GetValue(item);
+                    if (string.Equals(code, botCode, StringComparison.OrdinalIgnoreCase)) pool.SetValue(item, 0);
+                }
+                Assert.IsNotNull(pool.GetValue(0), botCode);
+                SetPrivateField(controller, "_vehicles", pool);
+            }
             int enemies = duel ? 1 : EnemyBotCount;
             int allies = duel ? 1 : includeAllies ? AllyBotCount : 0;
             for (int i = 0; i < enemies; i++)
@@ -207,6 +219,233 @@ namespace RAV.Tests.PlayMode
             Assert.IsTrue(SceneManager.GetSceneByName("Map").isLoaded,"Map is missing from the live match");
             _battleController = controller;
         }
+
+        [UnityTest, Category("Integration"), Timeout(120000)]
+        public IEnumerator WalkerWreckRemainsAndBotDrivesAroundIt() => CheckWreck("nv_l2_scout", true);
+
+        [UnityTest, Category("Integration"), Timeout(120000)]
+        public IEnumerator TrackedWreckKeepsTracksAndDropsGun() => CheckWreck("ia_l2_guardian", false);
+
+        [UnityTest, Category("Integration"), Timeout(120000)]
+        public IEnumerator WreckForIaL1Starter() => CheckWreck("ia_l1_starter", false);
+        [UnityTest, Category("Integration"), Timeout(120000)]
+        public IEnumerator WreckForIaL2Scout() => CheckWreck("ia_l2_scout", false);
+        [UnityTest, Category("Integration"), Timeout(120000)]
+        public IEnumerator WreckForIaL2Colossus() => CheckWreck("ia_l2_colossus", false);
+        [UnityTest, Category("Integration"), Timeout(120000)]
+        public IEnumerator WreckForNvL1Starter() => CheckWreck("nv_l1_starter", true);
+        [UnityTest, Category("Integration"), Timeout(120000)]
+        public IEnumerator WreckForNvL2Guardian() => CheckWreck("nv_l2_guardian", true);
+        [UnityTest, Category("Integration"), Timeout(120000)]
+        public IEnumerator WreckForNvL2Colossus() => CheckWreck("nv_l2_colossus", true);
+
+        [UnityTest, Category("Integration"), Timeout(120000)]
+        public IEnumerator WreckForSidewaysWalker() => CheckWreck("nv_l2_guardian", true, 90f);
+
+        [UnityTest, Category("Integration"), Timeout(120000)]
+        public IEnumerator WreckForSidewaysTracked() => CheckWreck("ia_l2_guardian", false, -90f);
+
+        private IEnumerator CheckWreck(string code, bool walker, float yaw = 0f)
+        {
+            yield return StartMapBattle(duel: true, botCode: code);
+            var room = GetPrivateField<object>(_battleController, "_testRoom");
+            Component victim = null, driver = null;
+            foreach (var p in GetPlayers(room))
+            {
+                if (!GetPlayerField<bool>(p, "isBot")) continue;
+                var robot = GetPlayerField<Component>(p, "playerRoot");
+                var brain = GetComponentField(robot, "botBrain");
+                brain.GetType().GetMethod("StopBrain").Invoke(brain, null);
+                var visibility = GetComponentField(robot, "clientVisibility");
+                visibility.GetType().GetMethod("SetVisibilityOverride").Invoke(visibility, new object[]{true,true});
+                if (GetPlayerField<object>(p,"team").ToString() == "TeamA") victim = robot;
+                else driver = robot;
+            }
+
+            Transform Park(Component robot, float z)
+            {
+                var mover = GetComponentField(robot, "objectMover").transform;
+                var cc = mover.GetComponent<CharacterController>();
+                float offset = mover.position.y - cc.bounds.min.y;
+                Assert.IsTrue(Physics.Raycast(new Vector3(-379, 100, z), Vector3.down, out var hit,
+                    180f, 1 << 3, QueryTriggerInteraction.Ignore));
+                cc.enabled = false;
+                mover.SetPositionAndRotation(hit.point + Vector3.up * (offset + .08f), Quaternion.identity);
+                cc.enabled = true;
+                return mover;
+            }
+
+            var at = Park(victim, 102);
+            var bot = Park(driver, 74);
+            Physics.SyncTransforms();
+            yield return new WaitForSeconds(.9f);
+            var origin = at.position;
+            var liveTurret = GetComponentField(victim, "robotHullRotation").transform;
+            if (yaw != 0f)
+            {
+                ((Behaviour)GetComponentField(victim, "robotHullRotation")).enabled = false;
+                liveTurret.Rotate(Vector3.up, yaw, Space.World);
+            }
+            var turretStart = liveTurret.position;
+            string shot = yaw == 0f ? code : code + "-side";
+            var health = GetComponentField(victim, "health");
+            var scene = victim.gameObject.scene;
+            var wreckType = Type.GetType("RAV.Scripts.Gameplay.Robots.WreckObstacle, Assembly-CSharp", true);
+            int CountWrecks() => UnityEngine.Object.FindObjectsByType(wreckType, FindObjectsSortMode.None).Length;
+            Assert.AreEqual(0, CountWrecks());
+            CaptureWreck(shot, "alive", origin);
+            health.GetType().GetMethod("ServerKill").Invoke(health, new object[]{true});
+            Assert.AreEqual(1, CountWrecks(), "Server must install solid before observer RPC");
+            yield return WaitUntil(() => CountWrecks() == 1 &&
+                UnityEngine.Object.FindFirstObjectByType(wreckType) is Component solidRoot &&
+                solidRoot.GetComponent("MechanicalWreck"), 3f, "Death event not presented");
+            yield return new WaitForSeconds(.22f);
+            CaptureWreck(shot, "fall", origin);
+            yield return new WaitForSeconds(1.7f);
+            Assert.AreEqual(1, CountWrecks());
+            var wreck = (Component)UnityEngine.Object.FindFirstObjectByType(wreckType);
+            Assert.AreEqual(scene, wreck.gameObject.scene);
+            Assert.IsFalse(victim && victim.gameObject.activeInHierarchy);
+            var pose = (Behaviour)wreck.GetComponent("MechanicalWreck");
+            Assert.IsNotNull(pose);
+            Assert.IsFalse(pose.enabled);
+            Assert.AreEqual(2, wreck.GetComponentsInChildren<Collider>().Length, "Unexpected live hitbox");
+            var turret = GetPrivateField<Transform>(pose,"_turret");
+            var gun = GetPrivateField<Transform>(pose,"_gun");
+            CaptureWreck(shot, "rest", origin);
+            Debug.Log($"WreckQA {code} drop={turretStart.y-turret.position.y} gun={gun.forward} meshes={wreck.GetComponentsInChildren<MeshRenderer>().Length}");
+            Assert.LessOrEqual(turret.position.y, turretStart.y + .001f, "Turret lifted off its seat");
+            if (code == "ia_l2_colossus")
+                Assert.Less(turretStart.y - turret.position.y, .05f, "Titan bearing must stop against its deck");
+            if (walker) Assert.Less(turret.position.y, turretStart.y - 1f);
+            else
+            {
+                int belts = 0;
+                foreach (var mesh in wreck.GetComponentsInChildren<MeshFilter>())
+                {
+                    if (mesh.sharedMesh.name != "Stopped belt") continue;
+                    var bounds = mesh.GetComponent<Renderer>().bounds;
+                            Assert.That(bounds.size.z, Is.InRange(3f, 14f));
+                    Assert.Less(Vector3.Distance(bounds.center, origin), 10f);
+                    belts++;
+                }
+                Assert.AreEqual(2, belts);
+            }
+            Assert.Less(gun.forward.y, -.035f);
+            if (yaw != 0f) Assert.Greater(Mathf.Abs(gun.forward.x), .85f);
+            Assert.That(wreck.GetComponentsInChildren<MeshRenderer>().Length, Is.GreaterThanOrEqualTo(walker ? 10 : 17));
+            Assert.IsTrue(Physics.Raycast(origin + Vector3.up * 10, Vector3.down, out var solid, 24f,
+                1 << 8, QueryTriggerInteraction.Ignore));
+            Assert.AreEqual(wreck.transform, solid.transform);
+            if (code != "nv_l2_scout") yield break;
+
+            var graphType = Type.GetType("RAV.Scripts.AI.WaypointGraph.WaypointGraphRuntime, Assembly-CSharp", true);
+            var graph = graphType.GetMethod("FindOrCreateForScene").Invoke(null, new object[]{scene});
+            var nav = GetComponentField(GetComponentField(driver, "botBrain"), "navigator");
+            nav.GetType().GetMethod("Initialize").Invoke(nav, new object[]{driver, room, graph});
+            nav.GetType().GetMethod("SetTargetPosition").Invoke(nav, new object[]{new Vector3(-379, origin.y, 139)});
+            float start = Time.time, closest = float.PositiveInfinity;
+            while (Time.time - start < 28 && bot.position.z < 118)
+            {
+                yield return new WaitForSeconds(.1f);
+                closest = Mathf.Min(closest, Vector3.ProjectOnPlane(bot.position - origin, Vector3.up).magnitude);
+            }
+            Debug.Log($"WreckQA passage {bot.position} nearest={closest} t={Time.time-start}");
+            Assert.Greater(bot.position.z, 117f);
+            Assert.Greater(closest, 5f);
+            Assert.IsTrue(solid.collider && solid.collider.enabled);
+        }
+
+        private static void CaptureWreck(string code, string phase, Vector3 origin)
+        {
+            string directory = Environment.GetEnvironmentVariable("RAV_WRECK_CAPTURE");
+            if (string.IsNullOrEmpty(directory)) return;
+            System.IO.Directory.CreateDirectory(directory);
+            var cam = new GameObject("Wreck test").AddComponent<Camera>();
+            cam.enabled = false;
+            cam.fieldOfView = 39;
+            var rt = new RenderTexture(800, 480, 24);
+            var saved = RenderTexture.active;
+            var image = new Texture2D(rt.width, rt.height, TextureFormat.RGB24, false);
+            try
+            {
+                cam.targetTexture = rt;
+                cam.transform.position = origin + new Vector3(19, 1, 5);
+                cam.transform.LookAt(origin + Vector3.down * 1.6f);
+                cam.Render();
+                RenderTexture.active = rt;
+                image.ReadPixels(new Rect(0,0,rt.width,rt.height),0,0);
+                System.IO.File.WriteAllBytes(directory + "/" + code + "-" + phase + ".png", image.EncodeToPNG());
+            }
+            finally
+            {
+                cam.targetTexture = null;
+                RenderTexture.active = saved;
+                rt.Release();
+                UnityEngine.Object.Destroy(rt);
+                UnityEngine.Object.Destroy(cam.gameObject);
+                UnityEngine.Object.Destroy(image);
+            }
+        }
+
+
+        [UnityTest, Category("Integration"), Timeout(150000)]
+        public IEnumerator WalkerFollowsRiverBedEastOfBridge()
+        {
+            yield return StartMapBattle(duel: true, botCode: "nv_l2_scout");
+            var room = GetPrivateField<object>(_battleController, "_testRoom");
+            Component scout = null;
+            foreach (var participant in GetPlayers(room))
+            {
+                if (!GetPlayerField<bool>(participant, "isBot")) continue;
+                var robot = GetPlayerField<Component>(participant, "playerRoot");
+                var brain = GetComponentField(robot, "botBrain");
+                brain.GetType().GetMethod("StopBrain").Invoke(brain, null);
+                if (robot.name.StartsWith("N-17", StringComparison.Ordinal)) scout = robot;
+            }
+            Assert.IsNotNull(scout);
+            var mover = GetComponentField(scout, "objectMover").transform;
+            var capsule = mover.GetComponent<CharacterController>();
+            var turret = GetComponentField(scout, "robotHullRotation").transform;
+            var input = GetComponentField(scout, "inputManager");
+            var drive = input.GetType().GetMethod("ApplyBotInput");
+            object[] forward = { .58f, 0f };
+            float surface = GameObject.Find("MapFull/Water/WaterPlane").GetComponent<Renderer>().bounds.center.y;
+            Vector3 Ground(Vector3 position)
+            {
+                Assert.IsTrue(Physics.Raycast(position + Vector3.up * 20, Vector3.down, out var hit,
+                    100f, 1 << 3, QueryTriggerInteraction.Ignore));
+                Assert.IsInstanceOf<TerrainCollider>(hit.collider);
+                return hit.point;
+            }
+
+            float offset = mover.position.y - capsule.bounds.min.y;
+            capsule.enabled = false;
+            mover.SetPositionAndRotation(Ground(new Vector3(-365, 0, 366)) + Vector3.up * (offset + .08f),
+                Quaternion.identity);
+            capsule.enabled = true;
+            Physics.SyncTransforms();
+            yield return new WaitForSeconds(.8f);
+            float bankHeight = turret.position.y;
+            float deadline = Time.time + 12f;
+            int samples = 0;
+            while (mover.position.z < 465f && Time.time < deadline)
+            {
+                drive.Invoke(input, forward);
+                yield return null;
+                if (mover.position.z < 395f || mover.position.z > 428f) continue;
+                Vector3 ground = Ground(mover.position);
+                if (ground.y > surface - 1f) continue;
+                Assert.That(capsule.bounds.min.y - ground.y, Is.InRange(-.1f, .55f), mover.position.ToString());
+                Assert.Less(turret.position.y, bankHeight - 3f, "Only the legs descended");
+                samples++;
+            }
+            drive.Invoke(input, new object[] { 0f, 0f });
+            Assert.Greater(samples, 3);
+            Assert.GreaterOrEqual(mover.position.z, 465f, "Scout did not leave the river");
+            Assert.Greater(capsule.bounds.min.y, surface);
+        }
+
 
         [UnityTest, Category("Integration"), Timeout(160000)]
         public IEnumerator AllyClearsBlockedFireLaneBySouthHangar()
@@ -306,8 +545,21 @@ namespace RAV.Tests.PlayMode
                     UnityEngine.Object.Destroy(image);
                 }
             }
+            var localInput = (Behaviour)input;
+            bool wasEnabled = localInput.enabled;
             try
             {
+                // Test a moving muzzle, independent of spawn traffic and the owner's
+                // keyboard RPCs racing the injected server input.
+                localInput.enabled = false;
+                var capsule = mover.GetComponent<CharacterController>();
+                float offset = mover.position.y - capsule.bounds.min.y;
+                Assert.IsTrue(Physics.Raycast(new Vector3(-379, 100, 78), Vector3.down, out var hit,
+                    180f, 1 << 3, QueryTriggerInteraction.Ignore));
+                capsule.enabled = false;
+                mover.SetPositionAndRotation(hit.point + Vector3.up * (offset + .08f), Quaternion.identity);
+                capsule.enabled = true;
+                Physics.SyncTransforms();
                 camera.targetTexture = output;
                 yield return new WaitForSeconds(.6f);
                 float start = Time.time;
@@ -317,6 +569,7 @@ namespace RAV.Tests.PlayMode
                     drive.Invoke(input, new object[]{.7f, 0f});
                     yield return null;
                 }
+                Debug.Log($"Scope drive {origin} -> {mover.position} grounded={capsule.isGrounded}");
                 Fire();
                 var fx = Flash();
                 Assert.IsNotNull(fx);
@@ -391,6 +644,7 @@ namespace RAV.Tests.PlayMode
                 {
                     drive.Invoke(input, new object[]{0f, 0f});
                 }
+                if (localInput) localInput.enabled = wasEnabled;
                 camera.targetTexture = previous;
                 UnityEngine.Object.Destroy(output);
             }

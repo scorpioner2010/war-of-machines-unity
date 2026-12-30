@@ -33,16 +33,12 @@ namespace RAV.Scripts.AI.WaypointGraph
                 (yawLimit <= 0f || Mathf.Abs(aim.YawDeg) < yawLimit))
                 return true;
 
-            Transform turret = self.robotHullRotation.transform;
-            Transform gun = weapon.gun;
-            Quaternion delta = self.objectMover.transform.rotation * Quaternion.Euler(0f, aim.YawDeg, 0f)
-                               * Quaternion.Inverse(turret.rotation);
-            Quaternion parent = gun.parent != null ? delta * gun.parent.rotation : delta * turret.rotation;
+            Quaternion heading = self.objectMover.transform.rotation * Quaternion.Euler(0f, aim.YawDeg, 0f);
+            self.robotHullRotation.PredictGunFrame(weapon.gun, heading, out var gunPosition, out var parent);
             Quaternion pitch = Quaternion.AngleAxis(aim.PitchDeg - weapon.pitchOffset,
                 WeaponAimController.AxisToVector(weapon.localPitchAxis));
             Vector3 forward = parent * weapon.InitialLocalRotation * pitch
                               * WeaponAimController.AxisToVector(weapon.localForwardAxis);
-            Vector3 gunPosition = turret.position + delta * (gun.position - turret.position);
             return Vector3.Angle(forward, targetPoint - gunPosition) <= 1f;
         }
 

@@ -181,7 +181,7 @@ namespace RAV.Scripts.Gameplay.MapPresentation
                 sun.transform.rotation = Quaternion.Euler(veryHigh ? 28f : 31f, -118f, 0f);
                 sun.intensity = _quality switch { VeryHigh => 4.18f, 2 => 3.52f, 1 => 2.65f, _ => 1.72f };
                 sun.color = veryHigh ? new Color(1f,.935f,.81f) : new Color(1f,.948f,.859f);
-                sun.shadowStrength = veryHigh ? .96f : high ? .89f : .81f;
+                sun.shadowStrength = veryHigh ? .83f : high ? .8f : .76f;
             }
             ApplyEnvironment(high);
             daylight.enabled = _quality > 0;
@@ -241,9 +241,15 @@ namespace RAV.Scripts.Gameplay.MapPresentation
             RenderSettings.ambientIntensity = 1f;
             var probe = new SphericalHarmonicsL2();
             float sky = veryHigh ? .51f : high ? .43f : .35f;
-            probe.AddAmbientLight(veryHigh ? new Color(.158f,.186f,.213f) : new Color(.174f,.207f,.242f));
+            probe.AddAmbientLight(veryHigh ? new Color(.295f,.32f,.35f) : new Color(.28f,.308f,.34f));
             probe.AddDirectionalLight(Vector3.up, new Color(.51f,.69f,.88f), sky);
-            probe.AddDirectionalLight(Vector3.down, new Color(.44f,.335f,.209f), veryHigh ? .26f : .17f);
+            probe.AddDirectionalLight(Vector3.down, new Color(.55f,.46f,.32f), high ? .42f : .32f);
+            // Broad sky fill on the side facing away from the sun. No extra shadow pass.
+            if (sun)
+            {
+                var fill = Vector3.ProjectOnPlane(sun.transform.forward, Vector3.up).normalized;
+                probe.AddDirectionalLight(fill, new Color(.74f, .82f, .94f), high ? .32f : .25f);
+            }
             RenderSettings.ambientProbe = probe;
         }
     }
