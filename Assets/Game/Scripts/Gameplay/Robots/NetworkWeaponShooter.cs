@@ -7,6 +7,7 @@ using RAV.Scripts.Core.Services;
 using RAV.Scripts.Diagnostics;
 using RAV.Scripts.Audio;
 using RAV.Scripts.Gameplay.Battle;
+using RAV.Scripts.Gameplay.TerrainTrees;
 using RAV.Scripts.Networking.Sessions;
 using RAV.Scripts.Server;
 using RAV.Scripts.UI.HUD;
@@ -1134,6 +1135,9 @@ namespace RAV.Scripts.Gameplay.Robots
                     hit,
                     shotDirection,
                     out ServerHitResolver.HitResult hitResult);
+                if (TerrainTreeImpactManager.TryApplyProjectileImpact(hit, shotDirection, out var tree))
+                    vehicleRoot.ServerBroadcastTerrainTreeImpact(tree);
+
                 LogAuthoritativeHit(shot, hitResult);
                 GameplayRuntimeDiagnostics.Record(
                     "shot_authoritative_resolved",

@@ -9022,3 +9022,139 @@ PlayMode verify.xml 55/56. All ten wreck cases plus spectator, path clearance an
 - WreckQA/finalEdit.xml 19/19. Reviewed Map screenshots in WreckQA/verify and stops. Terrain hash unchanged. No builds. Use matching client/server revisions for the updated death RPC.
 - Contact checks use convex hull approximations (Unity simplifies several meshes), preserving socket contact. No standalone two-peer run or exhaustive slope coverage.
 End of entry.
+
+## IN_PROGRESS — Recovery: 25% weapon-bearing turret tilt, rigid walker base, static hangar, compact tech tree and hidden tier balance
+Verify actual rig transforms and stable aiming, first frames/reselection, landscape cards with current states and prices, hidden-only database updates and regression checks. 2026-12-30T16:55:14
+
+Clean Unity implementation baseline. Run turret, hangar, stats and tree edit checks. 2026-12-30T16:56:16
+
+Baseline 36/36. Temporary offline preview probe. Actual Body is the turret but gun world rotation removes its entire tilt. Walker targets interpolate to ground for 0.4s in menu. Cards are 284x228 scaled down by auto fit. 2026-12-30T17:03:05
+
+Offline diagnostic used first inactive preview. Follow selected instance explicitly and measure first pose against settled position. 2026-12-30T17:04:58
+
+Match original 284x100 card dimensions and reduce inter-row gap to 60. Record real N-17 hinge and barrel axes in motion before changing gameplay. 2026-12-30T17:09:53
+
+Baseline Map slope 1/1. Whole gun counter-rotated and hip joint axes drifted. Align chassis as a whole, constrain IK plane, preserve bore roll and handle late observers. RobotView initializes at spawn; freeze menu grounding. Staging full catalog verified 21/21. 2026-12-30T17:13:08
+
+Check bank motion against original samples, scope and menu lifecycle. 2026-12-30T17:16:12
+
+Driving 4/4. Use realtime waits across editor/player ticks in offline menu diagnostics. 2026-12-30T17:17:48
+
+Offline flow passed. Target was 0.44m high in neutral pose. Fit preview to floor, isolate mount twist, separate gait compression from quarter tilt. Check final pose and card dimensions. 2026-12-30T17:20:10
+
+38/38 including preview and all language states. Archive offline harness outside Assets. Verify both hip hinges, turret, optics, wrecks, and matchmaking. 2026-12-30T17:21:29
+
+## COMPLETED — Robot pose, static preview, compact tree and hidden tier balance
+Body (turret with gun) now follows 25% chassis tilt, weapon twist preserves the firing ray. Both leg hinge axes stay in plane. Flat preview is grounded before activation. Restored 284x100 landscape cards and retained status and price controls. Added prefab, aim and in-motion assertions.
+Unity D3D11 refine.xml 38/38 including temporary offline menu journey and repeated walker picks, no movement from initial to settled frame, localized card states and pricing. Archived diagnostic scene and harness outside Assets. river.xml 6/6 PlayMode including Map, scope, wrecks and matchmaking. N-17 bank peak 20.52 degrees, turret peak 5.11, max hip error 0.03. Staging verified 21/21, 13 hidden changes per rav-api TASK.md. No standalone build or live PvP balance trial. QA evidence in PivotQA/refine and XML logs.
+End of entry. 2026-12-30T17:23:16
+
+## IN_PROGRESS — Recovery. Set tracked and walker turret inclination to half of chassis slope and smooth sudden foot changes on uneven ground. Verify aim, hinge, stable planted contact, stopped and moving cases and Map without changing authority or steering. 2026-12-30T17:41:54
+
+Prior work preserved. Baseline before changing the eight serialized fractions and WalkerAnimationController. VehicleTurretRotationController owns pose, WeaponAimController owns stabilized pitch. Keep movement and networking unchanged. 2026-12-30T17:42:47
+
+Baseline 17/17. Instrument isolated 0.8 m ledge on one stopped leg plus actual N-17 bank traversal to measure foot speeds and knee angular rate. 2026-12-30T17:44:11
+
+Baseline Map 1/1 but abrupt support produced 404 m/s peak local vertical and 14272 deg/s knee at high frame rate. Serialize 50% support tilt on 8 rigs and damp in hinge coordinates on 4 walkers. Repeat Map. 2026-12-30T17:46:22
+
+First pass Map 1/1, abrupt ledge vertical speed 6.73 m/s, peak turret 10.26 at 20.55 degrees. Preserve stance fore/aft contact while knee damps. Add actual tracked bank regression. Sample measured bones over 1/60s or longer to avoid sub-ms update noise. 2026-12-30T21:13:58
+
+User extends to all moving robot parts. Tracked TZ-42 22.37 to 11.18 passed. Walker measured knee peak 302.75 vs 300 while target smooth. Check prior frame Animator clock vs Update, no change to limit or production code. 2026-12-30T21:15:21
+
+Matched Animator sample interval, Map 2/2 peak 224 on ledge and 225.4 deg/s on bank, TZ-42 22.37/11.18. Extend verification to all articulated parts. Check pitch, muzzle, yaw, bot shots and replication before updates. Preserve existing spring, aim solver and input authority. 2026-12-30T21:16:29
+
+Prior gun/yaw/replication regressions 6/6. Shared time and speed bounds for two chassis controllers, turret yaw, gun pitch/recoil, wheel and belt suspension and animation. Do not change authority, steering or shot solver. 2026-12-30T21:18:01
+
+25/26. Old wheel test assumed four central wheels on every rig. Verified original YUG Titan has five per side and TZ-23 six, plus TZ-42 had all wheel transforms duplicated under track suspension. Remove duplicate writes and test each real hierarchy, as well as 30/60/120 Hz leg stability. 2026-12-30T21:20:46
+
+All wheel assignments passed. New extreme leg bend checks correctly observed the rate cap. Allow 1s to settle from over 115 degrees instead of requiring full extension at 0.5s. Retain contact and speed assertions. Enable optional bank renders. 2026-12-30T21:21:43
+
+EditMode 29/29. Run actual Map tracked and walker motion, moving targets, replicated aim, recoil, scope, wrecks and hangar lifecycle. 2026-12-30T21:22:32
+
+## COMPLETED — Half-angle support and smooth live robot articulation
+Eight prefab tilt settings and default set to 0.5. Hip-space knee and swing damping, bounded support tracking, filtered wheel and track speeds, suspension, recoil and yaw/pitch bounds share VehicleMotionSmoothing. TZ-42 duplicate suspension assignments removed. Updated robot-control.md and focused tests.
+Unity D3D11 batch EditMode StepQA/settle.xml 29/29 and PlayMode StepQA/motion.xml 14/14 exit 0. Reviewed captured Map frames StepQA/views. TZ-42 bank 22.37 / 11.18, N-17 20.53 / 10.25, hinge error 0.03 degrees. 0.8 m ledge peak vertical 6.70 m/s and 223.9 deg/s knee, returned to initial height. Moving target 5 shots with lateral motion from 2 shooters. No stale quarter settings or temporary scenes. git diff --check passed. Existing UI work untouched. No standalone client/server build or separate WAN test.
+End of entry. 2026-12-30T21:24:45
+
+## IN_PROGRESS — Walker recovery after articulation changes. Restore visible heavy swing, simple grounded stride, one mark per landing. Check actual rigs on Map, retain hinge limits and aim, idle hangar and tracked behavior. 2026-12-30T21:56:03
+
+Existing changes to UI, prefabs and articulation retained. Establish baseline for gait/marks and menu. 2026-12-30T21:56:17
+
+Baseline EditMode 21/21. Instrument N-17 Map to sample rendered sole height, contact motion and mark count before modifications. 2026-12-30T21:57:37
+
+Map baseline passed old checks but actual left/right feet often under ground and only 2 stamps over 98m. Separate planned lift from filtered terrain, reshape swing, gate marks on true airborne swing and plant. Retest before cleanup. 2026-12-30T22:00:21
+
+Initial lift separated from ground, Map 14 stamps vs 2. Refine swing interpolation and knee limits on rapid direction changes. 2026-12-30T22:04:33
+
+Single alternating gait for pivots, stride, idle. Test actual contact on Map and simultaneous pivot marks. 2026-12-30T22:07:30
+
+Test bank clearance with earlier knee flexion on swing only. Pivot test showed 4 distinct stamps over 2 s. 2026-12-30T22:08:41
+
+Compare a less extended load-bearing pose to reduce maximum knee rate on uphill transition. 2026-12-30T22:09:46
+
+Remove temporary probe. Validate lift, stamps, idle, reverse and turn after repeated map tests. Verify all four prefabs in EditMode next. 2026-12-30T22:10:45
+
+N-17 Map: 14 forward prints, 4 pivot, 0 idle, 3 reverse. Final assembly and regression checks. 2026-12-30T22:12:56
+
+EditMode 33/33 passed, verify live Map and gameplay compatibility. 2026-12-30T22:13:38
+
+## COMPLETED — Walker gait and footprint recovery
+WalkerAnimationController shares a signed alternating stride between travel and pivot with ground-relative lift, loaded knees, bounded joint motion and separate terrain response. WalkerFootMarks requires a real swing and stable landing, suppresses overlapping pivot stamps and ignores contact chatter. Updated robot-control.md and regression coverage. Existing non-walker work preserved. Temporary pose capture code removed.
+Unity batch D3D11 StrideQA/finaledit.xml 33/33 including gait curve on all 4 prefabs, StrideQA/finalmap.xml 7/7. N-17 on Map final 98 m forward prints 14 vs baseline 2, left/right peaks 1.62/1.21 m on central section, pivot 4 prints in 2 s, idle 0, reverse 3. Hinge error 0.05 degrees. Ledge 0.8 m returns to rest. Earlier sampled load run still saw brief partial sole penetration on the steep bank. No separate network clients or standalone builds tested. Staged files match installed and git diff --check clean.
+End of entry. 2026-12-30T22:15:14
+
+
+## IN_PROGRESS — Projectile hits fell trees. Server decides, identical fall on clients, disable colliders when down. Keep other impact paths unchanged. Prior gait/UI edits retained. 2026-12-30T23:11:28
+
+Existing collision manager owns tree keys, visuals and collider removal. NetworkWeaponShooter handles server hits, VehicleRoot broadcasts. Probe Map prototypes with existing tests. 2026-12-30T23:14:48
+
+Terrain sample 4899 mixed instances. Baseline 10/10 incl temporary prototype inspection. Test real ray, server hit path, fall direction and collision on Map. 2026-12-30T23:17:23
+
+Compilation passed, test insertion initially missed the test attribute so no tests selected. Run actual Map shot regression and muzzle test. 2026-12-30T23:18:07
+
+Map server handler hit Pine index 3432. Landed in shot direction, disabled collider, clear ray. PlayMode 2/2. Updated terrain-tree-impact.md. Check observer replay, re-entry and legacy collision math. 2026-12-30T23:19:03
+
+## COMPLETED — Server tree hits
+Unity batch PlayMode treehit.xml 2/2 and EditMode treeedit.xml 9/9. Diff check clean. Live observers only, no separate client tested.
+End of entry.
+
+## IN_PROGRESS — One robot art pilot. Preserve original assets, compare same views/lighting in Unity, optimize meshes, UV, PBR, memory and rendering. Preserve existing UI, movement and tree changes. Await review before other vehicles. 2026-12-30T23:38:34
+
+N-17 chosen. Blender 5.1 source 6 closed meshes, shared chassis no edits. Baseline Unity editor material and camera pass. Isolated meshes/material and saved comparison scene, no combat registry changes. 2026-12-30T23:41:44
+
+Pilot: optimize topology per part, xatlas unwrap, new curvature, relief, 144-ray AO, metal/smoothness. No old normal maps. Source has one superfluous tiny renderer with null material. Preserve transforms and collider setup in isolated prefab-instance scene. 2026-12-30T23:48:10
+
+Visual QA N-17. Refine gun normals, hip joint and paint boundaries. Remove temporary benchmark shadow distance override and restore original project setting. Measure exact collider copies with geometry channels only. 2026-12-30T23:50:50
+
+N-17 pilot saved. Reload scene to verify references, controls, transforms, tangents and collision data. Repeat equal 9 visible parts for 20 copies on RTX 3060, excludes empty source renderer. 2026-12-30T23:52:02
+
+Cold validation isolated an extra 0.40 MiB for exact collider copies. Pack only render attributes (SNorm16 normals and tangents, UNorm16 UV, unchanged Float32 positions). 2026-12-30T23:53:29
+
+Packed 32-byte display vertices, visual render PSNR vs 48 byte variant >66 dB all views. Confirm metrics on fresh load. 2026-12-30T23:55:07
+
+Unity cold run 14.42 to 14.03 MiB, 2.316 vs 2.159 ms for 20 isolated 9-part render sets. Temporary test-only injection into Map on spawned N-17. Restore original test after run. 2026-12-30T23:56:07
+
+Pilot N-17 ready for user review. Unity D3D11 batch final.log exit 0. Preview scene Assets/Game/Content/RobotPilot/N-17 Pilot.unity uses prefab overrides and a studio camera. Original N-17 and Shared SHA-256 unchanged. All 70 transforms, 23 colliders and 10 collision meshes validated. StrideQA/pilotmap.xml PlayMode 1/1 with pilot on deployed scout. Temporary test restored byte for byte, helper archived outside project. No battle registry changes. Pilot/N-17.html has 3 pairs and measurements. Scope stops at first robot. AWAITING_REVIEW before extending. No other robot authorized until review. 2026-12-30T23:57:17
+
+## COMPLETED — pilot stage. User explicitly requested all robots. End of entry.
+## IN_PROGRESS — Upgrade every RAV robot, preserve source files and gameplay, bake new PBR, verify before/after renders, cost and Unity tests. Ownership limited to visual assets and serialized prefab references. 2026-12-31T00:02:03
+
+Before changes archived current dirty prefab states and complete Robots directory in Pilot/Fleet/robots.zip. Checking source renderers, shared chassis, rig and material ownership. 2026-12-31T00:02:56
+
+Inventory exit 0. Eight combat prefabs, shared skinned tracks keep original bone weights and UV. 31 static sources. Convex hull vertices pinned for inactive convex death colliders. Repacking and baking. Blender audit. 2026-12-31T00:05:00
+
+Blender read 32 meshes. Repaired duplicate faces and detached slivers. 8 new static atlases with 50-65% measured occupancy, tracks own packed PBR. Building serialized URP materials and compact meshes in RobotFleet. 2026-12-31T00:09:31
+
+Import packfleet exit 0. Preserved eight originals and hashes. Connecting RobotFleet references only, inactive convex death colliders follow render mesh per integrity editor. Run controls vs all 8 active prefabs in batch. 2026-12-31T00:11:19
+
+fleetcheck caught the missing source material on a 6x-scale duplicate N-17 shin. Suppress just the redundant renderer as in pilot. Frame Titan with more headroom. 2026-12-31T00:12:44
+
+fleetsecond exit 0. All eight validated, estimated combined mesh+texture cost 90,871,064 to 85,479,056 bytes. P95 UV stretch 2.61 -> 1.098. Adjusted lens, markings and studio floor from rendered vertices. Repeat full comparison. 2026-12-31T00:14:32
+
+Fleetfinal exit 0, 48 PNG pairs/views, 20 units D3D11 RTX3060 2.708 to 2.500 ms. Archive temporary controls and editor utility, run focused EditMode. 2026-12-31T00:15:30
+
+Control copies received FishNet AssetPathHash only. Archive those assets, verify generated registry after refresh. Production output identical to prepared files. 2026-12-31T00:16:17
+
+EditMode fleetEdit.xml 43/43 pass. DefaultPrefabObjects regenerated as before, clean diff. Run PlayMode on Map including tracks, muzzle, walkers and death. 2026-12-31T00:17:43
+
+## COMPLETED — all 8 production robot prefabs updated. RobotFleet contains 31 independently optimized meshes, 9 URP Lit materials, 27 runtime textures, no runtime code. Skinned belt mesh, UV and weights preserved. Source geometry checked in Blender and offline, 0 duplicate/zero UV triangles in new meshes. Original non-prefab Robots files unchanged, 161 entries backed up under Pilot/Fleet/robots.zip. Unity normalized nested overrides order and whitespace, verified semantic equivalence to planned prefab outputs. Temporary Editor controls and helper archived outside repo, DefaultPrefabObjects diff clean. Inspected studio comparisons, Pilot/Fleet/RAV.html and RAV-PBR.zip ready. fleetfinal.log exit 0. 628664 to 522628 displayed triangles, meshes + textures 86.66 to 81.52 MiB across fleet, individual walker cost increased. 20 robot studio median 2.708 to 2.500 ms, not gameplay FPS. StrideQA fleetEdit 43/43, fleetPlay 15/15 including Map, both exit 0. No player build or manual user acceptance claimed. End of entry. 2026-12-31T00:19:39

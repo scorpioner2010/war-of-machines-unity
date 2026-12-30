@@ -64,7 +64,7 @@ namespace RAV.Scripts.Gameplay.Robots.t2
 
             float now = Time.time;
             float interval = Mathf.Max(0.01f, raycastInterval);
-            float interpolation = Time.deltaTime * Mathf.Max(0f, lerpSpeed);
+            float interpolation = VehicleMotionSmoothing.Blend(lerpSpeed, Time.deltaTime);
 
             for (int i = 0; i < targets.Length; i++)
             {
@@ -80,10 +80,10 @@ namespace RAV.Scripts.Gameplay.Robots.t2
                     target.nextRaycastTime = now + interval;
                 }
 
-                target.transform.localPosition = Vector3.Lerp(
+                target.transform.localPosition = VehicleMotionSmoothing.Suspension(
                     target.transform.localPosition,
                     target.targetLocalPosition,
-                    interpolation);
+                    interpolation, Time.deltaTime);
             }
         }
 
@@ -95,7 +95,7 @@ namespace RAV.Scripts.Gameplay.Robots.t2
             Vector3 baselineGlobalPosition = parent != null
                 ? parent.TransformPoint(target.initialLocalPosition)
                 : target.initialLocalPosition;
-            Vector3 rayOrigin = targetTransform.position + Vector3.up * (rayHeight * scale);
+            Vector3 rayOrigin = baselineGlobalPosition + Vector3.up * (rayHeight * scale);
 
             float targetGlobalY = baselineGlobalPosition.y;
             if (Physics.Raycast(rayOrigin, Vector3.down, out RaycastHit hit, rayDistance * scale, groundLayer)

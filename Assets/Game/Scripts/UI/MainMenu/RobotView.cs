@@ -949,17 +949,8 @@ namespace RAV.Scripts.UI.MainMenu
             // Remove FishNet components and keep only local scripts.
             view.StripFishNetRuntime(spawnedVehicleRoot.gameObject);
 
-            spawnedVehicleRoot.transform.position = Vector3.zero;
-            spawnedVehicleRoot.transform.rotation = Quaternion.identity;
-
-            bool activated = await view.ActivateAndInitNextFrame(spawnedVehicleRoot, spawnVersion);
-            if (!activated || view == null || spawnedVehicleRoot == null || view._vehicleRoot != spawnedVehicleRoot)
-            {
-                return;
-            }
-
-            spawnedVehicleRoot.transform.position = view.spawnPosition.position;
-            spawnedVehicleRoot.transform.rotation = view.spawnPosition.rotation;
+            // The animator and rig must bind at the display pose from their first frame.
+            await view.ActivateAndInitNextFrame(spawnedVehicleRoot, spawnVersion);
         }
 
         private static int CompareByName(VehicleSlotVehicleData left, VehicleSlotVehicleData right)
@@ -1035,23 +1026,28 @@ namespace RAV.Scripts.UI.MainMenu
             }
         }
 
-        private async UniTask<bool> ActivateAndInitNextFrame(VehicleRoot go, int spawnVersion)
+        private async UniTask ActivateAndInitNextFrame(VehicleRoot go, int spawnVersion)
         {
             await UniTask.NextFrame();
             if (this == null || go == null || _spawnVersion != spawnVersion)
             {
-                return false;
+                return;
             }
 
             await UniTask.NextFrame();
             if (this == null || go == null || _spawnVersion != spawnVersion)
             {
-                return false;
+                return;
             }
 
+            go.transform.SetPositionAndRotation(spawnPosition.position, spawnPosition.rotation);
+            go.IsMenu = true;
+            if (go.walkerAnimationController)
+            {
+                go.transform.position += Vector3.up * go.walkerAnimationController.PreviewHeightCorrection();
+            }
             go.gameObject.SetActive(true);
             go.Init(true);
-            return true;
         }
 
         private void StripFishNetRuntime(GameObject root)

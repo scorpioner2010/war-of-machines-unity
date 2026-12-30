@@ -7,25 +7,32 @@ namespace RAV.Scripts.Gameplay.Robots.t1
     [DisallowMultipleComponent]
     public sealed class WalkerAnimationController : MonoBehaviour, IVehicleRootAware
     {
-        private const float FootGroundTransitionDuration = 0.4f;
+        // Extra travel in degrees per full gait cycle. At rest the inspector's
+        // per-second limits alone govern the response to changes in support.
+        private const float SwingDegreesPerCycle = 285f;
+        private const float KneeDegreesPerCycle = 410f;
+        private const float LoadedKneeBend = 39f;
 
         [System.Serializable]
         public sealed class Foot
         {
             public Transform transform;
+            public Transform ankle;
+            [System.NonSerialized] public Vector3 bindOffset;
+            [System.NonSerialized] public Vector3 hip;
+            [System.NonSerialized] public float squaredLengths, twiceProduct;
+            [System.NonSerialized] public float bend, bendVelocity, swing;
+            [System.NonSerialized] public bool hasPose;
+            [System.NonSerialized] public Vector3 stoppedLocal;
             [System.NonSerialized] public bool planted;
             [System.NonSerialized] public Vector3 contact;
             [System.NonSerialized] public Vector3 releaseOffset;
             [System.NonSerialized] public float releaseBlend;
+            [System.NonSerialized] public float groundOffset;
             [System.NonSerialized] public Transform parent;
             [System.NonSerialized] public Vector3 neutralLocalPosition;
             [System.NonSerialized] public bool initialized;
             [System.NonSerialized] public bool isGroundingWhileStopped;
-            [System.NonSerialized] public float stoppedGroundingElapsed;
-            [System.NonSerialized] public float stoppedGroundingStartY;
-            [System.NonSerialized] public bool isReturningToStep;
-            [System.NonSerialized] public float stepResumeElapsed;
-            [System.NonSerialized] public float stepResumeStartY;
         }
 
         public VehicleRoot vehicleRoot;
@@ -36,6 +43,11 @@ namespace RAV.Scripts.Gameplay.Robots.t1
         public LayerMask groundLayer;
         public float groundCheckDistance = 6f;
         public float footOffset;
+
+        [Header("Leg motion limits")]
+        [Min(.01f)] public float legResponseTime = .055f;
+        [Min(1f)] public float maxKneeSpeed = 230f;
+        [Min(1f)] public float maxSwingSpeed = 245f;
 
         [Header("Step")]
         public float inputThreshold = 0.01f;
@@ -57,15 +69,14 @@ namespace RAV.Scripts.Gameplay.Robots.t1
         public float footSpreadReference = 1.1f;
         public float bodySmoothingSpeed = 8f;
 
-        internal Quaternion LoadRotation { get; private set; } = Quaternion.identity;
+        internal bool Walking { get; private set; }
+        internal bool Turning { get; private set; }
         private float _walkPhase;
+        private float _phaseTravel;
+        private float _phaseRemainder;
         private float _travel;
         private float _compression;
-        private float _lean;
         private float _bodyVelocity;
-        private float _leanVelocity;
-        private float _turnTimer;
-        private bool _isLeftTurningStep = true;
         private float _currentWalkWeight;
         private float _currentTurnWeight;
         private Vector3 _lastWorldPosition;
@@ -93,7 +104,7 @@ namespace RAV.Scripts.Gameplay.Robots.t1
 
         private void Update()
         {
-            if (vehicleRoot == null
+            if (vehicleRoot == null || vehicleRoot.IsMenu
                 || vehicleRoot.inputManager == null
                 || (vehicleRoot.health != null && vehicleRoot.health.IsDead))
             {
@@ -107,14 +118,15 @@ namespace RAV.Scripts.Gameplay.Robots.t1
             bool isWalking = Mathf.Abs(movementInput.y) > inputThreshold &&
                              (_smoothedHorizontalSpeed > minStrideSpeed || Mathf.Abs(_travel) > .001f);
             bool isTurning = !isWalking && Mathf.Abs(movementInput.x) > inputThreshold;
+            bool wasMoving = Walking || Turning;
+            Walking = isWalking;
+            Turning = isTurning;
             float previousWalkPhase = _walkPhase;
-            float previousTurnTimer = _turnTimer;
             UpdateAnimationWeights(settings, isWalking, isTurning);
             // Move the pelvis before solving feet, so loading the suspension cannot move a planted sole.
             ApplyBodyBobbing(isWalking, isTurning);
             if (isWalking || isTurning)
             {
-                BeginFootStepResume();
                 ApplyFootAnimation(settings);
             }
             else
@@ -122,8 +134,10 @@ namespace RAV.Scripts.Gameplay.Robots.t1
                 PlaceStoppedFeetOnGround();
             }
 
+            FinishStep(leftFoot, Time.deltaTime);
+            FinishStep(rightFoot, Time.deltaTime);
             UpdateMovementAudio(isWalking || isTurning);
-            PlayMovementStepAudio(isWalking, isTurning, previousWalkPhase, previousTurnTimer);
+            if (wasMoving) PlayMovementStepAudio(previousWalkPhase);
         }
 
         private void UpdateMovementAudio(bool isMoving)
@@ -164,32 +178,19 @@ namespace RAV.Scripts.Gameplay.Robots.t1
             }
         }
 
-        private void PlayMovementStepAudio(
-            bool isWalking,
-            bool isTurning,
-            float previousWalkPhase,
-            float previousTurnTimer)
+        private void PlayMovementStepAudio(float previousWalkPhase)
         {
-            if (vehicleRoot == null || !vehicleRoot.IsClientInitialized)
+            if (vehicleRoot == null || !vehicleRoot.IsClientInitialized || (!Walking && !Turning)
+                || (previousWalkPhase < .5f) == (_walkPhase < .5f))
             {
                 return;
             }
 
-            if (isWalking && HasCycleWrapped(previousWalkPhase, _walkPhase))
-            {
-                SoundCaller.PlaySfxForRobot(
-                    AudioEventSelector.GetWalkerStepEvent(vehicleRoot),
-                    GetMovementAudioTransform().position,
-                    vehicleRoot?.RuntimeStats?.Code);
-            }
-
-            if (isTurning && _turnTimer < previousTurnTimer)
-            {
-                SoundCaller.PlaySfxForRobot(
-                    AudioEventSelector.GetWalkerTurnEvent(vehicleRoot),
-                    GetMovementAudioTransform().position,
-                    vehicleRoot?.RuntimeStats?.Code);
-            }
+            SoundCaller.PlaySfxForRobot(
+                Turning ? AudioEventSelector.GetWalkerTurnEvent(vehicleRoot)
+                        : AudioEventSelector.GetWalkerStepEvent(vehicleRoot),
+                GetMovementAudioTransform().position,
+                vehicleRoot?.RuntimeStats?.Code);
         }
 
         private Transform GetMovementAudioTransform()
@@ -197,12 +198,6 @@ namespace RAV.Scripts.Gameplay.Robots.t1
             return vehicleRoot != null && vehicleRoot.objectMover != null
                 ? vehicleRoot.objectMover.transform
                 : transform;
-        }
-
-        private static bool HasCycleWrapped(float previous, float current)
-        {
-            return previous > 0.5f && current < 0.5f
-                   || previous < 0.5f && current > 0.5f;
         }
 
         private void StopMovementAudio()
@@ -219,10 +214,19 @@ namespace RAV.Scripts.Gameplay.Robots.t1
             StopMovementAudio();
             _hasLastWorldPosition = false;
             _smoothedHorizontalSpeed = _travel = 0f;
-            _compression = _lean = _bodyVelocity = _leanVelocity = 0f;
-            LoadRotation = Quaternion.identity;
-            ResetContact(leftFoot);
-            ResetContact(rightFoot);
+            _compression = _bodyVelocity = 0f;
+            Walking = Turning = false;
+            _walkPhase = _currentWalkWeight = _currentTurnWeight = _phaseTravel = _phaseRemainder = 0f;
+            ResetPose(leftFoot);
+            ResetPose(rightFoot);
+        }
+
+        private static void ResetPose(Foot foot)
+        {
+            if (foot == null) return;
+            ResetContact(foot);
+            foot.hasPose = foot.isGroundingWhileStopped = false;
+            foot.bendVelocity = foot.groundOffset = 0f;
         }
 
         private static void ResetContact(Foot foot)
@@ -237,11 +241,22 @@ namespace RAV.Scripts.Gameplay.Robots.t1
             bool isWalking,
             bool isTurning)
         {
-            float transitionSpeed = animTransitionSpeed * Mathf.Max(0.01f, settings.leggedTransitionSpeedMultiplier);
+            float dt = VehicleMotionSmoothing.Step(Time.deltaTime);
+            if (!isWalking) _phaseRemainder = 0f;
+            if (!isWalking && !isTurning)
+            {
+                _walkPhase = _phaseTravel = _currentWalkWeight = _currentTurnWeight = 0f;
+                return;
+            }
+
+            float transitionSpeed = animTransitionSpeed * Mathf.Max(.01f, settings.leggedTransitionSpeedMultiplier);
+            float blend = VehicleMotionSmoothing.Blend(transitionSpeed, dt);
+            _currentWalkWeight = Mathf.Lerp(_currentWalkWeight, isWalking ? 1f : 0f, blend);
+            _currentTurnWeight = Mathf.Lerp(_currentTurnWeight, isTurning ? 1f : 0f, blend);
+            // One alternating pair of steps, even when switching between walking and pivoting.
+            float step;
             if (isWalking)
             {
-                _currentWalkWeight = Mathf.Lerp(_currentWalkWeight, 1f, Time.deltaTime * transitionSpeed);
-                _currentTurnWeight = Mathf.Lerp(_currentTurnWeight, 0f, Time.deltaTime * transitionSpeed);
                 // Integrate the signed distance, including reverse and braking. Filtered
                 // speed alone makes the support leg slide on acceleration and network ticks.
                 float spacing = stepDistance * Mathf.Max(.01f, settings.leggedStepDistanceMultiplier);
@@ -250,45 +265,31 @@ namespace RAV.Scripts.Gameplay.Robots.t1
                 float cycle = Mathf.Max(.001f, 2f * spacing * scale);
                 float phaseLimit = Mathf.Max(.01f, settings.leggedAnimationMaxSpeedMultiplier)
                                    / Mathf.Max(.01f, stepCycleDuration);
-                // Allow a bundled network update but never advance through an entire stance on a warp.
-                float maxPhase = Mathf.Min(.45f, phaseLimit * Mathf.Max(.1f, Time.deltaTime));
-                float step = Mathf.Clamp(_travel / cycle, -maxPhase, maxPhase);
-                _walkPhase = Mathf.Repeat(_walkPhase + step, 1f);
+                // Distribute a bundled movement tick across rendered frames.
+                _phaseRemainder = Mathf.Clamp(_phaseRemainder + _travel / cycle, -.2f, .2f);
+                float limit = Mathf.Min(.1f, phaseLimit * 1.5f * dt);
+                step = Mathf.Clamp(_phaseRemainder * VehicleMotionSmoothing.Blend(60f, dt), -limit, limit);
+                _phaseRemainder -= step;
             }
-            else if (isTurning)
+            else
             {
-                _currentWalkWeight = Mathf.Lerp(_currentWalkWeight, 0f, Time.deltaTime * transitionSpeed);
-                _currentTurnWeight = Mathf.Lerp(_currentTurnWeight, 1f, Time.deltaTime * transitionSpeed);
-                _turnTimer += Time.deltaTime;
-                float duration = GetTurnStepDuration(settings);
-                if (_turnTimer >= duration)
-                {
-                    _turnTimer -= duration;
-                    _isLeftTurningStep = !_isLeftTurningStep;
-                }
+                step = Mathf.Min(.1f, dt / (2f * GetTurnStepDuration(settings)));
             }
+            _walkPhase = Mathf.Repeat(_walkPhase + step, 1f);
+            _phaseTravel = Mathf.Abs(step);
         }
 
         private void ApplyFootAnimation(RobotMovementGlobalSettings settings)
         {
             Vector3 leftWalkOffset = ComputeWalkOffset(_walkPhase, settings);
             Vector3 rightWalkOffset = ComputeWalkOffset((_walkPhase + 0.5f) % 1f, settings);
-            float leftWalkBlend = ComputeWalkBlend(_walkPhase);
-            float rightWalkBlend = ComputeWalkBlend((_walkPhase + 0.5f) % 1f);
-            Vector3 turnOffset = new Vector3(0f, turnLiftHeight, 0f);
-            float turnBlend = ComputeTurnBlend(settings);
-            float neutralWeight = 1f - (_currentWalkWeight + _currentTurnWeight);
+            SetFootTarget(leftFoot, leftWalkOffset, SupportWeight(leftWalkOffset.y));
+            SetFootTarget(rightFoot, rightWalkOffset, SupportWeight(rightWalkOffset.y));
+        }
 
-            SetFootTarget(
-                leftFoot,
-                leftWalkOffset * _currentWalkWeight + turnOffset * _currentTurnWeight,
-                neutralWeight + leftWalkBlend * _currentWalkWeight
-                              + (_isLeftTurningStep ? turnBlend : 1f) * _currentTurnWeight);
-            SetFootTarget(
-                rightFoot,
-                rightWalkOffset * _currentWalkWeight + turnOffset * _currentTurnWeight,
-                neutralWeight + rightWalkBlend * _currentWalkWeight
-                              + (!_isLeftTurningStep ? turnBlend : 1f) * _currentTurnWeight);
+        private float SupportWeight(float lift)
+        {
+            return 1f - Mathf.SmoothStep(0f, 1f, lift / Mathf.Max(.001f, stepHeight * .5f));
         }
 
         private void ApplyBodyBobbing(bool isWalking, bool isTurning)
@@ -302,11 +303,9 @@ namespace RAV.Scripts.Gameplay.Robots.t1
             float phase = _walkPhase * Mathf.PI * 2f;
             float load = isWalking ? _currentWalkWeight *
                 Mathf.Clamp01(_smoothedHorizontalSpeed / Mathf.Max(.1f, minStrideSpeed * 10f)) : 0f;
-            // Two delayed compression pulses per stride and one lateral transfer.
+            // Two delayed compression pulses per stride.
             float pulse = Mathf.Cos(2f * phase);
             _compression = Mathf.SmoothDamp(_compression, load * pulse, ref _bodyVelocity, .075f);
-            _lean = Mathf.SmoothDamp(_lean, load * Mathf.Sin(phase), ref _leanVelocity, .12f);
-            LoadRotation = Quaternion.Euler(.95f * _compression, 0f, 1.65f * _lean);
             if (leftFoot.initialized && rightFoot.initialized)
             {
                 if (isWalking)
@@ -347,6 +346,16 @@ namespace RAV.Scripts.Gameplay.Robots.t1
                 return;
             }
 
+            if (foot.isGroundingWhileStopped)
+            {
+                foot.isGroundingWhileStopped = false;
+                foot.contact = foot.transform.position;
+                foot.planted = true;
+                foot.groundOffset = foot.contact.y - foot.parent.TransformPoint(foot.neutralLocalPosition).y;
+            }
+
+            float lift = offset.y * Mathf.Abs(foot.parent.lossyScale.y);
+            offset.y = 0f;
             Vector3 targetWorldPosition = foot.parent.TransformPoint(foot.neutralLocalPosition + offset);
             if (groundBlend >= .999f)
             {
@@ -370,8 +379,14 @@ namespace RAV.Scripts.Gameplay.Robots.t1
                 foot.releaseBlend = Mathf.Min(foot.releaseBlend, groundBlend);
             }
             targetWorldPosition += foot.releaseOffset * foot.releaseBlend;
-            targetWorldPosition = ResolveFootGroundPosition(foot, targetWorldPosition, groundBlend);
-            targetWorldPosition = ApplyFootStepResume(foot, targetWorldPosition);
+            // Follow the surface underneath the arc. Only filter the terrain correction:
+            // delaying the lift itself can keep the sole underground for an entire stride.
+            Vector3 ground = ResolveFootGroundPosition(foot, targetWorldPosition);
+            float adjustment = ground.y - targetWorldPosition.y;
+            float correction = Mathf.Abs(foot.parent.lossyScale.y) *
+                               (3f * VehicleMotionSmoothing.Step(Time.deltaTime) + (foot.planted ? 0f : _phaseTravel * 1.5f));
+            foot.groundOffset = Mathf.MoveTowards(foot.groundOffset, adjustment, correction);
+            targetWorldPosition.y += foot.groundOffset + lift;
             foot.transform.localPosition = foot.parent.InverseTransformPoint(targetWorldPosition);
         }
 
@@ -389,89 +404,126 @@ namespace RAV.Scripts.Gameplay.Robots.t1
             }
 
             ResetContact(foot);
-            Vector3 targetWorldPosition = foot.transform.position;
-            Vector3 groundedWorldPosition = ResolveFootGroundPosition(foot, targetWorldPosition, 1f);
-            if (!foot.isGroundingWhileStopped)
-            {
-                foot.isGroundingWhileStopped = true;
-                foot.isReturningToStep = false;
-                foot.stoppedGroundingElapsed = 0f;
-                foot.stoppedGroundingStartY = targetWorldPosition.y;
-            }
-
-            foot.stoppedGroundingElapsed = Mathf.Min(
-                foot.stoppedGroundingElapsed + Time.deltaTime,
-                FootGroundTransitionDuration);
-            float groundingProgress = foot.stoppedGroundingElapsed / FootGroundTransitionDuration;
-            targetWorldPosition.y = Mathf.Lerp(
-                foot.stoppedGroundingStartY,
-                groundedWorldPosition.y,
-                groundingProgress);
-            foot.transform.position = targetWorldPosition;
+            // Do not feed the smoothed output back into the support ray on a ledge.
+            if (!foot.isGroundingWhileStopped) foot.stoppedLocal = foot.transform.localPosition;
+            Vector3 targetWorldPosition = foot.parent.TransformPoint(foot.stoppedLocal);
+            foot.isGroundingWhileStopped = true;
+            // FinishStep already damps the return to rest, including abrupt ledge changes.
+            foot.transform.position = ResolveFootGroundPosition(foot, targetWorldPosition);
         }
 
-        private void BeginFootStepResume()
+        // The flat hangar pad supports both soles. Move the whole preview once,
+        // before enabling the rig, so the legs stay in their authored pose.
+        internal float PreviewHeightCorrection()
         {
-            BeginFootStepResume(leftFoot);
-            BeginFootStepResume(rightFoot);
-        }
-
-        private static void BeginFootStepResume(Foot foot)
-        {
-            if (foot == null || !foot.isGroundingWhileStopped)
+            if (leftFoot == null || !leftFoot.transform || !leftFoot.transform.parent)
             {
-                return;
+                return 0f;
             }
 
-            foot.isGroundingWhileStopped = false;
-            foot.stoppedGroundingElapsed = 0f;
-            foot.isReturningToStep = true;
-            foot.stepResumeElapsed = 0f;
-            foot.stepResumeStartY = foot.transform.position.y;
+            Vector3 sole = leftFoot.transform.position;
+            return ResolveFootGroundPosition(leftFoot, sole).y - sole.y;
         }
 
-        private Vector3 ApplyFootStepResume(Foot foot, Vector3 targetWorldPosition)
-        {
-            if (!foot.isReturningToStep)
-            {
-                return targetWorldPosition;
-            }
-
-            foot.stepResumeElapsed = Mathf.Min(
-                foot.stepResumeElapsed + Time.deltaTime,
-                FootGroundTransitionDuration);
-            float resumeProgress = foot.stepResumeElapsed / FootGroundTransitionDuration;
-            targetWorldPosition.y = Mathf.Lerp(
-                foot.stepResumeStartY,
-                targetWorldPosition.y,
-                resumeProgress);
-            if (resumeProgress >= 1f)
-            {
-                foot.isReturningToStep = false;
-            }
-
-            return targetWorldPosition;
-        }
-
-        private Vector3 ResolveFootGroundPosition(Foot foot, Vector3 targetWorldPosition, float groundBlend)
+        private Vector3 ResolveFootGroundPosition(Foot foot, Vector3 targetWorldPosition)
         {
             float scale = VehicleScaleUtility.GetUniformScale(vehicleRoot != null ? vehicleRoot.transform : transform);
             Vector3 rayOrigin = targetWorldPosition;
-            rayOrigin.y = Mathf.Max(rayOrigin.y + .5f * scale, foot.parent.position.y);
+            rayOrigin.y = Mathf.Max(rayOrigin.y + .5f * scale, foot.transform.parent.position.y);
             if (Physics.Raycast(
                     rayOrigin,
                     Vector3.down,
                     out RaycastHit hit,
                     groundCheckDistance * scale,
-                    groundLayer))
+                    groundLayer,
+                    QueryTriggerInteraction.Ignore))
             {
-                targetWorldPosition.y = Mathf.Lerp(
-                    targetWorldPosition.y,
-                    hit.point.y + footOffset * scale,
-                    groundBlend);
+                targetWorldPosition.y = hit.point.y + footOffset * scale;
             }
 
             return targetWorldPosition;
+        }
+
+        // TwoBoneIK adds its bind offset in world space. A vertical ground
+        // correction on a bank otherwise twists the femur out of its socket.
+        // Keep the planted height and fore/aft travel, correcting only sideways.
+        private void FinishStep(Foot foot, float deltaTime)
+        {
+            if (foot == null || !foot.initialized || !foot.ankle)
+            {
+                return;
+            }
+
+            Vector3 axis = foot.parent.right;
+            Vector3 lateral = Vector3.ProjectOnPlane(axis, Vector3.up);
+            if (lateral.sqrMagnitude < .01f)
+            {
+                return;
+            }
+
+            Vector3 rest = foot.parent.TransformPoint(foot.neutralLocalPosition);
+            Vector3 tip = foot.transform.position + foot.bindOffset;
+            float error = Vector3.Dot(tip - rest, axis);
+            tip -= lateral * (error / lateral.sqrMagnitude);
+            Vector3 goal = foot.parent.InverseTransformPoint(tip) - foot.hip;
+
+            // Limit the IK target in the hinge plane. A linear target speed limit alone
+            // still snaps the knee near full extension. Keep the rig as sole bone writer.
+            if (foot.twiceProduct <= .00001f) return;
+            if (!foot.hasPose)
+            {
+                Vector3 initial = foot.parent.InverseTransformPoint(foot.ankle.position) - foot.hip;
+                foot.bend = Mathf.Acos(Mathf.Clamp((initial.sqrMagnitude - foot.squaredLengths) /
+                    foot.twiceProduct, -1f, 1f)) * Mathf.Rad2Deg;
+                foot.swing = Mathf.Atan2(initial.z, -initial.y) * Mathf.Rad2Deg;
+                foot.hasPose = true;
+            }
+
+            float dt = VehicleMotionSmoothing.Step(deltaTime);
+            if (dt <= 0f) return;
+            // Plan the swing first. During lift, solve the length from the height at
+            // the current swing angle to preserve clearance as the leg moves forward.
+            float swingStep = maxSwingSpeed * dt + SwingDegreesPerCycle * _phaseTravel;
+            float swing = Mathf.Atan2(goal.z, -goal.y) * Mathf.Rad2Deg;
+            bool lifting = (Walking || Turning) && !foot.planted;
+            float lengthSquared = goal.sqrMagnitude;
+            if (lifting)
+            {
+                foot.swing = Mathf.MoveTowards(foot.swing, Mathf.Clamp(swing, -65f, 65f), swingStep);
+                float length = -goal.y / Mathf.Cos(foot.swing * Mathf.Deg2Rad);
+                lengthSquared = length * length;
+            }
+
+            float cosine = (lengthSquared - foot.squaredLengths) / foot.twiceProduct;
+            float bend = Mathf.Acos(Mathf.Clamp(cosine, -1f, 1f)) * Mathf.Rad2Deg;
+            if (Walking || Turning)
+            {
+                foot.bendVelocity = 0f;
+                foot.bend = Mathf.MoveTowards(foot.bend, Mathf.Clamp(bend, LoadedKneeBend, 145f),
+                    maxKneeSpeed * dt + KneeDegreesPerCycle * _phaseTravel);
+            }
+            else
+            {
+                foot.bend = DampJoint(foot.bend, Mathf.Clamp(bend, 4f, 145f), ref foot.bendVelocity, maxKneeSpeed, dt);
+            }
+
+            float reach = Mathf.Sqrt(foot.squaredLengths + foot.twiceProduct * Mathf.Cos(foot.bend * Mathf.Deg2Rad));
+            if (!lifting)
+            {
+                Vector3 forward = foot.parent.InverseTransformDirection(Vector3.Cross(axis, Vector3.up).normalized);
+                float distance = Vector3.Dot(goal, forward);
+                swing = Mathf.Asin(Mathf.Clamp(distance / reach, -1f, 1f)) + Mathf.Atan2(forward.y, forward.z);
+                foot.swing = Mathf.MoveTowards(foot.swing, Mathf.Clamp(swing * Mathf.Rad2Deg, -65f, 65f), swingStep);
+            }
+            float angle = foot.swing * Mathf.Deg2Rad;
+            Vector3 offset = new Vector3(0f, -Mathf.Cos(angle), Mathf.Sin(angle)) * reach;
+            foot.transform.position = foot.parent.TransformPoint(foot.hip + offset) - foot.bindOffset;
+        }
+
+        private float DampJoint(float current, float target, ref float velocity, float speed, float dt)
+        {
+            float next = Mathf.SmoothDamp(current, target, ref velocity, legResponseTime, speed, dt);
+            return Mathf.MoveTowards(current, next, speed * dt);
         }
 
         private static void InitializeFoot(Foot foot)
@@ -483,6 +535,18 @@ namespace RAV.Scripts.Gameplay.Robots.t1
 
             foot.parent = foot.transform.parent;
             foot.neutralLocalPosition = foot.transform.localPosition;
+            if (foot.ankle)
+            {
+                foot.bindOffset = foot.ankle.position - foot.transform.position;
+                Transform knee = foot.ankle.parent;
+                Transform hip = knee.parent;
+                foot.hip = foot.parent.InverseTransformPoint(hip.position);
+                Vector3 joint = foot.parent.InverseTransformPoint(knee.position);
+                float upper = Vector3.Distance(foot.hip, joint);
+                float lower = Vector3.Distance(joint, foot.parent.InverseTransformPoint(foot.ankle.position));
+                foot.squaredLengths = upper * upper + lower * lower;
+                foot.twiceProduct = 2f * upper * lower;
+            }
             foot.initialized = true;
         }
 
@@ -499,28 +563,14 @@ namespace RAV.Scripts.Gameplay.Robots.t1
             else
             {
                 float t = (phase - 0.5f) / 0.5f;
-                // Match the stance velocity at both ends of swing.
-                horizontal = halfStep * (4f * Mathf.SmoothStep(0f, 1f, t) - 2f * t - 1f);
-                vertical = Mathf.Sin(Mathf.PI * t)
-                           * stepHeight
-                           * Mathf.Max(0.01f, settings.leggedStepHeightMultiplier);
+                horizontal = Mathf.Lerp(-halfStep, halfStep, Mathf.SmoothStep(0f, 1f, t));
+                float arc = Mathf.Sin(Mathf.PI * t);
+                float height = stepHeight * Mathf.Max(.01f, settings.leggedStepHeightMultiplier) * _currentWalkWeight
+                               + turnLiftHeight * _currentTurnWeight;
+                vertical = arc * arc * (2f - arc) * height;
             }
 
-            return new Vector3(0f, vertical, horizontal);
-        }
-
-        private static float ComputeWalkBlend(float phase)
-        {
-            if (phase <= .5f) return 1f;
-            return 1f - Mathf.SmoothStep(0f, 1f, Mathf.Min(phase - .5f, 1f - phase) / .075f);
-        }
-
-        private float ComputeTurnBlend(RobotMovementGlobalSettings settings)
-        {
-            float t = _turnTimer / GetTurnStepDuration(settings);
-            return t < 0.5f
-                ? Mathf.Lerp(1f, 0f, t * 2f)
-                : Mathf.Lerp(0f, 1f, (t - 0.5f) * 2f);
+            return new Vector3(0f, vertical, horizontal * _currentWalkWeight);
         }
 
         private float GetTurnStepDuration(RobotMovementGlobalSettings settings)

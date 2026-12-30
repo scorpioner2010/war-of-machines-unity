@@ -10,7 +10,7 @@ namespace RAV.Scripts.Gameplay.Robots
     {
         public VehicleRoot vehicleRoot;
 
-        [Range(0f, 1f)] public float chassisTiltFraction = .25f;
+        [Range(0f, 1f)] public float chassisTiltFraction = .5f;
         private Quaternion _lean = Quaternion.identity;
 
         public float rotationSpeed = 30f;
@@ -86,17 +86,15 @@ namespace RAV.Scripts.Gameplay.Robots
         {
             // Sample the aligned hull, never the yaw-only movement controller or the feet.
             var alignment = vehicleRoot.groundAlignmentController;
-            var hull = alignment && alignment.targets != null && alignment.targets.Length > 0
-                ? alignment.targets[0]?.transform : null;
+            var walker = vehicleRoot.walkerAnimationController;
+            Transform hull = walker ? walker.bodyTransform : null;
+            if (!hull && alignment && alignment.targets != null && alignment.targets.Length > 0)
+            {
+                hull = alignment.targets[0]?.transform;
+            }
             _lean = hull && hull.up.y > 0f
                 ? Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(Vector3.up, hull.up), chassisTiltFraction)
                 : Quaternion.identity;
-            var walker = vehicleRoot.walkerAnimationController;
-            if (walker && walker.isActiveAndEnabled)
-            {
-                Quaternion heading = _chassisTransform.rotation;
-                _lean *= heading * walker.LoadRotation * Quaternion.Inverse(heading);
-            }
 
             transform.rotation = _lean * _chassisTransform.rotation * Quaternion.Euler(0f, _localYaw, 0f);
         }
@@ -135,15 +133,24 @@ namespace RAV.Scripts.Gameplay.Robots
         {
             using (ProfileScope.Measure(IsServerInitialized ? "Server.VehicleTurret.LateUpdate" : "Client.VehicleTurret.LateUpdate", IsServerInitialized ? DiagnosticsCategories.Server : DiagnosticsCategories.Client))
             {
-                if (!ShouldDriveRotation() || _chassisTransform == null)
+                if (!ShouldDriveRotation())
                 {
                     StopRotationAudio();
                     return;
                 }
 
+                // A remote observer may start receiving replicated aim after spawn.
+                if (!_chassisTransform)
+                {
+                    if (!vehicleRoot || !vehicleRoot.objectMover)
+                    {
+                        return;
+                    }
+                    _chassisTransform = vehicleRoot.objectMover.transform;
+                }
+
                 bool wasRotating = _wasRotatingForAudio;
-                float step = rotationSpeed * Time.deltaTime;
-                _localYaw = Mathf.MoveTowardsAngle(_localYaw, _targetYawServer, step);
+                _localYaw = VehicleMotionSmoothing.Angle(_localYaw, _targetYawServer, 32f, rotationSpeed, Time.deltaTime);
 
                 ApplyPose();
                 bool isRotating = HasTargetYawError(_localYaw, _targetYawServer);

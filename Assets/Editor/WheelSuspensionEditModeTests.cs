@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using NUnit.Framework;
 using RAV.Scripts.Gameplay.Robots.t2;
 using UnityEditor;
@@ -32,7 +33,7 @@ public sealed class WheelSuspensionEditModeTests
     }
 
     [Test]
-    public void AllTrackedRobotsUseOnlyTheFourCentralWheelParents()
+    public void AllTrackedRobotsSuspendOnlyInteriorWheelsOnce()
     {
         for (int prefabIndex = 0; prefabIndex < TrackedPrefabPaths.Length; prefabIndex++)
         {
@@ -42,7 +43,18 @@ public sealed class WheelSuspensionEditModeTests
 
             WheelSuspensionController controller = prefab.GetComponent<WheelSuspensionController>();
             Assert.IsNotNull(controller, "Missing wheel suspension controller: " + prefabPath);
-            Assert.AreEqual(4, controller.wheelTargets.Length, "Unexpected wheel count: " + prefabPath);
+            var animator = prefab.GetComponent<TrackedVehicleAnimator>();
+            Assert.IsNotNull(animator);
+            int countPerSide = new[] { 4, 5, 4, 6 }[prefabIndex];
+            var central = new HashSet<Transform>();
+            foreach (var side in new[] { animator.leftWheels, animator.rightWheels })
+            {
+                Assert.AreEqual(countPerSide, side.Length, prefabPath);
+                var ordered = side.Select(w => w.transform).OrderBy(w => w.localPosition.z).ToArray();
+                for (int j = 1; j < ordered.Length - 1; j++)
+                    Assert.IsTrue(central.Add(ordered[j]), prefabPath);
+            }
+            Assert.AreEqual(central.Count, controller.wheelTargets.Length, prefabPath);
 
             HashSet<Transform> assignedWheels = new HashSet<Transform>();
             int leftWheelCount = 0;
@@ -53,7 +65,7 @@ public sealed class WheelSuspensionEditModeTests
                 Assert.IsNotNull(wheel, "Missing configured wheel " + wheelIndex + ": " + prefabPath);
                 Assert.IsTrue(assignedWheels.Add(wheel), "Duplicate wheel target: " + wheel.name);
                 Assert.That(
-                    wheel.name == "WheelA1_02" || wheel.name == "WheelA1_03",
+                    central.Contains(wheel),
                     "Non-central wheel configured: " + wheel.name);
                 Assert.IsNotNull(wheel.parent, "Wheel has no track-side parent: " + wheel.name);
 
@@ -71,8 +83,8 @@ public sealed class WheelSuspensionEditModeTests
                 }
             }
 
-            Assert.AreEqual(2, leftWheelCount, "Unexpected left wheel count: " + prefabPath);
-            Assert.AreEqual(2, rightWheelCount, "Unexpected right wheel count: " + prefabPath);
+            Assert.AreEqual(countPerSide - 2, leftWheelCount, "Unexpected left wheel count: " + prefabPath);
+            Assert.AreEqual(countPerSide - 2, rightWheelCount, "Unexpected right wheel count: " + prefabPath);
 
             CaterpillarSuspensionController sharedSuspension =
                 prefab.GetComponent<CaterpillarSuspensionController>();

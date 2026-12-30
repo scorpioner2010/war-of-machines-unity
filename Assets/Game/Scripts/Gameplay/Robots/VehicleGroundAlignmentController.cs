@@ -57,7 +57,7 @@ namespace RAV.Scripts.Gameplay.Robots
 
         private void Update()
         {
-            if (vehicleRoot == null
+            if (vehicleRoot == null || vehicleRoot.IsMenu
                 || (vehicleRoot.health != null && vehicleRoot.health.IsDead)
                 || targets == null)
             {
@@ -133,10 +133,8 @@ namespace RAV.Scripts.Gameplay.Robots
                     Time.deltaTime);
             }
 
-            targetTransform.rotation = Quaternion.Lerp(
-                targetTransform.rotation,
-                targetRotation,
-                Time.deltaTime * target.lerpSpeed);
+            targetTransform.rotation = VehicleMotionSmoothing.GroundRotation(
+                targetTransform.rotation, targetRotation, target.lerpSpeed, Time.deltaTime);
         }
     }
 }

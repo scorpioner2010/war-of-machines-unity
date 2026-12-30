@@ -59,7 +59,7 @@ namespace RAV.Scripts.Gameplay.Robots.t2
 
             float now = Time.time;
             float interval = Mathf.Max(0.01f, raycastInterval);
-            float interpolation = 1f - Mathf.Exp(-Mathf.Max(0f, lerpSpeed) * Time.deltaTime);
+            float interpolation = VehicleMotionSmoothing.Blend(lerpSpeed, Time.deltaTime);
 
             for (int i = 0; i < _wheelStates.Length; i++)
             {
@@ -75,10 +75,10 @@ namespace RAV.Scripts.Gameplay.Robots.t2
                     wheel.nextRaycastTime = now + interval;
                 }
 
-                wheel.transform.localPosition = Vector3.Lerp(
+                wheel.transform.localPosition = VehicleMotionSmoothing.Suspension(
                     wheel.transform.localPosition,
                     wheel.targetLocalPosition,
-                    interpolation);
+                    interpolation, Time.deltaTime);
             }
         }
 

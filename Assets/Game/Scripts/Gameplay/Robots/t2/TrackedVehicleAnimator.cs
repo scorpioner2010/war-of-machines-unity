@@ -28,6 +28,8 @@ namespace RAV.Scripts.Gameplay.Robots.t2
 
         private AudioPreset _movementAudio;
         private float _movementVolume;
+        private Vector2 _trackSpeeds;
+        private Vector2 _wheelSpeeds;
 
         public void SetVehicleRoot(VehicleRoot root)
         {
@@ -52,9 +54,14 @@ namespace RAV.Scripts.Gameplay.Robots.t2
             ResolveTrackSpeeds(trackForwardInput, turnInput, out float leftTrackSpeed, out float rightTrackSpeed);
             ResolveTrackSpeeds(forwardInput, turnInput, out float leftWheelSpeed, out float rightWheelSpeed);
 
-            AnimateTrackTextures(leftTrackSpeed, rightTrackSpeed);
-            RotateWheels(leftWheels, leftWheelSpeed);
-            RotateWheels(rightWheels, rightWheelSpeed);
+            // Blend the resolved sides so braking, reversing and pivoting cannot
+            // switch belt and wheel direction in one network update.
+            float blend = VehicleMotionSmoothing.Blend(16f, Time.deltaTime);
+            _trackSpeeds = Vector2.Lerp(_trackSpeeds, new Vector2(leftTrackSpeed, rightTrackSpeed), blend);
+            _wheelSpeeds = Vector2.Lerp(_wheelSpeeds, new Vector2(leftWheelSpeed, rightWheelSpeed), blend);
+            AnimateTrackTextures(_trackSpeeds.x, _trackSpeeds.y);
+            RotateWheels(leftWheels, _wheelSpeeds.x);
+            RotateWheels(rightWheels, _wheelSpeeds.y);
             UpdateMovementAudio(movement);
         }
 
@@ -97,6 +104,7 @@ namespace RAV.Scripts.Gameplay.Robots.t2
 
         private void OnDisable()
         {
+            _trackSpeeds = _wheelSpeeds = Vector2.zero;
             StopMovementAudio();
         }
 
@@ -139,7 +147,7 @@ namespace RAV.Scripts.Gameplay.Robots.t2
             {
                 Material leftMaterial = trackRenderers[0].material;
                 Vector2 offset = leftMaterial.mainTextureOffset;
-                offset.y -= leftSpeed * Time.deltaTime;
+                offset.y -= leftSpeed * VehicleMotionSmoothing.Step(Time.deltaTime);
                 leftMaterial.mainTextureOffset = offset;
             }
 
@@ -147,7 +155,7 @@ namespace RAV.Scripts.Gameplay.Robots.t2
             {
                 Material rightMaterial = trackRenderers[1].material;
                 Vector2 offset = rightMaterial.mainTextureOffset;
-                offset.y -= rightSpeed * Time.deltaTime;
+                offset.y -= rightSpeed * VehicleMotionSmoothing.Step(Time.deltaTime);
                 rightMaterial.mainTextureOffset = offset;
             }
         }
@@ -159,7 +167,7 @@ namespace RAV.Scripts.Gameplay.Robots.t2
                 return;
             }
 
-            float deltaTime = Time.deltaTime;
+            float deltaTime = VehicleMotionSmoothing.Step(Time.deltaTime);
             for (int i = 0; i < wheels.Length; i++)
             {
                 Wheel wheel = wheels[i];

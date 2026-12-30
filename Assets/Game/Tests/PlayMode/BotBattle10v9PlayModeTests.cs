@@ -390,6 +390,91 @@ namespace RAV.Tests.PlayMode
 
 
         [UnityTest, Category("Integration"), Timeout(150000)]
+        public IEnumerator TrackedTurretFollowsHalfTheBank()
+        {
+            yield return StartMapBattle(duel: true, botCode: "ia_l2_guardian");
+            var room = GetPrivateField<object>(_battleController, "_testRoom");
+            Component tracked = null;
+            foreach (var player in GetPlayers(room))
+            {
+                if (!GetPlayerField<bool>(player, "isBot")) continue;
+                tracked = GetPlayerField<Component>(player, "playerRoot");
+                var brain = GetComponentField(tracked, "botBrain");
+                brain.GetType().GetMethod("StopBrain").Invoke(brain, null);
+            }
+            Assert.IsNotNull(tracked);
+            var visibility = GetComponentField(tracked, "clientVisibility");
+            visibility.GetType().GetMethod("SetVisibilityOverride").Invoke(visibility, new object[]{true,true});
+            var mover = GetComponentField(tracked, "objectMover").transform;
+            var capsule = mover.GetComponent<CharacterController>();
+            var body = GetComponentField(tracked, "robotHullRotation").transform;
+            var chassis = mover.Find("ParentRoot/Root");
+            var gun = body.Find("gun");
+            Assert.IsNotNull(gun);
+            float offset = mover.position.y - capsule.bounds.min.y;
+            Assert.IsTrue(Physics.Raycast(new Vector3(-365f, 100f, 464f), Vector3.down, out var hit,
+                180f, 1 << 3, QueryTriggerInteraction.Ignore));
+            capsule.enabled = false;
+            mover.SetPositionAndRotation(hit.point + Vector3.up * (offset + .08f), Quaternion.Euler(0f, 90f, 0f));
+            capsule.enabled = true;
+            Physics.SyncTransforms();
+            yield return new WaitForSeconds(1.2f);
+            float bank = Vector3.Angle(chassis.up, Vector3.up);
+            float tilt = Vector3.Angle(body.up, Vector3.up);
+            CaptureWreck("TZ-42", "bank", body.position);
+            Debug.Log($"TrackedBank {tracked.name} bank={bank:F2} turret={tilt:F2}");
+            Assert.Greater(bank, 8f);
+            Assert.That(tilt, Is.EqualTo(bank * .5f).Within(.3f));
+        }
+
+        [UnityTest, Category("Integration"), Timeout(150000)]
+        public IEnumerator ServerShotDropsOnlyTheHitTree()
+        {
+            yield return StartMapBattle(duel: true);
+            var player = GetPrivateField<Component>(_battleController, "_spawnedVehicle");
+            var gun = GetComponentField(player, "shooterNet");
+            var resolve = gun.GetType().GetMethod("HandleAuthoritativeProjectileHit",
+                BindingFlags.NonPublic | BindingFlags.Instance);
+            var terrain = Array.Find(Terrain.activeTerrains, t => t.terrainData.name == "BattlefieldSouth");
+            Assert.IsNotNull(terrain);
+            var data = terrain.terrainData;
+            var prototypes = data.treePrototypes;
+            var trees = data.treeInstances;
+            var collider = terrain.GetComponent<TerrainCollider>();
+            for (int i = 0; i < trees.Length; i++)
+            {
+                var tree = trees[i];
+                if (!prototypes[tree.prototypeIndex].prefab.name.StartsWith("Pine", StringComparison.Ordinal)) continue;
+                var root = terrain.transform.TransformPoint(Vector3.Scale(tree.position, data.size));
+                var origin = root + Vector3.up * (2f * tree.heightScale) - Vector3.forward * 4f;
+                if (!Physics.Raycast(origin, Vector3.forward, out var hit, 4f, ~0, QueryTriggerInteraction.Ignore)
+                    || hit.collider != collider || hit.point.y - terrain.SampleHeight(hit.point) - terrain.transform.position.y < .5f)
+                    continue;
+
+                string key = $"FallenTerrainTree_{data.name}_{i}";
+                if (Physics.Raycast(origin, Vector3.down, out var ground, 20f, ~0, QueryTriggerInteraction.Ignore)
+                    && ground.collider == collider)
+                {
+                    resolve.Invoke(gun, new object[] { null, 101, ground, Vector3.down });
+                    Assert.IsNull(GameObject.Find(key));
+                }
+                resolve.Invoke(gun, new object[] { null, 102, hit, Vector3.forward });
+                var pivot = GameObject.Find(key);
+                Assert.IsNotNull(pivot, $"Tree {i} offset={hit.point - root} scale={tree.widthScale}");
+                Assert.AreEqual(0f, terrain.terrainData.GetTreeInstance(i).widthScale);
+                var trunk = pivot.GetComponentInChildren<Collider>();
+                Assert.IsTrue(trunk.enabled);
+                yield return new WaitForSeconds(1.4f);
+                Assert.Less(Vector3.Angle(pivot.transform.up, Vector3.forward), .1f);
+                Assert.IsFalse(trunk.enabled);
+                Assert.IsFalse(Physics.Raycast(origin, Vector3.forward, hit.distance + .05f, ~0, QueryTriggerInteraction.Ignore));
+                Debug.Log($"Server tree shot {key} settled with clear path");
+                yield break;
+            }
+            Assert.Fail("No tree trunk in Map collision queries");
+        }
+
+        [UnityTest, Category("Integration"), Timeout(150000)]
         public IEnumerator WalkerFollowsRiverBedEastOfBridge()
         {
             yield return StartMapBattle(duel: true, botCode: "nv_l2_scout");
@@ -427,13 +512,94 @@ namespace RAV.Tests.PlayMode
             Physics.SyncTransforms();
             yield return new WaitForSeconds(.8f);
             float bankHeight = turret.position.y;
+            GetComponentField(scout, "clientVisibility").GetType().GetMethod("SetVisibilityOverride")
+                .Invoke(GetComponentField(scout, "clientVisibility"), new object[] { true, true });
+            var rig = mover.Find("ChassisMain");
+            var mount = rig.Find("RootParent");
+            var left = rig.Find("legUpL");
+            var right = rig.Find("legUpR");
+            Vector3 leftAxis = left.InverseTransformDirection(rig.right);
+            Vector3 rightAxis = right.InverseTransformDirection(rig.right);
+            var sole = rig.Find("LFootTargetCinematic");
+            var knee = left.Find("legDownL");
+            Vector3 previous = sole.localPosition;
+            Quaternion joint = knee.localRotation;
+            float peakUp = 0f, peakMove = 0f, peakKnee = 0f;
+            // A coroutine resumed after Update sees the current IK target but the
+            // previous frame's Animator bones. Time those two samples separately.
+            float sampleTime = 0f;
+            float previousBoneTime = Time.time - Time.deltaTime;
+            void SampleStride()
+            {
+                sampleTime += Time.deltaTime;
+                float boneTime = Time.time - Time.deltaTime;
+                float boneDt = boneTime - previousBoneTime;
+                if (sampleTime < 1f / 60f || boneDt < 1f / 60f) return;
+                previousBoneTime = boneTime;
+                float dt = sampleTime;
+                sampleTime = 0f;
+                Vector3 change = Vector3.Scale(sole.localPosition - previous, rig.lossyScale);
+                peakUp = Mathf.Max(peakUp, Mathf.Abs(change.y) / dt);
+                peakMove = Mathf.Max(peakMove, change.magnitude / dt);
+                peakKnee = Mathf.Max(peakKnee, Quaternion.Angle(knee.localRotation, joint) / boneDt);
+                previous = sole.localPosition;
+                joint = knee.localRotation;
+            }
+
+            // Change the height under only one foot, independent of capsule movement.
+            var ledge = new GameObject("Test sole support");
+            ledge.layer = 3;
+            var support = ledge.AddComponent<BoxCollider>();
+            support.size = new Vector3(1.2f, .15f, 1.2f);
+            Physics.IgnoreCollision(capsule, support);
+            Vector3 initial = sole.position;
+            ledge.transform.position = initial + Vector3.up * .725f;
+            Physics.SyncTransforms();
+            float until = Time.time + .55f;
+            while (Time.time < until) { yield return null; SampleStride(); }
+            float rise = sole.position.y - initial.y;
+            UnityEngine.Object.Destroy(ledge);
+            until = Time.time + .6f;
+            while (Time.time < until) { yield return null; SampleStride(); }
+            Debug.Log($"StepEdge rise={rise:F3} peakY={peakUp:F2} speed={peakMove:F2} knee={peakKnee:F1} return={sole.position.y-initial.y:F3}");
+            Assert.That(rise, Is.EqualTo(.8f).Within(.1f));
+            Assert.That(sole.position.y, Is.EqualTo(initial.y).Within(.1f));
+            Assert.Less(peakUp, 12f, "Foot snapped at a support change");
+            Assert.Less(peakKnee, 300f);
+            peakUp = peakMove = peakKnee = 0f;
+            float maxBank = 0f, maxTurret = 0f, maxHipError = 0f;
+            var marks = scout.GetComponent("WalkerFootMarks");
+            var leftBox = GetPrivateField<BoxCollider>(marks, "leftSole");
+            var rightBox = GetPrivateField<BoxCollider>(marks, "rightSole");
+            int Prints() => GetPrivateField<int>(marks, "_markCount");
+            float Clearance(BoxCollider box)
+            {
+                // Sample the actual animated sole, independent of the cinematic IK target.
+                var center = box.transform.TransformPoint(box.center);
+                Assert.IsTrue(Physics.Raycast(center + Vector3.up * 5f, Vector3.down, out var hit,
+                    15f, 1 << 3, QueryTriggerInteraction.Ignore));
+                var half = box.transform.TransformVector(Vector3.forward * (.5f * box.size.z));
+                return Vector3.Dot(center - hit.point, hit.normal) - Mathf.Abs(Vector3.Dot(half, hit.normal));
+            }
+
+            int initialPrints = Prints();
+            float liftL = 0f, liftR = 0f;
             float deadline = Time.time + 12f;
             int samples = 0;
             while (mover.position.z < 465f && Time.time < deadline)
             {
                 drive.Invoke(input, forward);
                 yield return null;
+                SampleStride();
+                // Knees may flex, but the hinge axes must stay parallel to the pelvis.
+                Assert.Less(Vector3.Angle(mount.up, rig.up), .1f);
+                maxHipError = Mathf.Max(maxHipError, Vector3.Angle(left.TransformDirection(leftAxis), rig.right));
+                maxHipError = Mathf.Max(maxHipError, Vector3.Angle(right.TransformDirection(rightAxis), rig.right));
+                maxBank = Mathf.Max(maxBank, Vector3.Angle(rig.up, Vector3.up));
+                maxTurret = Mathf.Max(maxTurret, Vector3.Angle(turret.up, Vector3.up));
                 if (mover.position.z < 395f || mover.position.z > 428f) continue;
+                liftL = Mathf.Max(liftL, Clearance(leftBox));
+                liftR = Mathf.Max(liftR, Clearance(rightBox));
                 Vector3 ground = Ground(mover.position);
                 if (ground.y > surface - 1f) continue;
                 Assert.That(capsule.bounds.min.y - ground.y, Is.InRange(-.1f, .55f), mover.position.ToString());
@@ -444,6 +610,54 @@ namespace RAV.Tests.PlayMode
             Assert.Greater(samples, 3);
             Assert.GreaterOrEqual(mover.position.z, 465f, "Scout did not leave the river");
             Assert.Greater(capsule.bounds.min.y, surface);
+            CaptureWreck("N-17", "bank", turret.position);
+            Debug.Log($"StepBank peakY={peakUp:F2} speed={peakMove:F2} knee={peakKnee:F1}");
+            Debug.Log($"River crossing: bank={maxBank:F2} turret={maxTurret:F2} hinge error={maxHipError:F2}");
+            Assert.Greater(maxBank, 8f);
+            Assert.Less(maxHipError, .5f);
+            Assert.That(maxTurret, Is.EqualTo(maxBank * .5f).Within(.3f));
+
+            // A 98 m crossing with the scout's 6.6 m step has about 15 landings.
+            int prints = Prints() - initialPrints;
+            Debug.Log($"N-17 stride lift={liftL:F2}/{liftR:F2} prints={prints}");
+            Assert.Greater(Mathf.Min(liftL, liftR), .7f, "Leg dragged during forward swing");
+            Assert.That(prints, Is.InRange(11, 16));
+
+            yield return new WaitForSeconds(.6f);
+            int start = Prints();
+            until = Time.time + 2f;
+            object[] turn = { 0f, .8f };
+            liftL = liftR = 0f;
+            while (Time.time < until)
+            {
+                drive.Invoke(input, turn);
+                yield return null;
+                liftL = Mathf.Max(liftL, Clearance(leftBox));
+                liftR = Mathf.Max(liftR, Clearance(rightBox));
+            }
+            drive.Invoke(input, new object[] { 0f, 0f });
+            yield return new WaitForSeconds(.6f);
+            int afterTurn = Prints();
+            Debug.Log($"N-17 pivot lift={liftL:F2}/{liftR:F2} prints={afterTurn - start}");
+            Assert.Greater(Mathf.Min(liftL, liftR), .7f);
+            Assert.That(afterTurn - start, Is.InRange(1, 9), "Duplicate pivot contacts");
+            yield return new WaitForSeconds(.5f);
+            Assert.AreEqual(afterTurn, Prints(), "Idle marks");
+
+            until = Time.time + 1.6f;
+            object[] reverse = { -.55f, 0f };
+            liftL = liftR = 0f;
+            while (Time.time < until)
+            {
+                drive.Invoke(input, reverse);
+                yield return null;
+                liftL = Mathf.Max(liftL, Clearance(leftBox));
+                liftR = Mathf.Max(liftR, Clearance(rightBox));
+            }
+            drive.Invoke(input, new object[] { 0f, 0f });
+            Debug.Log($"N-17 reverse lift={liftL:F2}/{liftR:F2} prints={Prints() - afterTurn}");
+            Assert.Greater(Mathf.Min(liftL, liftR), .7f, "Leg dragged in reverse");
+            Assert.Greater(Prints(), afterTurn);
         }
 
 

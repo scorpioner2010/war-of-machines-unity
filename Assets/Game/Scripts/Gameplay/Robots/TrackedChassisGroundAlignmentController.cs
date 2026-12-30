@@ -250,13 +250,13 @@ namespace RAV.Scripts.Gameplay.Robots
 
             var deltaTime = Mathf.Min(Time.deltaTime, Mathf.Max(0.0001f, maximumSimulationStep));
             var positionT = 1f - Mathf.Exp(-Mathf.Max(0f, positionLerpSpeed) * deltaTime);
-            var rotationT = 1f - Mathf.Exp(-Mathf.Max(0f, rotationLerpSpeed) * deltaTime);
 
             if (applyVerticalCorrection)
             {
                 alignmentTarget.position = Vector3.Lerp(alignmentTarget.position, desiredPosition, positionT);
             }
-            alignmentTarget.rotation = Quaternion.Slerp(alignmentTarget.rotation, desiredRotation, rotationT);
+            alignmentTarget.rotation = VehicleMotionSmoothing.GroundRotation(
+                alignmentTarget.rotation, desiredRotation, rotationLerpSpeed, deltaTime);
 
             RecordDiagnosticFrame(
                 true,

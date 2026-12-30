@@ -100,7 +100,7 @@ namespace RAV.Scripts.Gameplay.Robots
                     _currentRecoil = Mathf.MoveTowards(
                         _currentRecoil,
                         maximumRecoil,
-                        recoilSpeed * Time.deltaTime
+                        recoilSpeed * Mathf.Min(Time.deltaTime, .02f)
                     );
                 }
 
@@ -127,7 +127,7 @@ namespace RAV.Scripts.Gameplay.Robots
                     ref _returnVelocity,
                     smoothTime,
                     returnSpeed,
-                    Time.deltaTime
+                    VehicleMotionSmoothing.Step(Time.deltaTime)
                 );
 
                 if (_currentRecoil <= OffsetEpsilon)

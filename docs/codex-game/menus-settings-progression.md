@@ -212,3 +212,5 @@ In local menu test mode only, RobotView activates its own scene object before bu
 - ServiceBay is a visual-only child of RobotPlatform in Client. Keep preview lights local, equipment outside the spawn and no physics or network objects.
 
 - HangarGraphicsQuality on RobotPlatform owns preview light tiers and the menu camera only. High / Very High use URP slot 1 for indoor SSAO and one / two shadowed beams. On disable reset the camera to the gameplay default. Low uses a single key. Medium uses two lights and the balanced SSAO renderer.
+
+RobotView places the preview before activation. Walker movement and terrain alignment skip menu instances. TreeItem uses the original 284 by 100 landscape footprint with the existing localized level, prices and ownership status. DevelopmentTree derives spacing from that prefab.

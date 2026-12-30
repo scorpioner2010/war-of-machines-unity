@@ -148,10 +148,24 @@ namespace RAV.Scripts.Gameplay.TerrainTrees
             return manager.TryApplyImpact(lookup, treeIndex, fallDirection, out impact);
         }
 
+        public static bool TryApplyProjectileImpact(RaycastHit hit, Vector3 direction, out TerrainTreeImpact impact)
+        {
+            impact = default;
+            if (!(hit.collider is TerrainCollider collider) || !collider.TryGetComponent(out Terrain terrain)
+                || !terrain.terrainData || hit.point.y <= terrain.transform.position.y + terrain.SampleHeight(hit.point) + .05f)
+                return false;
+
+            var manager = GetOrCreate();
+            var lookup = manager.GetOrCreateLookup(terrain);
+            return lookup != null && lookup.TryFindTreeIndex(hit.point, out int index, true)
+                && manager.TryApplyImpact(lookup, index, direction, out impact);
+        }
+
         public static void ApplyObserverImpact(
             string terrainDataName,
             int treeIndex,
-            Vector3 fallDirection)
+            Vector3 fallDirection,
+            float elapsed = 0f)
         {
             if (string.IsNullOrWhiteSpace(terrainDataName) || treeIndex < 0)
             {
@@ -159,9 +173,10 @@ namespace RAV.Scripts.Gameplay.TerrainTrees
             }
 
             TerrainTreeImpactManager manager = GetOrCreate();
-            if (!manager.TryApplyImpactByKey(terrainDataName, treeIndex, fallDirection))
+            float startTime = Time.time - elapsed;
+            if (!manager.TryApplyImpactByKey(terrainDataName, treeIndex, fallDirection, startTime))
             {
-                manager.QueuePendingImpact(terrainDataName, treeIndex, fallDirection);
+                manager.QueuePendingImpact(terrainDataName, treeIndex, fallDirection, startTime);
             }
         }
 
@@ -206,6 +221,7 @@ namespace RAV.Scripts.Gameplay.TerrainTrees
 
         private void OnDestroy()
         {
+            foreach (var lookup in _terrainLookups.Values) lookup.Release();
             _terrainLookups.Clear();
             _lookupsByDataName.Clear();
             _pendingImpacts.Clear();
@@ -253,7 +269,7 @@ namespace RAV.Scripts.Gameplay.TerrainTrees
             for (int index = _pendingImpacts.Count - 1; index >= 0; index--)
             {
                 PendingImpact pending = _pendingImpacts[index];
-                if (!TryApplyImpactByKey(pending.TerrainDataName, pending.TreeIndex, pending.FallDirection))
+                if (!TryApplyImpactByKey(pending.TerrainDataName, pending.TreeIndex, pending.FallDirection, pending.StartTime))
                 {
                     continue;
                 }
@@ -262,7 +278,7 @@ namespace RAV.Scripts.Gameplay.TerrainTrees
             }
         }
 
-        private void QueuePendingImpact(string terrainDataName, int treeIndex, Vector3 fallDirection)
+        private void QueuePendingImpact(string terrainDataName, int treeIndex, Vector3 fallDirection, float startTime)
         {
             for (int index = 0; index < _pendingImpacts.Count; index++)
             {
@@ -273,10 +289,10 @@ namespace RAV.Scripts.Gameplay.TerrainTrees
                 }
             }
 
-            _pendingImpacts.Add(new PendingImpact(terrainDataName, treeIndex, fallDirection));
+            _pendingImpacts.Add(new PendingImpact(terrainDataName, treeIndex, fallDirection, startTime));
         }
 
-        private bool TryApplyImpactByKey(string terrainDataName, int treeIndex, Vector3 fallDirection)
+        private bool TryApplyImpactByKey(string terrainDataName, int treeIndex, Vector3 fallDirection, float startTime)
         {
             TerrainLookup lookup = GetLookupByDataName(terrainDataName);
             if (lookup == null || !lookup.IsValid)
@@ -285,7 +301,7 @@ namespace RAV.Scripts.Gameplay.TerrainTrees
                 return false;
             }
 
-            TryApplyImpact(lookup, treeIndex, fallDirection, out _);
+            TryApplyImpact(lookup, treeIndex, fallDirection, out _, startTime);
             return true;
         }
 
@@ -293,7 +309,8 @@ namespace RAV.Scripts.Gameplay.TerrainTrees
             TerrainLookup lookup,
             int treeIndex,
             Vector3 fallDirection,
-            out TerrainTreeImpact impact)
+            out TerrainTreeImpact impact,
+            float? startTime = null)
         {
             impact = default;
             if (lookup == null || !lookup.IsValid || !lookup.TryMarkFallen(treeIndex))
@@ -325,6 +342,7 @@ namespace RAV.Scripts.Gameplay.TerrainTrees
             try
             {
                 TreeInstance hiddenTree = TerrainTreeImpactMath.RemoveTreeCollision(treeInstance);
+                lookup.EnsureBattleData();
                 lookup.TerrainData.SetTreeInstance(treeIndex, hiddenTree);
                 lookup.Terrain.Flush();
                 RefreshTerrainTreeCollider(lookup.Terrain);
@@ -344,7 +362,9 @@ namespace RAV.Scripts.Gameplay.TerrainTrees
                 treeInstance,
                 resolvedFallDirection,
                 lookup.TerrainData.name,
-                treeIndex);
+                treeIndex,
+                lookup.Terrain.gameObject.scene,
+                startTime ?? Time.time);
 
             impact = new TerrainTreeImpact(
                 lookup.TerrainData.name,
@@ -379,9 +399,12 @@ namespace RAV.Scripts.Gameplay.TerrainTrees
             TreeInstance treeInstance,
             Vector3 fallDirection,
             string terrainDataName,
-            int treeIndex)
+            int treeIndex,
+            Scene scene,
+            float startTime)
         {
             GameObject pivot = new GameObject($"FallenTerrainTree_{terrainDataName}_{treeIndex}");
+            SceneManager.MoveGameObjectToScene(pivot, scene);
             pivot.transform.SetPositionAndRotation(worldPosition, worldRotation);
 
             GameObject visual = Instantiate(treePrefab, pivot.transform);
@@ -393,7 +416,7 @@ namespace RAV.Scripts.Gameplay.TerrainTrees
                 new Vector3(treeInstance.widthScale, treeInstance.heightScale, treeInstance.widthScale));
 
             FallingTerrainTreeVisual fallingVisual = pivot.AddComponent<FallingTerrainTreeVisual>();
-            fallingVisual.Begin(fallDirection);
+            fallingVisual.Begin(fallDirection, startTime);
         }
 
         private TerrainLookup GetLookupByDataName(string terrainDataName)
@@ -455,6 +478,7 @@ namespace RAV.Scripts.Gameplay.TerrainTrees
                 return;
             }
 
+            lookup.Release();
             Terrain terrain = lookup.Terrain;
             if (terrain != null)
             {
@@ -490,16 +514,18 @@ namespace RAV.Scripts.Gameplay.TerrainTrees
 
         private readonly struct PendingImpact
         {
-            public PendingImpact(string terrainDataName, int treeIndex, Vector3 fallDirection)
+            public PendingImpact(string terrainDataName, int treeIndex, Vector3 fallDirection, float startTime)
             {
                 TerrainDataName = terrainDataName;
                 TreeIndex = treeIndex;
                 FallDirection = fallDirection;
+                StartTime = startTime;
             }
 
             public string TerrainDataName { get; }
             public int TreeIndex { get; }
             public Vector3 FallDirection { get; }
+            public float StartTime { get; }
         }
 
         private sealed class TerrainLookup
@@ -531,7 +557,31 @@ namespace RAV.Scripts.Gameplay.TerrainTrees
             }
 
             public Terrain Terrain { get; }
-            public TerrainData TerrainData { get; }
+            public TerrainData TerrainData { get; private set; }
+            private TerrainData _source;
+
+            // Additive matches share the imported TerrainData. Copy only at the first fall.
+            public void EnsureBattleData()
+            {
+                if (!Application.isPlaying || _source) return;
+                _source = TerrainData;
+                TerrainData = UnityEngine.Object.Instantiate(_source);
+                TerrainData.name = _source.name;
+                Terrain.terrainData = TerrainData;
+                if (Terrain.TryGetComponent(out TerrainCollider collider)) collider.terrainData = TerrainData;
+            }
+
+            public void Release()
+            {
+                if (!_source) return;
+                if (Terrain && Terrain.terrainData == TerrainData)
+                {
+                    Terrain.terrainData = _source;
+                    if (Terrain.TryGetComponent(out TerrainCollider collider)) collider.terrainData = _source;
+                }
+                UnityEngine.Object.Destroy(TerrainData);
+            }
+
             public TreeInstance[] TreeInstances { get; }
             public bool IsValid => Terrain != null
                                    && TerrainData != null
@@ -539,7 +589,7 @@ namespace RAV.Scripts.Gameplay.TerrainTrees
                                    && Terrain.gameObject.scene.IsValid()
                                    && Terrain.gameObject.scene.isLoaded;
 
-            public bool TryFindTreeIndex(Vector3 worldPoint, out int treeIndex)
+            public bool TryFindTreeIndex(Vector3 worldPoint, out int treeIndex, bool requireTrunk = false)
             {
                 treeIndex = -1;
                 if (!IsValid)
@@ -581,6 +631,9 @@ namespace RAV.Scripts.Gameplay.TerrainTrees
                                 continue;
                             }
 
+                            if (requireTrunk && !ContainsTrunkPoint(candidateIndex, worldPoint - treePosition))
+                                continue;
+
                             nearestDistance = distance;
                             treeIndex = candidateIndex;
                         }
@@ -588,6 +641,22 @@ namespace RAV.Scripts.Gameplay.TerrainTrees
                 }
 
                 return treeIndex >= 0;
+            }
+
+            // Map stores rocks and bushes in the same Terrain tree array. Only the
+            // tree prefabs have an upright trunk box on the prototype root.
+            private bool ContainsTrunkPoint(int index, Vector3 offset)
+            {
+                var tree = TreeInstances[index];
+                var prefab = TerrainData.treePrototypes[tree.prototypeIndex].prefab;
+                if (!prefab || !prefab.TryGetComponent(out BoxCollider box) || !box.enabled
+                    || box.size.y <= Mathf.Max(box.size.x, box.size.z)) return false;
+
+                var scale = Vector3.Scale(prefab.transform.localScale,
+                    new Vector3(tree.widthScale, tree.heightScale, tree.widthScale));
+                var bounds = new Bounds(Vector3.Scale(box.center, scale), Vector3.Scale(box.size, scale));
+                bounds.Expand(.2f);
+                return bounds.Contains(Quaternion.Inverse(GetWorldRotation(tree)) * offset);
             }
 
             public bool TryMarkFallen(int treeIndex)

@@ -389,7 +389,8 @@ namespace RAV.Scripts.Gameplay.Robots
             TerrainTreeImpactObserversRpc(
                 impact.TerrainDataName,
                 impact.TreeIndex,
-                impact.FallDirection);
+                impact.FallDirection,
+                TimeManager.Tick);
         }
 
         public void DestroyConfiguredMenuStripComponents()
@@ -520,12 +521,15 @@ namespace RAV.Scripts.Gameplay.Robots
         private void TerrainTreeImpactObserversRpc(
             string terrainDataName,
             int treeIndex,
-            Vector3 fallDirection)
+            Vector3 fallDirection,
+            uint impactTick)
         {
+            if (IsServerInitialized) return; // Host already applied the impact.
             TerrainTreeImpactManager.ApplyObserverImpact(
                 terrainDataName,
                 treeIndex,
-                fallDirection);
+                fallDirection,
+                (float)TimeManager.TimePassed(impactTick, allowNegative: false));
         }
     }
 }

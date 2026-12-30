@@ -16,21 +16,26 @@ public sealed class WalkerFootMarksEditModeTests
     [Test]
     public void FootprintSamplingStampsOnceAfterStableContactAndFadesSmoothly()
     {
-        Assert.That(
-            WalkerFootMarks.ShouldStampFootstep(true, true, false, 0.03f, 0.06f, true),
-            Is.False);
-        Assert.That(
-            WalkerFootMarks.ShouldStampFootstep(true, true, false, 0.06f, 0.06f, true),
-            Is.True);
-        Assert.That(
-            WalkerFootMarks.ShouldStampFootstep(true, true, true, 0.12f, 0.06f, true),
-            Is.False);
-        Assert.That(
-            WalkerFootMarks.ShouldStampFootstep(false, true, false, 0.12f, 0.06f, true),
-            Is.False);
-        Assert.That(
-            WalkerFootMarks.ShouldStampFootstep(true, true, false, 0.12f, 0.06f, false),
-            Is.False);
+        var contact = new WalkerFootMarks.FootContact();
+        bool Sample(bool lifting, bool grounded, float x = 0f)
+            => contact.TryStamp(lifting, grounded, .03f, .06f, Vector3.right * x, .5f);
+
+        Assert.IsFalse(Sample(false, true), "Spawn");
+        Assert.IsFalse(Sample(true, true), "No clearance");
+        Assert.IsFalse(Sample(true, false));
+        Assert.IsFalse(Sample(false, true));
+        Assert.IsFalse(Sample(false, false), "Support flickered");
+        Assert.IsFalse(Sample(false, true));
+        Assert.IsTrue(Sample(false, true));
+        Assert.IsFalse(Sample(false, false));
+        Assert.IsFalse(Sample(false, true, 1f));
+        Assert.IsFalse(Sample(false, true, 1f), "No new swing");
+        Assert.IsFalse(Sample(true, false));
+        Assert.IsFalse(Sample(false, true, .1f));
+        Assert.IsFalse(Sample(false, true, .1f), "Nearly identical pivot print");
+        Assert.IsFalse(Sample(true, false));
+        Assert.IsFalse(Sample(false, true, 2f));
+        Assert.IsTrue(Sample(false, true, 2f));
         Assert.That(WalkerFootMarks.ResolveContactTime(false, 0.06f, 0.12f), Is.EqualTo(0.06f).Within(0.0001f));
         Assert.That(WalkerFootMarks.ResolveContactTime(true, 0.06f, 0.12f), Is.EqualTo(0.12f).Within(0.0001f));
         Assert.That(WalkerFootMarks.EvaluateFadeAlpha(0f, 30f), Is.EqualTo(1f).Within(0.0001f));

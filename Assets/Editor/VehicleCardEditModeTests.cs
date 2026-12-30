@@ -24,6 +24,13 @@ namespace RAV.Editor.Tests
         }
 
         [Test]
+        public void TreeUsesLandscapeNodes()
+        {
+            var card = AssetDatabase.LoadAssetAtPath<TreeItem>(Prefab);
+            Assert.AreEqual(new Vector2(284f, 100f), ((RectTransform)card.transform).sizeDelta);
+        }
+
+        [Test]
         public void ResearchPurchaseAndSaleRetainBothPrices()
         {
             var profile = new PlayerProfile { bolts = 151000 };

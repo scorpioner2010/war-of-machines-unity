@@ -335,7 +335,7 @@ namespace RAV.Scripts.UI.Tree
             Dictionary<int, RectTransform> nodeMap = new Dictionary<int, RectTransform>();
             Dictionary<int, TreeItem> itemMap = new Dictionary<int, TreeItem>();
             Vector2 nodeSize = GetTreeItemSize();
-            TreeGraphLayout layout = _layoutPlanner.Plan(graph, nodeSize, 32f, 80f);
+            TreeGraphLayout layout = _layoutPlanner.Plan(graph, nodeSize, 32f, 60f);
             List<int> depths = GetSortedDepths(layout);
             root.FitGraph(layout, nodeSize);
             DisableLayout(root.RowsContainer);
@@ -572,7 +572,7 @@ namespace RAV.Scripts.UI.Tree
 
             return itemTransform != null && itemTransform.sizeDelta.x > 0f && itemTransform.sizeDelta.y > 0f
                 ? itemTransform.sizeDelta
-                : new Vector2(284f, 228f);
+                : new Vector2(284f, 100f);
         }
 
         private static List<int> GetSortedDepths(TreeGraphLayout layout)

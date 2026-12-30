@@ -240,7 +240,7 @@ namespace RAV.Scripts.Gameplay.Robots
                 {
                     _localPitch = SmoothAngle(_localPitch, _targetPitchServer, smoothSpeed, Time.deltaTime);
                     Quaternion localRot = _initialLocalRotation * Quaternion.AngleAxis(_localPitch, AxisToVector(localPitchAxis));
-                    gun.rotation = GunParentFrame() * localRot;
+                    ApplyGunPose(localRot);
                 }
 
                 UpdateCurrentAimPoint();
@@ -250,6 +250,17 @@ namespace RAV.Scripts.Gameplay.Robots
                     _serverAimPoint.Value = CurrentAimPoint;
                 }
             }
+        }
+
+        private void ApplyGunPose(Quaternion localRotation)
+        {
+            // Retain only the mount's twist around the bore. This keeps the visible
+            // barrel on the exact same firing ray as the stabilized aim solver.
+            Quaternion aimed = GunParentFrame() * localRotation;
+            Quaternion mounted = gun.parent ? gun.parent.rotation * localRotation : aimed;
+            Quaternion delta = Quaternion.Inverse(aimed) * mounted;
+            Vector3 twist = Vector3.Project(new Vector3(delta.x, delta.y, delta.z), AxisToVector(localForwardAxis));
+            gun.rotation = aimed * new Quaternion(twist.x, twist.y, twist.z, delta.w).normalized;
         }
 
         private void RefreshDesiredAimPointFromCamera()
@@ -386,13 +397,9 @@ namespace RAV.Scripts.Gameplay.Robots
 
         private static float SmoothAngle(float currentAngle, float targetAngle, float smoothingSpeed, float deltaTime)
         {
-            if (smoothingSpeed <= 0f || deltaTime <= 0f)
-            {
-                return targetAngle;
-            }
-
-            float blend = 1f - Mathf.Exp(-smoothingSpeed * deltaTime);
-            return Mathf.LerpAngle(currentAngle, targetAngle, blend);
+            if (deltaTime <= 0f) return currentAngle;
+            if (smoothingSpeed <= 0f) return targetAngle;
+            return VehicleMotionSmoothing.Angle(currentAngle, targetAngle, smoothingSpeed, 110f, deltaTime);
         }
 
         private Vector3 GetAimPlaneForward()

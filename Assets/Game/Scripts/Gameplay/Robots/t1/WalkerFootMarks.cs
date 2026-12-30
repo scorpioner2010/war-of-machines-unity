@@ -23,9 +23,6 @@ namespace RAV.Scripts.Gameplay.Robots.t1
         private const float DefaultRaycastDistance = 2f;
         private const float DefaultSurfaceOffset = 0.012f;
         private const float DefaultContactThreshold = 0.16f;
-        private const float FootMovementEpsilonSqr = 0.000001f;
-        private const float RootRotationEpsilon = 0.1f;
-
         private static readonly int MainTexId = Shader.PropertyToID("_MainTex");
 
         [SerializeField] private VehicleRoot vehicleRoot;
@@ -71,21 +68,40 @@ namespace RAV.Scripts.Gameplay.Robots.t1
             public bool grounded;
         }
 
-        private enum MovementMode
+        public struct FootContact
         {
-            None,
-            ForwardBackward,
-            Turn
-        }
+            private bool _pending;
+            private float _contactTime;
+            private float _groundedTime;
+            private bool _hasPrint;
+            private Vector3 _lastPrint;
 
-        private struct FootState
-        {
-            public bool wasGrounded;
-            public bool contactPending;
-            public bool hasBeenAirborne;
-            public bool hasStampedContact;
-            public float groundedDuration;
-            public MovementMode contactMode;
+            // Only a planned lift confirmed by the animated sole can arm another print.
+            public bool TryStamp(bool lifting, bool grounded, float dt, float contactTime,
+                Vector3 position, float minSpacing)
+            {
+                if (lifting || !grounded)
+                {
+                    _groundedTime = 0f;
+                    if (lifting && !grounded)
+                    {
+                        _pending = true;
+                        _contactTime = contactTime;
+                    }
+                    return false;
+                }
+
+                if (!_pending) return false;
+                _groundedTime += Mathf.Max(0f, dt);
+                if (_groundedTime < _contactTime) return false;
+                _pending = false;
+                if (_hasPrint && (position - _lastPrint).sqrMagnitude < minSpacing * minSpacing)
+                    return false;
+
+                _hasPrint = true;
+                _lastPrint = position;
+                return true;
+            }
         }
 
         private struct MarkSample
@@ -99,11 +115,8 @@ namespace RAV.Scripts.Gameplay.Robots.t1
         private MarkSample[] _marks;
         private int _oldestMarkIndex;
         private int _markCount;
-        private FootState _leftFootState;
-        private FootState _rightFootState;
-        private Vector3 _previousRootPosition;
-        private float _previousRootYaw;
-        private bool _hasPreviousRootTransform;
+        private FootContact _leftFootState;
+        private FootContact _rightFootState;
         private Mesh _mesh;
         private GameObject _meshObject;
         private MeshRenderer _meshRenderer;
@@ -118,21 +131,6 @@ namespace RAV.Scripts.Gameplay.Robots.t1
         public void SetVehicleRoot(VehicleRoot root)
         {
             vehicleRoot = root;
-        }
-
-        public static bool ShouldStampFootstep(
-            bool grounded,
-            bool contactPending,
-            bool hasStampedContact,
-            float groundedDuration,
-            float contactTime,
-            bool movementActive)
-        {
-            return grounded
-                && contactPending
-                && !hasStampedContact
-                && movementActive
-                && groundedDuration >= Mathf.Max(0f, contactTime);
         }
 
         public static float EvaluateFadeAlpha(float age, float lifetime)
@@ -206,7 +204,6 @@ namespace RAV.Scripts.Gameplay.Robots.t1
 
             float now = Time.time;
             RemoveExpiredMarks(now);
-            MovementMode movementMode = SampleMovementMode();
 
             if (vehicleRoot && vehicleRoot.clientVisibility && !vehicleRoot.clientVisibility.CanShowGroundEffects)
             {
@@ -215,8 +212,11 @@ namespace RAV.Scripts.Gameplay.Robots.t1
             }
             else if (CanSampleFootMarks())
             {
-                ProcessFoot(walkerAnimationController.leftFoot, leftSole, leftFootMesh, ref _leftFootState, now, Time.deltaTime, movementMode);
-                ProcessFoot(walkerAnimationController.rightFoot, rightSole, rightFootMesh, ref _rightFootState, now, Time.deltaTime, movementMode);
+                float scale = VehicleScaleUtility.GetUniformScale(vehicleRoot.transform);
+                float spacing = markWidth * markSize * scale * .35f;
+                float delay = ResolveContactTime(walkerAnimationController.Turning, forwardBackwardContactTime, turnContactTime);
+                ProcessFoot(walkerAnimationController.leftFoot, leftSole, leftFootMesh, ref _leftFootState, now, delay, spacing);
+                ProcessFoot(walkerAnimationController.rightFoot, rightSole, rightFootMesh, ref _rightFootState, now, delay, spacing);
             }
 
             if (_geometryDirty)
@@ -242,88 +242,15 @@ namespace RAV.Scripts.Gameplay.Robots.t1
             WalkerAnimationController.Foot foot,
             BoxCollider sole,
             MeshRenderer footMesh,
-            ref FootState state,
+            ref FootContact state,
             float now,
-            float deltaTime,
-            MovementMode movementMode)
+            float delay,
+            float spacing)
         {
-            if (foot == null || foot.transform == null || !TryGetFootPose(foot.transform, sole, footMesh, out FootPose pose))
-            {
-                state = default;
-                return;
-            }
-
-            if (!pose.grounded)
-            {
-                state.contactPending = false;
-                state.hasBeenAirborne = true;
-                state.hasStampedContact = false;
-                state.groundedDuration = 0f;
-            }
-            else
-            {
-                if (!state.wasGrounded)
-                {
-                    state.contactPending = state.hasBeenAirborne && movementMode != MovementMode.None;
-                    state.contactMode = movementMode;
-                    state.groundedDuration = 0f;
-                }
-
-                if (state.contactPending)
-                {
-                    state.groundedDuration += Mathf.Max(0f, deltaTime);
-                    float contactTime = ResolveContactTime(
-                        state.contactMode == MovementMode.Turn,
-                        forwardBackwardContactTime,
-                        turnContactTime);
-                    if (ShouldStampFootstep(
-                            pose.grounded,
-                            state.contactPending,
-                            state.hasStampedContact,
-                            state.groundedDuration,
-                            contactTime,
-                            movementMode != MovementMode.None))
-                    {
-                        AddMark(pose, now);
-                        state.contactPending = false;
-                        state.hasStampedContact = true;
-                    }
-                }
-            }
-
-            state.wasGrounded = pose.grounded;
-        }
-
-        private MovementMode SampleMovementMode()
-        {
-            Transform movementTransform = GetMovementTransform();
-            Vector3 currentPosition = movementTransform.position;
-            float currentYaw = movementTransform.eulerAngles.y;
-            if (!_hasPreviousRootTransform)
-            {
-                _previousRootPosition = currentPosition;
-                _previousRootYaw = currentYaw;
-                _hasPreviousRootTransform = true;
-                return MovementMode.None;
-            }
-
-            Vector3 movement = currentPosition - _previousRootPosition;
-            _previousRootPosition = currentPosition;
-            movement.y = 0f;
-
-            float yawDelta = Mathf.Abs(Mathf.DeltaAngle(_previousRootYaw, currentYaw));
-            _previousRootYaw = currentYaw;
-            if (movement.sqrMagnitude > FootMovementEpsilonSqr)
-            {
-                return MovementMode.ForwardBackward;
-            }
-
-            if (yawDelta > RootRotationEpsilon)
-            {
-                return MovementMode.Turn;
-            }
-
-            return MovementMode.None;
+            bool lifting = !foot.planted && (walkerAnimationController.Walking || walkerAnimationController.Turning);
+            bool hit = TryGetFootPose(foot.transform, sole, footMesh, out FootPose pose);
+            if (state.TryStamp(lifting, hit && pose.grounded, Time.deltaTime, delay, pose.position, spacing))
+                AddMark(pose, now);
         }
 
         private Transform GetMovementTransform()
@@ -542,9 +469,6 @@ namespace RAV.Scripts.Gameplay.Robots.t1
             _markCount = 0;
             _leftFootState = default;
             _rightFootState = default;
-            _previousRootPosition = default;
-            _previousRootYaw = 0f;
-            _hasPreviousRootTransform = false;
         }
 
         private void OnDisable()

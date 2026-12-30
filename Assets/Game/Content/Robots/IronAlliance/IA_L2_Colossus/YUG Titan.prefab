@@ -631,7 +631,7 @@ MonoBehaviour:
   _addedNetworkObject: {fileID: 5555427657669337170}
   _networkObjectCache: {fileID: 5555427657669337170}
   vehicleRoot: {fileID: 2321927772602250882}
-  chassisTiltFraction: 0.25
+  chassisTiltFraction: 0.5
   rotationSpeed: 50
   maxLocalYaw: 0
   startAlignedToChassis: 1
@@ -1346,7 +1346,7 @@ MeshFilter:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2488527207535268354}
-  m_Mesh: {fileID: -3714880803914648012, guid: 210d0dd53e647084c9bf96dc8fdcd911, type: 3}
+  m_Mesh: {fileID: 4300000, guid: 41c9d4c1c57210449a925c54c910447a, type: 2}
 --- !u!23 &68306352015539533
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -1372,7 +1372,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 37f6099108c0d2f4a808526ae8a52c18, type: 2}
+  - {fileID: 2100000, guid: 4ee72ef248163724ab27384773b8601a, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -1444,7 +1444,7 @@ MeshCollider:
   serializedVersion: 5
   m_Convex: 1
   m_CookingOptions: 30
-  m_Mesh: {fileID: -3714880803914648012, guid: 210d0dd53e647084c9bf96dc8fdcd911, type: 3}
+  m_Mesh: {fileID: 4300000, guid: 41c9d4c1c57210449a925c54c910447a, type: 2}
 --- !u!1 &2512836559430297180
 GameObject:
   m_ObjectHideFlags: 0
@@ -1487,7 +1487,7 @@ MeshFilter:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2512836559430297180}
-  m_Mesh: {fileID: 636059820704573729, guid: 210d0dd53e647084c9bf96dc8fdcd911, type: 3}
+  m_Mesh: {fileID: 4300000, guid: e17ffc91e030cfa46ac0ed25d519413f, type: 2}
 --- !u!23 &3889958791533792823
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -1513,7 +1513,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 37f6099108c0d2f4a808526ae8a52c18, type: 2}
+  - {fileID: 2100000, guid: 4ee72ef248163724ab27384773b8601a, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -1558,7 +1558,7 @@ MeshCollider:
   serializedVersion: 5
   m_Convex: 1
   m_CookingOptions: 30
-  m_Mesh: {fileID: 636059820704573729, guid: 210d0dd53e647084c9bf96dc8fdcd911, type: 3}
+  m_Mesh: {fileID: 4300000, guid: e17ffc91e030cfa46ac0ed25d519413f, type: 2}
 --- !u!54 &8677777437152508563
 Rigidbody:
   m_ObjectHideFlags: 0
@@ -1628,7 +1628,7 @@ MeshFilter:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2582402380324308650}
-  m_Mesh: {fileID: 7349973377602330498, guid: 210d0dd53e647084c9bf96dc8fdcd911, type: 3}
+  m_Mesh: {fileID: 4300000, guid: 424b6a0e30413ec4891190c333320e75, type: 2}
 --- !u!23 &5632774302973255428
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -1654,7 +1654,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 37f6099108c0d2f4a808526ae8a52c18, type: 2}
+  - {fileID: 2100000, guid: 4ee72ef248163724ab27384773b8601a, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -1726,7 +1726,7 @@ MeshCollider:
   serializedVersion: 5
   m_Convex: 1
   m_CookingOptions: 30
-  m_Mesh: {fileID: 7349973377602330498, guid: 210d0dd53e647084c9bf96dc8fdcd911, type: 3}
+  m_Mesh: {fileID: 4300000, guid: 424b6a0e30413ec4891190c333320e75, type: 2}
 --- !u!1 &2596516481911932654
 GameObject:
   m_ObjectHideFlags: 0
@@ -3707,7 +3707,7 @@ MeshFilter:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 7823136765894104739}
-  m_Mesh: {fileID: 2959467708922500008, guid: 210d0dd53e647084c9bf96dc8fdcd911, type: 3}
+  m_Mesh: {fileID: 4300000, guid: 404b75fbcff63a44da2316c4de221a2e, type: 2}
 --- !u!23 &4161523377292229113
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -3733,7 +3733,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 37f6099108c0d2f4a808526ae8a52c18, type: 2}
+  - {fileID: 2100000, guid: 4ee72ef248163724ab27384773b8601a, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -3805,7 +3805,7 @@ MeshCollider:
   serializedVersion: 5
   m_Convex: 1
   m_CookingOptions: 30
-  m_Mesh: {fileID: 2959467708922500008, guid: 210d0dd53e647084c9bf96dc8fdcd911, type: 3}
+  m_Mesh: {fileID: 4300000, guid: 404b75fbcff63a44da2316c4de221a2e, type: 2}
 --- !u!1 &7882361920542938380
 GameObject:
   m_ObjectHideFlags: 0
@@ -4232,6 +4232,16 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -7511558181221131132, guid: 5fa1702be98f58649b5916fb9fb39810,
+        type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: c99bd8d580506af41969f5af736b3e82, type: 2}
+    - target: {fileID: -5754084199372789682, guid: 5fa1702be98f58649b5916fb9fb39810,
+        type: 3}
+      propertyPath: m_Mesh
+      value: 
+      objectReference: {fileID: 4300000, guid: 4216432093a2b4f45ab89f4c4dee728a, type: 2}
     - target: {fileID: 919132149155446097, guid: 5fa1702be98f58649b5916fb9fb39810,
         type: 3}
       propertyPath: m_Name
@@ -4316,7 +4326,7 @@ MeshCollider:
   serializedVersion: 5
   m_Convex: 1
   m_CookingOptions: 30
-  m_Mesh: {fileID: 7313294198831315161, guid: 5fa1702be98f58649b5916fb9fb39810, type: 3}
+  m_Mesh: {fileID: 4300000, guid: 4216432093a2b4f45ab89f4c4dee728a, type: 2}
 --- !u!1001 &1436628252258979948
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -4390,6 +4400,16 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -7511558181221131132, guid: f835d6e9ecc0ecf4598ee27a53130e86,
+        type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: c99bd8d580506af41969f5af736b3e82, type: 2}
+    - target: {fileID: -5754084199372789682, guid: f835d6e9ecc0ecf4598ee27a53130e86,
+        type: 3}
+      propertyPath: m_Mesh
+      value: 
+      objectReference: {fileID: 4300000, guid: b43d171dd21aafc4f90adc6288656efb, type: 2}
     - target: {fileID: 919132149155446097, guid: f835d6e9ecc0ecf4598ee27a53130e86,
         type: 3}
       propertyPath: m_Name
@@ -4447,7 +4467,7 @@ MeshCollider:
   serializedVersion: 5
   m_Convex: 1
   m_CookingOptions: 30
-  m_Mesh: {fileID: -5426620262659544672, guid: f835d6e9ecc0ecf4598ee27a53130e86, type: 3}
+  m_Mesh: {fileID: 4300000, guid: b43d171dd21aafc4f90adc6288656efb, type: 2}
 --- !u!54 &5462444489954082252
 Rigidbody:
   m_ObjectHideFlags: 0
@@ -4548,6 +4568,16 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -7511558181221131132, guid: f835d6e9ecc0ecf4598ee27a53130e86,
+        type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: c99bd8d580506af41969f5af736b3e82, type: 2}
+    - target: {fileID: -5754084199372789682, guid: f835d6e9ecc0ecf4598ee27a53130e86,
+        type: 3}
+      propertyPath: m_Mesh
+      value: 
+      objectReference: {fileID: 4300000, guid: b43d171dd21aafc4f90adc6288656efb, type: 2}
     - target: {fileID: 919132149155446097, guid: f835d6e9ecc0ecf4598ee27a53130e86,
         type: 3}
       propertyPath: m_Name
@@ -4593,7 +4623,7 @@ MeshCollider:
   serializedVersion: 5
   m_Convex: 1
   m_CookingOptions: 30
-  m_Mesh: {fileID: -5426620262659544672, guid: f835d6e9ecc0ecf4598ee27a53130e86, type: 3}
+  m_Mesh: {fileID: 4300000, guid: b43d171dd21aafc4f90adc6288656efb, type: 2}
 --- !u!54 &4370015171796276208
 Rigidbody:
   m_ObjectHideFlags: 0
@@ -4706,6 +4736,16 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -7511558181221131132, guid: f835d6e9ecc0ecf4598ee27a53130e86,
+        type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: c99bd8d580506af41969f5af736b3e82, type: 2}
+    - target: {fileID: -5754084199372789682, guid: f835d6e9ecc0ecf4598ee27a53130e86,
+        type: 3}
+      propertyPath: m_Mesh
+      value: 
+      objectReference: {fileID: 4300000, guid: b43d171dd21aafc4f90adc6288656efb, type: 2}
     - target: {fileID: 919132149155446097, guid: f835d6e9ecc0ecf4598ee27a53130e86,
         type: 3}
       propertyPath: m_Name
@@ -4751,7 +4791,7 @@ MeshCollider:
   serializedVersion: 5
   m_Convex: 1
   m_CookingOptions: 30
-  m_Mesh: {fileID: -5426620262659544672, guid: f835d6e9ecc0ecf4598ee27a53130e86, type: 3}
+  m_Mesh: {fileID: 4300000, guid: b43d171dd21aafc4f90adc6288656efb, type: 2}
 --- !u!54 &5074890311840350187
 Rigidbody:
   m_ObjectHideFlags: 0
@@ -4864,6 +4904,16 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -7511558181221131132, guid: f835d6e9ecc0ecf4598ee27a53130e86,
+        type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: c99bd8d580506af41969f5af736b3e82, type: 2}
+    - target: {fileID: -5754084199372789682, guid: f835d6e9ecc0ecf4598ee27a53130e86,
+        type: 3}
+      propertyPath: m_Mesh
+      value: 
+      objectReference: {fileID: 4300000, guid: b43d171dd21aafc4f90adc6288656efb, type: 2}
     - target: {fileID: 919132149155446097, guid: f835d6e9ecc0ecf4598ee27a53130e86,
         type: 3}
       propertyPath: m_Name
@@ -4909,7 +4959,7 @@ MeshCollider:
   serializedVersion: 5
   m_Convex: 1
   m_CookingOptions: 30
-  m_Mesh: {fileID: -5426620262659544672, guid: f835d6e9ecc0ecf4598ee27a53130e86, type: 3}
+  m_Mesh: {fileID: 4300000, guid: b43d171dd21aafc4f90adc6288656efb, type: 2}
 --- !u!54 &3248378591622861509
 Rigidbody:
   m_ObjectHideFlags: 0
@@ -5022,6 +5072,16 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -7511558181221131132, guid: f835d6e9ecc0ecf4598ee27a53130e86,
+        type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: c99bd8d580506af41969f5af736b3e82, type: 2}
+    - target: {fileID: -5754084199372789682, guid: f835d6e9ecc0ecf4598ee27a53130e86,
+        type: 3}
+      propertyPath: m_Mesh
+      value: 
+      objectReference: {fileID: 4300000, guid: b43d171dd21aafc4f90adc6288656efb, type: 2}
     - target: {fileID: 919132149155446097, guid: f835d6e9ecc0ecf4598ee27a53130e86,
         type: 3}
       propertyPath: m_Name
@@ -5067,7 +5127,7 @@ MeshCollider:
   serializedVersion: 5
   m_Convex: 1
   m_CookingOptions: 30
-  m_Mesh: {fileID: -5426620262659544672, guid: f835d6e9ecc0ecf4598ee27a53130e86, type: 3}
+  m_Mesh: {fileID: 4300000, guid: b43d171dd21aafc4f90adc6288656efb, type: 2}
 --- !u!54 &1466405512603155523
 Rigidbody:
   m_ObjectHideFlags: 0
@@ -5180,6 +5240,16 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -7511558181221131132, guid: 5fa1702be98f58649b5916fb9fb39810,
+        type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: c99bd8d580506af41969f5af736b3e82, type: 2}
+    - target: {fileID: -5754084199372789682, guid: 5fa1702be98f58649b5916fb9fb39810,
+        type: 3}
+      propertyPath: m_Mesh
+      value: 
+      objectReference: {fileID: 4300000, guid: 4216432093a2b4f45ab89f4c4dee728a, type: 2}
     - target: {fileID: 919132149155446097, guid: 5fa1702be98f58649b5916fb9fb39810,
         type: 3}
       propertyPath: m_Name
@@ -5258,7 +5328,7 @@ MeshCollider:
   serializedVersion: 5
   m_Convex: 1
   m_CookingOptions: 30
-  m_Mesh: {fileID: 7313294198831315161, guid: 5fa1702be98f58649b5916fb9fb39810, type: 3}
+  m_Mesh: {fileID: 4300000, guid: 4216432093a2b4f45ab89f4c4dee728a, type: 2}
 --- !u!4 &4608400234515164508 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 5fa1702be98f58649b5916fb9fb39810,
@@ -5338,6 +5408,16 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -7511558181221131132, guid: f835d6e9ecc0ecf4598ee27a53130e86,
+        type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: c99bd8d580506af41969f5af736b3e82, type: 2}
+    - target: {fileID: -5754084199372789682, guid: f835d6e9ecc0ecf4598ee27a53130e86,
+        type: 3}
+      propertyPath: m_Mesh
+      value: 
+      objectReference: {fileID: 4300000, guid: b43d171dd21aafc4f90adc6288656efb, type: 2}
     - target: {fileID: 919132149155446097, guid: f835d6e9ecc0ecf4598ee27a53130e86,
         type: 3}
       propertyPath: m_Name
@@ -5389,7 +5469,7 @@ MeshCollider:
   serializedVersion: 5
   m_Convex: 1
   m_CookingOptions: 30
-  m_Mesh: {fileID: -5426620262659544672, guid: f835d6e9ecc0ecf4598ee27a53130e86, type: 3}
+  m_Mesh: {fileID: 4300000, guid: b43d171dd21aafc4f90adc6288656efb, type: 2}
 --- !u!54 &54401491400396234
 Rigidbody:
   m_ObjectHideFlags: 0
@@ -5496,6 +5576,16 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -7511558181221131132, guid: f835d6e9ecc0ecf4598ee27a53130e86,
+        type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: c99bd8d580506af41969f5af736b3e82, type: 2}
+    - target: {fileID: -5754084199372789682, guid: f835d6e9ecc0ecf4598ee27a53130e86,
+        type: 3}
+      propertyPath: m_Mesh
+      value: 
+      objectReference: {fileID: 4300000, guid: b43d171dd21aafc4f90adc6288656efb, type: 2}
     - target: {fileID: 919132149155446097, guid: f835d6e9ecc0ecf4598ee27a53130e86,
         type: 3}
       propertyPath: m_Name
@@ -5547,7 +5637,7 @@ MeshCollider:
   serializedVersion: 5
   m_Convex: 1
   m_CookingOptions: 30
-  m_Mesh: {fileID: -5426620262659544672, guid: f835d6e9ecc0ecf4598ee27a53130e86, type: 3}
+  m_Mesh: {fileID: 4300000, guid: b43d171dd21aafc4f90adc6288656efb, type: 2}
 --- !u!54 &7403211788840550947
 Rigidbody:
   m_ObjectHideFlags: 0
@@ -5853,6 +5943,16 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 270
       objectReference: {fileID: 0}
+    - target: {fileID: -7511558181221131132, guid: b5fcfa4ea2a0acd4b831363d58cd19c3,
+        type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: c99bd8d580506af41969f5af736b3e82, type: 2}
+    - target: {fileID: -5754084199372789682, guid: b5fcfa4ea2a0acd4b831363d58cd19c3,
+        type: 3}
+      propertyPath: m_Mesh
+      value: 
+      objectReference: {fileID: 4300000, guid: 92b36881ff3c1c246b3b97f5cafc17fa, type: 2}
     - target: {fileID: 919132149155446097, guid: b5fcfa4ea2a0acd4b831363d58cd19c3,
         type: 3}
       propertyPath: m_Name
@@ -5904,7 +6004,7 @@ MeshCollider:
   serializedVersion: 5
   m_Convex: 1
   m_CookingOptions: 30
-  m_Mesh: {fileID: 2010613056394718026, guid: b5fcfa4ea2a0acd4b831363d58cd19c3, type: 3}
+  m_Mesh: {fileID: 4300000, guid: 92b36881ff3c1c246b3b97f5cafc17fa, type: 2}
 --- !u!54 &2417585883966668877
 Rigidbody:
   m_ObjectHideFlags: 0
@@ -6025,7 +6125,7 @@ PrefabInstance:
         type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
-      objectReference: {fileID: 2100000, guid: 8af14c01fa36af04bafebc4fafd4eeb3, type: 2}
+      objectReference: {fileID: 2100000, guid: f1464c1bf7926604ead43c87a17a9880, type: 2}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -6339,7 +6439,7 @@ PrefabInstance:
         type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
-      objectReference: {fileID: 2100000, guid: 8af14c01fa36af04bafebc4fafd4eeb3, type: 2}
+      objectReference: {fileID: 2100000, guid: f1464c1bf7926604ead43c87a17a9880, type: 2}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -6634,6 +6734,16 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -7511558181221131132, guid: f835d6e9ecc0ecf4598ee27a53130e86,
+        type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: c99bd8d580506af41969f5af736b3e82, type: 2}
+    - target: {fileID: -5754084199372789682, guid: f835d6e9ecc0ecf4598ee27a53130e86,
+        type: 3}
+      propertyPath: m_Mesh
+      value: 
+      objectReference: {fileID: 4300000, guid: b43d171dd21aafc4f90adc6288656efb, type: 2}
     - target: {fileID: 919132149155446097, guid: f835d6e9ecc0ecf4598ee27a53130e86,
         type: 3}
       propertyPath: m_Name
@@ -6691,7 +6801,7 @@ MeshCollider:
   serializedVersion: 5
   m_Convex: 1
   m_CookingOptions: 30
-  m_Mesh: {fileID: -5426620262659544672, guid: f835d6e9ecc0ecf4598ee27a53130e86, type: 3}
+  m_Mesh: {fileID: 4300000, guid: b43d171dd21aafc4f90adc6288656efb, type: 2}
 --- !u!54 &1644030964490375829
 Rigidbody:
   m_ObjectHideFlags: 0
@@ -6792,6 +6902,16 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 270
       objectReference: {fileID: 0}
+    - target: {fileID: -7511558181221131132, guid: b5fcfa4ea2a0acd4b831363d58cd19c3,
+        type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: c99bd8d580506af41969f5af736b3e82, type: 2}
+    - target: {fileID: -5754084199372789682, guid: b5fcfa4ea2a0acd4b831363d58cd19c3,
+        type: 3}
+      propertyPath: m_Mesh
+      value: 
+      objectReference: {fileID: 4300000, guid: 92b36881ff3c1c246b3b97f5cafc17fa, type: 2}
     - target: {fileID: 919132149155446097, guid: b5fcfa4ea2a0acd4b831363d58cd19c3,
         type: 3}
       propertyPath: m_Name
@@ -6849,7 +6969,7 @@ MeshCollider:
   serializedVersion: 5
   m_Convex: 1
   m_CookingOptions: 30
-  m_Mesh: {fileID: 2010613056394718026, guid: b5fcfa4ea2a0acd4b831363d58cd19c3, type: 3}
+  m_Mesh: {fileID: 4300000, guid: 92b36881ff3c1c246b3b97f5cafc17fa, type: 2}
 --- !u!54 &4299057968355600929
 Rigidbody:
   m_ObjectHideFlags: 0

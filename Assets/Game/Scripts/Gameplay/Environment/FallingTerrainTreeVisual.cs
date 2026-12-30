@@ -10,53 +10,33 @@ namespace RAV.Scripts.Gameplay.TerrainTrees
         private const float ImpactRockAngle = 5f;
         private const float FallAngle = 90f;
 
-        public void Begin(Vector3 fallDirection)
+        public void Begin(Vector3 direction, float startTime)
         {
-            Vector3 resolvedDirection = fallDirection;
-            resolvedDirection.y = 0f;
-            if (resolvedDirection.sqrMagnitude <= 0.0001f)
-            {
-                resolvedDirection = transform.forward;
-                resolvedDirection.y = 0f;
-            }
-
-            resolvedDirection.Normalize();
-            DisableColliders();
-            StartCoroutine(FallRoutine(resolvedDirection));
+            StartCoroutine(FallRoutine(TerrainTreeImpactMath.ResolveFallAxis(direction), startTime));
         }
 
-        private IEnumerator FallRoutine(Vector3 fallDirection)
+        private IEnumerator FallRoutine(Vector3 axis, float startTime)
         {
-            Quaternion initialRotation = transform.rotation;
-            Vector3 rotationAxis = TerrainTreeImpactMath.ResolveFallAxis(fallDirection);
-            float elapsed = 0f;
-
-            while (elapsed < FallDuration)
+            Quaternion initial = transform.rotation;
+            while (Time.time - startTime < FallDuration)
             {
-                elapsed += Time.deltaTime;
-                float progress = Mathf.Clamp01(elapsed / FallDuration);
-                float easedProgress = TerrainTreeImpactMath.EvaluateFallProgress(progress);
-                transform.rotation = Quaternion.AngleAxis(
-                    FallAngle * easedProgress,
-                    rotationAxis) * initialRotation;
+                float progress = (Time.time - startTime) / FallDuration;
+                float angle = FallAngle * TerrainTreeImpactMath.EvaluateFallProgress(progress);
+                transform.rotation = Quaternion.AngleAxis(angle, axis) * initial;
                 yield return null;
             }
 
-            float impactElapsed = 0f;
-            while (impactElapsed < ImpactSettleDuration)
+            DisableColliders();
+            float landed = startTime + FallDuration;
+            while (Time.time - landed < ImpactSettleDuration)
             {
-                impactElapsed += Time.deltaTime;
-                float impactProgress = Mathf.Clamp01(impactElapsed / ImpactSettleDuration);
-                float rockAngle = TerrainTreeImpactMath.EvaluateImpactRockAngle(
-                    impactProgress,
-                    ImpactRockAngle);
-                transform.rotation = Quaternion.AngleAxis(
-                    FallAngle + rockAngle,
-                    rotationAxis) * initialRotation;
+                float progress = (Time.time - landed) / ImpactSettleDuration;
+                float rock = TerrainTreeImpactMath.EvaluateImpactRockAngle(progress, ImpactRockAngle);
+                transform.rotation = Quaternion.AngleAxis(FallAngle + rock, axis) * initial;
                 yield return null;
             }
 
-            transform.rotation = Quaternion.AngleAxis(FallAngle, rotationAxis) * initialRotation;
+            transform.rotation = Quaternion.AngleAxis(FallAngle, axis) * initial;
         }
 
         private void DisableColliders()
