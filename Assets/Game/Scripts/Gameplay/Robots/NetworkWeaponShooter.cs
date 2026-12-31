@@ -83,6 +83,9 @@ namespace RAV.Scripts.Gameplay.Robots
         private const int NO_NETWORK_OBJECT_ID = -1;
 
         private int _shotSeq;
+        // Positive IDs are owner predictions. Autopilot can alternate with manual
+        // fire on the same vehicle without sharing a counter across machines.
+        private int _serverShotSeq;
         private float _nextServerDispersionSyncTime;
         private GunCrosshair _crosshair;
         private bool _ownerDispersionInitialized;
@@ -393,14 +396,7 @@ namespace RAV.Scripts.Gameplay.Robots
                     return;
                 }
 
-                int shotId = ++_shotSeq;
-                if (_processedShots.Contains(shotId))
-                {
-                    return;
-                }
-
-                _processedShots.Add(shotId);
-
+                int shotId = --_serverShotSeq;
                 Vector3 startPos = muzzleTransform.position;
                 Vector3 aimPoint = GetShotAimPoint(startPos);
                 uint serverTick = base.TimeManager != null ? base.TimeManager.Tick : 0;
@@ -657,7 +653,7 @@ namespace RAV.Scripts.Gameplay.Robots
                     return;
                 }
 
-                if (sender != base.Owner)
+                if (sender != base.Owner || shotId <= 0)
                 {
                     GameplayRuntimeDiagnostics.Record("shot_request_rejected", "reason", "owner_mismatch", "shot_id", shotId);
                     return;
@@ -1401,10 +1397,10 @@ namespace RAV.Scripts.Gameplay.Robots
             }
         }
 
-        [ObserversRpc(ExcludeOwner = true)]
+        [ObserversRpc]
         private void FireObserversRpc(int shotId, Vector3 startPos, Vector3 targetPoint)
         {
-            if (IsOwner)
+            if (IsOwner && shotId > 0)
             {
                 return;
             }
@@ -1413,7 +1409,7 @@ namespace RAV.Scripts.Gameplay.Robots
             SoundCaller.PlayCannon(
                 AudioEventSelector.GetShotEvent(vehicleRoot),
                 startPos,
-                vehicleRoot?.RuntimeStats?.Code, local: false);
+                vehicleRoot?.RuntimeStats?.Code, local: IsOwner);
             vehicleRoot.gunRecoilController?.PlayRecoil();
 
             bool hasBufferedResolution = _observedResolvedShots.TryGetValue(
@@ -1580,7 +1576,7 @@ namespace RAV.Scripts.Gameplay.Robots
             _predictedProjectiles.Remove(shotId);
         }
 
-        [ObserversRpc(ExcludeOwner = true)]
+        [ObserversRpc]
         private void ResolveObserversProjectileTargetRpc(
             int shotId,
             Vector3 impactPoint,
@@ -1589,6 +1585,7 @@ namespace RAV.Scripts.Gameplay.Robots
             bool hit,
             ImpactAudioCode impactAudio)
         {
+            if (IsOwner && shotId > 0) return;
             // Audio belongs to the confirmed impact. Visuals can arrive later or be pooled.
             if (hit)
             {

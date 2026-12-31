@@ -73,7 +73,7 @@ namespace RAV.Scripts.UI.Loading
                 return;
             }
 
-            rectTransform.Rotate(0f, 0f, -rotationSpeed * Time.deltaTime);
+            rectTransform.Rotate(0f, 0f, -rotationSpeed * Time.unscaledDeltaTime);
             rectTransform.localScale = _initialScale;
             UpdateStatusText();
         }

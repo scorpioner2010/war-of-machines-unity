@@ -166,7 +166,7 @@ namespace RAV.Scripts.Gameplay.Robots
         
         private void ShowFloatingText(float dmg)
         {
-            if (!ShouldDisplayRoot() || floatingTextPrefab == null)
+            if (dmg <= 0f || !ShouldDisplayRoot() || floatingTextPrefab == null)
             {
                 return;
             }
@@ -179,7 +179,9 @@ namespace RAV.Scripts.Gameplay.Robots
                 floatingTextPoolMaxInactive);
             if (floatingText != null)
             {
-                floatingText.SetDamage(Mathf.RoundToInt(dmg), GetHpColor());
+                Color team = GetHpColor();
+                Color tint = team.b > team.r ? new Color(.48f, .84f, 1f) : new Color(1f, .5f, .32f);
+                floatingText.SetDamage(Mathf.Max(1, Mathf.RoundToInt(dmg)), Color.Lerp(team, tint, .85f));
             }
         }
 
@@ -478,7 +480,14 @@ namespace RAV.Scripts.Gameplay.Robots
 
         private void ApplyRootVisibility()
         {
-            gameObject.SetActive(ShouldDisplayRoot());
+            bool visible = ShouldDisplayRoot();
+            if (!visible && gameObject.activeSelf)
+            {
+                // Deactivated labels would otherwise resume stale hits on re-spot.
+                for (int i = transform.childCount - 1; i >= 0; i--)
+                    if (transform.GetChild(i).TryGetComponent(out FloatingDamageText hit)) hit.Cancel();
+            }
+            gameObject.SetActive(visible);
         }
 
         private bool ShouldDisplayRoot()

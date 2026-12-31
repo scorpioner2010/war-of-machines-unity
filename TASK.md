@@ -9202,3 +9202,51 @@ slipCheck 5/5 passed incl. all 4. Mean forward stance longitudinal drift 0.034-0
 EditMode 40/40. Temporary files removed. Final uninstrumented PlayMode checks. 2026-12-31T03:03:04
 
 ## COMPLETED Walker stance slip. WalkerAnimationController, four Nova prefab cycle/smoothing settings, VehicleStanceEditModeTests and robot-control.md. slipEdit 40/40, slipMap 7/7, instrumented slipCheck 5/5, diff check clean. Mean longitudinal sole excursion during support phase .04-.455 over 98m Map forward trip 1.477-1.504m to 0.034-0.046m. At bank z452-458 solved sole still transiently shifts up to 0.509m despite fixed target. No manual multiplayer test. End of entry. 2026-12-31T03:04:25
+
+## IN_PROGRESS Visual polish. Audit game UI and gameplay for small visual bugs, prioritize readable animated damage and check regressions with Unity and captures. 2026-12-31T09:33:17
+
+Unity uiBase EditMode UI regression and visual checks. 2026-12-31T09:33:43
+
+Unity hudBefore EditMode UI regression and visual checks. 2026-12-31T09:36:05
+
+Unity hudOld EditMode UI regression and visual checks. 2026-12-31T09:37:22
+
+Unity hudBaseline EditMode UI regression and visual checks. 2026-12-31T09:38:25
+
+Unity hudNew EditMode UI regression and visual checks. 2026-12-31T09:39:40
+
+Unity hudView EditMode UI regression and visual checks. 2026-12-31T09:40:19
+
+IN_PROGRESS added scope: ~2000 web-sourced bot aliases, random per battle, unique with human names, server authoritative. UI baseline 46 passed, preview caught overlaps, first compile nextIsDead corrected. 2026-12-31T09:40:55
+
+Unity uiAlias EditMode UI regression and visual checks. 2026-12-31T09:43:53
+
+Unity uiRoom EditMode UI regression and visual checks. 2026-12-31T09:45:29
+
+Unity uiLive PlayMode UI regression and visual checks. 2026-12-31T09:46:14
+
+Unity uiRepeat PlayMode UI regression and visual checks. 2026-12-31T09:48:01
+
+IN_PROGRESS added wreck textures and two-second burn. Bot alias tests passed 20 slots and pool exhaustion. HUD preview and Edit 52/52. Play 15/16 Map visibility test mismatch, diagnostic rerun. 2026-12-31T09:49:01
+
+IN_PROGRESS polish projectile impact particles using death explosion as reference, compare in Unity. 2026-12-31T09:50:10
+
+IN_PROGRESS local autopilot missing projectile and muzzle fx, preserve manual prediction and scope. Visibility rerun 16/16 only diagnostic context changed, restore. 2026-12-31T09:51:03
+
+Unity fxBase EditMode UI regression and visual checks. 2026-12-31T09:52:49
+
+Unity fxPrep EditMode UI regression and visual checks. 2026-12-31T09:54:27
+
+Unity fxAfter EditMode UI regression and visual checks. 2026-12-31T09:55:08
+
+Unity combat1 PlayMode UI regression and visual checks. 2026-12-31T09:55:58
+
+IN_PROGRESS improve wreck fire. Combat1 3/3, owner tracer + 89 live particles, burn images confirm. Texture and particle previews generated; tune sparks, flame and smoke. 2026-12-31T09:57:30
+
+Unity fireInit EditMode UI regression and visual checks. 2026-12-31T10:01:36
+
+Unity fxFinal EditMode UI regression and visual checks. 2026-12-31T10:02:24
+
+Unity combatFinal PlayMode UI regression and visual checks. 2026-12-31T10:03:02
+
+COMPLETED HUD damage, 2000 match aliases, wreck surface transition and flame, impacts and owned autopilot shot replication. StrideQA fxFinal 52/52 EditMode, combatFinal 25/25 PlayMode including eight vehicles and sideways aim, 89 live muzzle particles. Removed temporary generators. Earlier visibility assertion failed once then passed on repeat, not confirmed fixed. Existing convex hull and fence collider warnings. No standalone build, dedicated remote verification or GPU profiling. End of entry. 2026-12-31T10:05:08

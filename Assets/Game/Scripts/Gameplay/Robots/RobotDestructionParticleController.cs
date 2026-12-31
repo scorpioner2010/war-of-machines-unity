@@ -107,12 +107,17 @@ namespace RAV.Scripts.Gameplay.Robots
             }
 
             GameObject mandatoryPart = null;
+            float largestArea = -1f;
             for (int i = 0; i < detachedParts.Count; i++)
             {
                 if (detachedParts[i] != null)
                 {
-                    mandatoryPart = detachedParts[i];
-                    break;
+                    var part = detachedParts[i];
+                    Vector3 size = part.TryGetComponent<Renderer>(out var mesh) ? mesh.bounds.size : Vector3.zero;
+                    float area = size.x * size.z;
+                    if (area <= largestArea) continue;
+                    largestArea = area;
+                    mandatoryPart = part;
                 }
             }
 
@@ -153,7 +158,9 @@ namespace RAV.Scripts.Gameplay.Robots
             GameObject fire = Instantiate(partFirePrefab);
             Transform fireTransform = fire.transform;
             fireTransform.SetParent(part.transform, true);
-            fireTransform.SetPositionAndRotation(partCenter, part.transform.rotation);
+            if (part.TryGetComponent<Renderer>(out var hull))
+                partCenter += Vector3.up * Mathf.Min(hull.bounds.extents.y * .7f, 1.2f);
+            fireTransform.SetPositionAndRotation(partCenter, partFirePrefab.transform.rotation);
             SetWorldScale(fireTransform, partFirePrefab.transform.localScale);
             Destroy(fire, Mathf.Max(0.1f, partFireLifetime));
         }

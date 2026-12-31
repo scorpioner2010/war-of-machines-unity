@@ -85,9 +85,10 @@ namespace RAV.Scripts.UI.HUD
             _maxHealth = nextMaxHealth;
             _aliveHealthColor = healthColor;
 
-            if (_currentHealth <= 0f)
+            if (_isDead != nextIsDead)
             {
-                _isDead = true;
+                _isDead = nextIsDead;
+                ApplyVisualState();
             }
 
             ApplyHealth();
@@ -216,7 +217,7 @@ namespace RAV.Scripts.UI.HUD
             }
 
             float current = _isDead ? 0f : Mathf.Clamp(_currentHealth, 0f, _maxHealth);
-            int currentRounded = Mathf.RoundToInt(current);
+            int currentRounded = RAV.Scripts.Gameplay.Robots.HealthBarUI.DisplayHp(current);
             int maxRounded = Mathf.RoundToInt(Mathf.Max(1f, _maxHealth));
             if (_appliedHpCurrentRounded == currentRounded && _appliedHpMaxRounded == maxRounded)
             {

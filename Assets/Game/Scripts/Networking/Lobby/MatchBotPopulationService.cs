@@ -31,7 +31,11 @@ namespace RAV.Scripts.Networking.Lobby
 
             Shuffle(vehicleCodes);
             int botMmr = ServerSettings.GetBotMmr();
-            string botNamePrefix = ServerSettings.GetBotNamePrefix();
+            var used = new HashSet<string>(System.StringComparer.OrdinalIgnoreCase);
+            foreach (Player member in room.players)
+                if (member != null && !string.IsNullOrWhiteSpace(member.loginName))
+                    used.Add(member.loginName.Trim());
+            string[] names = GetBotNames();
 
             for (int i = 0; i < botsToAdd; i++)
             {
@@ -42,7 +46,7 @@ namespace RAV.Scripts.Networking.Lobby
 
                 Player bot = new Player
                 {
-                    loginName = BuildBotName(room, botNamePrefix),
+                    loginName = BuildBotName(names, used),
                     Connection = null,
                     token = string.Empty,
                     userId = 0,
@@ -113,26 +117,35 @@ namespace RAV.Scripts.Networking.Lobby
             }
         }
 
-        private static string BuildBotName(ServerRoom room, string botNamePrefix)
+        private static string[] _botNames;
+
+        private static string[] GetBotNames()
         {
-            if (string.IsNullOrEmpty(botNamePrefix))
-            {
-                botNamePrefix = "Bot ";
-            }
+            if (_botNames != null) return _botNames;
+            TextAsset file = UnityEngine.Resources.Load<TextAsset>("RavBotNames");
+            _botNames = file ? file.text.Split(new[] { '\r', '\n' }, System.StringSplitOptions.RemoveEmptyEntries)
+                : System.Array.Empty<string>();
+            return _botNames;
+        }
 
-            int index = 1;
-            while (index < 10000)
+        private static string BuildBotName(string[] names, HashSet<string> used)
+        {
+            if (names.Length > 0)
             {
-                string candidate = botNamePrefix + index;
-                if (room.GetPlayerByName(candidate) == null)
+                int start = Random.Range(0, names.Length);
+                for (int i = 0; i < names.Length; i++)
                 {
-                    return candidate;
+                    string name = names[(start + i) % names.Length].Trim();
+                    if (name.Length > 0 && used.Add(name)) return name;
                 }
-
-                index++;
             }
 
-            return botNamePrefix + Random.Range(10000, 99999);
+            string prefix = ServerSettings.GetBotNamePrefix();
+            for (int i = 1; ; i++)
+            {
+                string fallback = prefix + i;
+                if (used.Add(fallback)) return fallback;
+            }
         }
     }
 }

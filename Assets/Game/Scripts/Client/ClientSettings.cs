@@ -266,11 +266,11 @@ namespace RAV.Scripts.Client
         [Tooltip("Threshold below which HUD speed immediately becomes zero.")]
         public float speedHudStopSnapThreshold = 0.05f;
         [Tooltip("Duration of the floating damage-text animation.")]
-        public float floatingDamageTextDuration = 0.8f;
-        [Tooltip("Distance in meters that floating damage text rises.")]
+        public float floatingDamageTextDuration = 1.1f;
+        [Tooltip("Rise in units of 50 scaled nameplate pixels.")]
         public float floatingDamageTextMoveUp = 1.5f;
         [Tooltip("Final scale of floating damage text.")]
-        public float floatingDamageTextEndScale = 1.3f;
+        public float floatingDamageTextEndScale = 1.05f;
         [Tooltip("Duration of the sniper overlay fade animation.")]
         public float sniperScopeOverlayFadeDuration = 0.18f;
 

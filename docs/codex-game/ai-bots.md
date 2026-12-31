@@ -208,3 +208,18 @@ BotCombatTacticSelector owns engagement spacing and close manoeuvres. BotCombatE
 
 - BotNavigator owns current travel intent. BotCombatTacticSelector and BotFiringPositionSearch evaluate already claimed approaches and verified fire lanes per team and room. BotTrafficPlanner handles local vehicle clearance.
 - BotNavigator invalidates routes through new WreckObstacle footprints. WaypointAStarPathfinder excludes those edges for the moving chassis radius in its Map scene. Ordinary local Obstacle sweeps handle corners and shortcuts.
+
+## Match nicknames
+
+MatchBotPopulationService assigns aliases once on the server before room insertion. Assets/Resources/RavBotNames.txt contains 2,000 generated handles using selected words from https://github.com/andreasonny83/unique-names-generator v4.7.1 (names, colors and animals) plus original combinations. The numbered prefix remains a fallback and a test scene option. The isBot flag and user IDs stay unchanged.
+
+MIT License
+
+Copyright (c) 2018-2022 AndreaSonny <andreasonny83@gmail.com> (https://github.com/andreasonny83)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+Player autopilot shots use the server-initiated ID range. The owning client must render these shots too. See weapons-damage.md.

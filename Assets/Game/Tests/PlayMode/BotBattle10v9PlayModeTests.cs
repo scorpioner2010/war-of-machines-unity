@@ -301,7 +301,16 @@ namespace RAV.Tests.PlayMode
                 solidRoot.GetComponent("MechanicalWreck"), 3f, "Death event not presented");
             yield return new WaitForSeconds(.22f);
             CaptureWreck(shot, "fall", origin);
-            yield return new WaitForSeconds(1.7f);
+            var wreckBody = (Component)UnityEngine.Object.FindFirstObjectByType(wreckType);
+            var burnt = Array.Find(wreckBody.GetComponentsInChildren<MeshRenderer>(),
+                m => m.sharedMaterial && m.sharedMaterial.HasProperty("_Burn"));
+            Assert.IsNotNull(burnt, "Wreck armor material missing");
+            Assert.That(burnt.sharedMaterial.GetFloat("_Burn"), Is.InRange(0.01f, .65f));
+            yield return new WaitForSeconds(.78f);
+            CaptureWreck(shot, "scorch", origin);
+            Assert.That(burnt.sharedMaterial.GetFloat("_Burn"), Is.InRange(.4f, .95f));
+            yield return new WaitForSeconds(1.12f);
+            Assert.AreEqual(1f, burnt.sharedMaterial.GetFloat("_Burn"));
             Assert.AreEqual(1, CountWrecks());
             var wreck = (Component)UnityEngine.Object.FindFirstObjectByType(wreckType);
             Assert.AreEqual(scene, wreck.gameObject.scene);
@@ -784,7 +793,11 @@ namespace RAV.Tests.PlayMode
                     yield return null;
                 }
                 Debug.Log($"Scope drive {origin} -> {mover.position} grounded={capsule.isGrounded}");
-                Fire();
+                Assert.IsTrue(GetBoolProperty(shooter, "IsOwner"));
+                shooter.GetType().GetMethod("ServerFireAuthoritative").Invoke(shooter, null);
+                yield return WaitUntil(() => Flash() != null, 1f, "No owner autopilot muzzle flash");
+                var observed = GetPrivateField<System.Collections.IDictionary>(shooter, "_observedProjectiles");
+                Assert.IsTrue(observed.Contains(-1), "No server-originated owner tracer");
                 var fx = Flash();
                 Assert.IsNotNull(fx);
                 CheckPose(fx);

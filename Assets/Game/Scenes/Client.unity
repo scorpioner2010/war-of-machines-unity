@@ -63132,9 +63132,9 @@ MonoBehaviour:
     speedHudSampleInterval: 0.12
     speedHudSmoothRate: 8
     speedHudStopSnapThreshold: 0.05
-    floatingDamageTextDuration: 4
-    floatingDamageTextMoveUp: 2
-    floatingDamageTextEndScale: 1.5
+    floatingDamageTextDuration: 1.1
+    floatingDamageTextMoveUp: 1.5
+    floatingDamageTextEndScale: 1.05
     sniperScopeOverlayFadeDuration: 0.5
     treeArrowShaftThickness: 5
     treeArrowColor: {r: 0.796078, g: 0.611765, b: 0.337255, a: 1}

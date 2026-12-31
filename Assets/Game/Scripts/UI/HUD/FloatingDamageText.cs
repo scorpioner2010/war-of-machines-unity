@@ -21,6 +21,40 @@ namespace RAV.Scripts.UI.HUD
         private float _moveUp;
         private float _endScale;
         private Vector3 _startPosition;
+        private int _lane;
+
+        private void OnDestroy()
+        {
+            Owners.Remove(GetInstanceID());
+        }
+
+        // Keep simultaneous hits on this nameplate apart. Recycle the oldest at capacity.
+        private void ClaimLane()
+        {
+            _lane = 0;
+            Transform parent = transform.parent;
+            if (!parent) return;
+            int occupied = 0;
+            FloatingDamageText oldest = null;
+            for (int i = 0; i < parent.childCount; i++)
+            {
+                if (!parent.GetChild(i).TryGetComponent(out FloatingDamageText other) ||
+                    other == this || !other._playing) continue;
+                occupied |= 1 << other._lane;
+                if (!oldest || other._elapsed > oldest._elapsed) oldest = other;
+            }
+            while ((occupied & (1 << _lane)) != 0) _lane++;
+            if (_lane >= 3 && oldest)
+            {
+                _lane = oldest._lane;
+                oldest.ReleaseOrDestroy();
+            }
+        }
+
+        internal void Cancel()
+        {
+            if (_playing) ReleaseOrDestroy();
+        }
         private Color _visibleColor = Color.white;
         private bool _playing;
 
@@ -102,40 +136,41 @@ namespace RAV.Scripts.UI.HUD
 
         private void LateUpdate()
         {
-            if (_camera != null)
-            {
-                if (_cameraTransform == null)
-                {
-                    _cameraTransform = _camera.transform;
-                }
-
-                transform.forward = _cameraTransform.forward;
-            }
-
-            if (!_playing)
-            {
-                return;
-            }
-
+            if (!_playing) return;
             _elapsed += Time.deltaTime;
-            float t = _duration > 0.0001f ? Mathf.Clamp01(_elapsed / _duration) : 1f;
-            float eased = 1f - (1f - t) * (1f - t);
-
-            transform.position = _startPosition + Vector3.up * (_moveUp * eased);
-            float scale = Mathf.Lerp(1f, _endScale, eased);
-            transform.localScale = new Vector3(scale, scale, scale);
-
-            if (text != null)
-            {
-                Color color = _visibleColor;
-                color.a = 1f - t;
-                text.color = color;
-            }
-
+            float t = Mathf.Clamp01(_elapsed / _duration);
+            Draw(t);
             if (t >= 1f)
             {
                 ReleaseOrDestroy();
             }
+        }
+
+        private void Draw(float t)
+        {
+            // Use canvas coordinates so turning, driving and zooming cannot drag
+            // numbers through the HP bar. Limit apparent glyph size at both extremes.
+            float size = 1f;
+            Transform parent = transform.parent;
+            if (_camera && parent && text)
+            {
+                float depth = Vector3.Dot(parent.position - _cameraTransform.position, _cameraTransform.forward);
+                float halfHeight = _camera.orthographic ? _camera.orthographicSize :
+                    Mathf.Max(.01f, depth) * Mathf.Tan(_camera.fieldOfView * Mathf.Deg2Rad * .5f);
+                float em = text.fontSize * Mathf.Abs(parent.lossyScale.y) / Mathf.Max(.001f, 2f * halfHeight);
+                float minEm = Mathf.Max(.022f, 19f / Mathf.Max(1, _camera.pixelHeight));
+                size = Mathf.Clamp(Mathf.Clamp(em, minEm, Mathf.Max(.037f, minEm * 1.5f)) / Mathf.Max(.00001f, em), .05f, 4f);
+            }
+
+            float rise = t * (2f - t);
+            float pop = t < .12f ? Mathf.SmoothStep(.82f, 1.12f, t / .12f)
+                : Mathf.SmoothStep(1.12f, 1f, (t - .12f) / .22f);
+            float scale = size * pop * Mathf.Lerp(1f, _endScale, rise);
+            float x = _lane == 0 ? 0f : (_lane == 1 ? 1f : -1f) * (173f + 16f * rise);
+            transform.localPosition = _startPosition + new Vector3(x * size,
+                25f + size * (42f + _moveUp * 50f * rise), 0f);
+            transform.localScale = Vector3.one * scale;
+            if (text) text.alpha = 1f - Mathf.SmoothStep(0f, 1f, (t - .58f) / .42f);
         }
 
         internal void PrepareForPoolRelease()
@@ -161,7 +196,9 @@ namespace RAV.Scripts.UI.HUD
             _moveUp = settings.floatingDamageTextMoveUp;
             _endScale = Mathf.Max(0.01f, settings.floatingDamageTextEndScale);
             _elapsed = 0f;
-            _startPosition = transform.position;
+            ClaimLane();
+            _startPosition = transform.localPosition;
+            transform.localRotation = Quaternion.identity;
             transform.localScale = Vector3.one;
 
             if (text != null)
@@ -172,6 +209,7 @@ namespace RAV.Scripts.UI.HUD
             }
 
             _playing = true;
+            Draw(0f);
         }
 
         private void ReleaseOrDestroy()
@@ -194,6 +232,7 @@ namespace RAV.Scripts.UI.HUD
                 return false;
             }
 
+            instance._playing = false;
             if (pool.Inactive.Count >= pool.MaxInactive)
             {
                 Owners.Remove(instance.GetInstanceID());

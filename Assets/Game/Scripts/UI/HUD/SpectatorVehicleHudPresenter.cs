@@ -159,7 +159,7 @@ namespace RAV.Scripts.UI.HUD
             _healthBar.SetVehicleIcon(_displayTarget);
             if (_healthBar.label != null)
             {
-                int current = _displayHealth != null ? Mathf.RoundToInt(_displayHealth.Current) : 0;
+                int current = _displayHealth != null ? HealthBarUI.DisplayHp(_displayHealth.Current) : 0;
                 int max = _displayHealth != null ? Mathf.RoundToInt(_displayHealth.MaxHealth) : 0;
                 if (_lastHealthLabel != _healthBar.label
                     || _lastHealthLabelCurrent != current

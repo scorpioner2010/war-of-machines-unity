@@ -171,3 +171,8 @@ Rules when editing weapons:
 - Do not create projectiles or impact FX with unmanaged runtime allocations if existing pools can be used.
 - Preserve FishNet ownership rules for owner RPC fire requests.
 - If bot fire behavior changes, update `ai-bots.md` too.
+
+## Shot and wreck presentation
+NetworkWeaponShooter uses positive IDs for owner-predicted shots and negative IDs for server-initiated shots. Fire and target resolution go to all observers. The owner skips only positive IDs to avoid duplicate effects during manual control. Never accept nonpositive IDs from client requests. Deploy matching client and server builds.
+
+MechanicalWreck applies RavWreckFinish for a two-second transition over the original armor maps. PartFire orients its cone using the prefab rotation and uses WreckFlame with the shared scorch noise. The 3D effects are presentation only. Check MapScopeHidesBarrelAndShotFollowsMovingMuzzle and the wreck cases in BotBattle10v9PlayModeTests.

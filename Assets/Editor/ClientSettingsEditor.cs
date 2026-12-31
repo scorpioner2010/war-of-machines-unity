@@ -249,7 +249,7 @@ namespace Toras.Editor
                 ["gameplayRuntime.floatingDamageTextDuration"] =
                     "Тривалість анімації плаваючого тексту шкоди. Наприклад: 0.8 швидко прибирає число після влучання.",
                 ["gameplayRuntime.floatingDamageTextMoveUp"] =
-                    "Висота підйому плаваючого тексту шкоди у світових метрах. Наприклад: 1.5 підіймає число над точкою появи на півтора метра.",
+                    "Висота підйому числа шкоди. Одиниця відповідає 50 точкам панелі з урахуванням масштабу тексту.",
                 ["gameplayRuntime.floatingDamageTextEndScale"] =
                     "Фінальний множник масштабу плаваючого тексту шкоди. Наприклад: 1.3 трохи збільшує число до кінця анімації.",
                 ["gameplayRuntime.sniperScopeOverlayFadeDuration"] =

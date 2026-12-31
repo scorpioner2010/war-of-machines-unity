@@ -127,6 +127,7 @@ namespace RAV.Scripts.Gameplay.Robots
                         legs, part.renderer.transform);
             }
 
+            var finish = Resources.Load<Material>("RavWreckFinish");
             var fireParts = new List<GameObject>();
             var centers = new List<Vector3>();
             void Shell(Renderer live, Mesh mesh, bool baked = false)
@@ -141,7 +142,11 @@ namespace RAV.Scripts.Gameplay.Robots
                 }
                 node.gameObject.AddComponent<MeshFilter>().sharedMesh = mesh;
                 var shell = node.gameObject.AddComponent<MeshRenderer>();
-                shell.sharedMaterials = live.sharedMaterials;
+                var materials = live.sharedMaterials;
+                if (finish && finish.shader.isSupported)
+                    for (int i = 0; i < materials.Length; i++)
+                        materials[i] = WreckMaterial(materials[i], finish);
+                shell.sharedMaterials = materials;
                 shell.renderingLayerMask = live.renderingLayerMask;
                 live.forceRenderingOff = true;
                 fireParts.Add(node.gameObject);
@@ -190,6 +195,7 @@ namespace RAV.Scripts.Gameplay.Robots
             clearance.MeasureSockets();
             RecordFall(clearance);
             Place(default);
+            if (_finishes.Count > 0) StartCoroutine(Scorch());
             if (showBurst && effects) effects.PlayDestruction(_turretStart, fireParts, centers);
         }
 
@@ -335,8 +341,39 @@ namespace RAV.Scripts.Gameplay.Robots
             _gun.rotation = _gunRotation * Quaternion.AngleAxis(frame.Angle, Vector3.right);
         }
 
+        // Only the wreck owns these copies. All parts using one armor atlas share
+        // a single transition, independent of other vehicles and the hinge solver.
+        private readonly Dictionary<Material, Material> _finishes = new();
+        private static readonly int Burn = Shader.PropertyToID("_Burn");
+
+        private Material WreckMaterial(Material live, Material template)
+        {
+            if (!live || !live.HasProperty("_BaseMap") || live.renderQueue > 2500) return live;
+            if (_finishes.TryGetValue(live, out var copy)) return copy;
+            copy = new Material(template);
+            copy.CopyMatchingPropertiesFromMaterial(live);
+            copy.SetFloat(Burn, 0f);
+            _finishes.Add(live, copy);
+            return copy;
+        }
+
+        private System.Collections.IEnumerator Scorch()
+        {
+            // MechanicalWreck disables Update once the pose settles. The coroutine
+            // finishes the remaining fraction of the two-second transition.
+            float start = Time.time;
+            while (true)
+            {
+                float progress = Mathf.Clamp01((Time.time - start) / 2f);
+                foreach (var finish in _finishes.Values) finish.SetFloat(Burn, progress);
+                if (progress >= 1f) yield break;
+                yield return null;
+            }
+        }
+
         private void OnDestroy()
         {
+            foreach (var finish in _finishes.Values) if (finish) Destroy(finish);
             foreach (var mesh in _bakedTracks) if (mesh) Destroy(mesh);
         }
     }

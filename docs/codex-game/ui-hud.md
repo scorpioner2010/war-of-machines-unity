@@ -14,7 +14,7 @@ Current owner scripts:
   - Consumes `VehicleRuntimeStats` and displays the robot name, falling back to its code and then prefab instance name until stats arrive.
   - Uses the same map/spotting visibility result as the vehicle model: the name and HP disappear when the robot disappears from the map.
   - While the robot remains present in the map visibility snapshot, overlay materials keep its name and HP visible through walls.
-  - Floating damage text uses the same relation color as the world HP bar: `alliedHpColor` for allies and `enemyHpColor` for enemies; pooled text resets that color at the start of each animation.
+  - VehicleHUD brightens team colors for damage, cancels hidden hits and keeps the local HUD separate. FloatingDamageText owns three simultaneous lanes per nameplate, apparent size, lift, fade and pooling. HealthBarUI.DisplayHp rounds positive fractions to at least one across the HUD, roster and spectator view.
   - Never displays the world vehicle name, HP bar, or floating damage text for the locally owned gameplay vehicle; the owner uses the screen-space HUD health display instead.
   - Never displays the world vehicle name or HP bar for a main-menu robot preview. `VehicleRoot.Init(true)` refreshes this gate after assigning the menu context.
   - `SetWorldCanvasHidden(true)` suppresses the selected robot's world-space name/HP canvas during death spectating, so its HP is presented only by the screen-space gameplay HUD; `CameraController` clears it when the target changes or is destroyed.

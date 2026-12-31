@@ -881,7 +881,7 @@ namespace RAV.Scripts.Server
         public string defaultBotVehicleCode = "ia_l1_starter";
         [Tooltip("MMR assigned to server bots when creating a match.")]
         public int botMmr = 1000;
-        [Tooltip("Name prefix for server bots in a match.")]
+        [Tooltip("Prefix for test bots and fallback names when the nickname list is unavailable or exhausted.")]
         public string botNamePrefix = "Bot ";
         [Tooltip("Bot behavior settings while moving around the map.")]
         public BotWanderSettings botWander = new BotWanderSettings();

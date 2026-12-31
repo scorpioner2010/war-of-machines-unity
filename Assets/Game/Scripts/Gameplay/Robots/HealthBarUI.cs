@@ -6,6 +6,8 @@ namespace RAV.Scripts.Gameplay.Robots
 {
     public class HealthBarUI : MonoBehaviour, IVehicleRootAware, IVehicleInitializable
     {
+        public static int DisplayHp(float hp) => hp > 0f ? Mathf.Max(1, Mathf.RoundToInt(hp)) : 0;
+
         public VehicleRoot vehicleRoot;
 
         private float _display01;
@@ -150,7 +152,7 @@ namespace RAV.Scripts.Gameplay.Robots
                 return;
             }
 
-            int cur = Mathf.RoundToInt(_displayHealth.Current);
+            int cur = DisplayHp(_displayHealth.Current);
             int max = Mathf.RoundToInt(_displayHealth.MaxHealth);
             if (_lastLabelCurrent == cur && _lastLabelMax == max)
             {
