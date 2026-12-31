@@ -21,7 +21,43 @@ public sealed class VehicleStanceEditModeTests
     [TestCase("NovaSyndicate/NV_L1_Starter/N-16 Whitecap")]
     [TestCase("NovaSyndicate/NV_L2_Guardian/ARGUS-7B")]
     [TestCase("NovaSyndicate/NV_L2_Colossus/Cormorant 8C")]
-    public void OneLegSupportsTheFullSwingAcrossWalkAndPivot(string prefab)
+    public void SupportCancelsTravelErrorAndReleasesBeforePeakLift(string prefab)
+    {
+        var root = Spawn(prefab);
+        try
+        {
+            var gait = root.walkerAnimationController;
+            var type = gait.GetType();
+            type.GetField("_currentWalkWeight", Hidden).SetValue(gait, 1f);
+            var stabilize = type.GetMethod("StabilizeSupport", Hidden);
+            foreach (var foot in new[] { gait.leftFoot, gait.rightFoot })
+            {
+                foot.parent = foot.transform.parent;
+                var forward = Vector3.ProjectOnPlane(foot.parent.forward, Vector3.up).normalized;
+                float stride = foot.parent.TransformVector(Vector3.forward * gait.stepDistance).magnitude;
+                Vector3 Sample(Vector3 pos, float phase) =>
+                    (Vector3)stabilize.Invoke(gait, new object[] { foot, pos, phase });
+                foreach (bool advancing in new[] { true, false })
+                {
+                    type.GetField("_forwardStep", Hidden).SetValue(gait, advancing);
+                    var start = foot.transform.position;
+                    var drift = forward * (stride * (advancing ? .1f : -.1f));
+                    Sample(start, advancing ? .01f : .49f);
+                    var supported = Sample(start + drift + Vector3.up, .25f);
+                    Assert.Less(Vector3.Distance(start + Vector3.up, supported), .001f);
+                    var raised = start + drift + Vector3.up * 2;
+                    Assert.Less(Vector3.Distance(raised, Sample(raised, .75f)), .001f);
+                }
+            }
+        }
+        finally { Object.DestroyImmediate(root.gameObject); }
+    }
+
+    [TestCase(Scout)]
+    [TestCase("NovaSyndicate/NV_L1_Starter/N-16 Whitecap")]
+    [TestCase("NovaSyndicate/NV_L2_Guardian/ARGUS-7B")]
+    [TestCase("NovaSyndicate/NV_L2_Colossus/Cormorant 8C")]
+    public void WalkAndReverseUseTheAuthoredStepAndOppositeSupport(string prefab)
     {
         var root = Spawn(prefab);
         try
@@ -31,26 +67,28 @@ public sealed class VehicleStanceEditModeTests
             var type = gait.GetType();
             var sample = type.GetMethod("ComputeWalkOffset", Hidden);
             Vector3 Offset(float phase) => (Vector3)sample.Invoke(gait, new object[] { phase, settings });
-            foreach (float walk in new[] { 1f, .5f, 0f })
+            float height = gait.stepHeight * settings.leggedStepHeightMultiplier;
+            float distance = gait.stepDistance * settings.leggedStepDistanceMultiplier;
+            Assert.That(height, Is.GreaterThan(0f));
+            Assert.That(Offset(.75f).y, Is.EqualTo(height).Within(.001f));
+            Assert.That(Offset(0f).z, Is.EqualTo(distance * .5f).Within(.001f));
+            Assert.That(Offset(.5f).z, Is.EqualTo(-distance * .5f).Within(.001f));
+            for (int i = -100; i <= 100; i++)
             {
-                type.GetField("_currentWalkWeight", Hidden).SetValue(gait, walk);
-                type.GetField("_currentTurnWeight", Hidden).SetValue(gait, 1f - walk);
-                float height = Mathf.Lerp(gait.turnLiftHeight, gait.stepHeight * settings.leggedStepHeightMultiplier, walk);
-                Assert.That(height, Is.GreaterThan(0f));
-                Assert.That(Offset(.75f).y, Is.EqualTo(height).Within(.001f));
-                for (int i = 0; i < 100; i++)
-                {
-                    float phase = i / 100f;
-                    Vector3 a = Offset(phase);
-                    Vector3 b = Offset((phase + .5f) % 1f);
-                    Assert.That(Mathf.Min(a.y, b.y), Is.EqualTo(0f).Within(.001f));
-                    Assert.That(Mathf.Max(a.y, b.y), Is.InRange(0f, height + .001f));
-                }
+                float phase = Mathf.Repeat(i / 100f, 1f);
+                Vector3 a = Offset(phase);
+                Vector3 b = Offset((phase + .5f) % 1f);
+                Assert.That(Mathf.Min(a.y, b.y), Is.EqualTo(0f).Within(.001f));
+                Assert.That(Mathf.Max(a.y, b.y), Is.InRange(0f, height + .001f));
+                Assert.That(a.z + b.z, Is.EqualTo(0f).Within(.001f));
             }
         }
         finally { Object.DestroyImmediate(root.gameObject); }
     }
 
+    [TestCase("NovaSyndicate/NV_L1_Starter/N-16 Whitecap", 0f)]
+    [TestCase("NovaSyndicate/NV_L2_Guardian/ARGUS-7B", 45f)]
+    [TestCase("NovaSyndicate/NV_L2_Colossus/Cormorant 8C", -45f)]
     [TestCase(Scout, 0f)]
     [TestCase(Scout, -90f)]
     [TestCase(Guardian, 0f)]
@@ -94,73 +132,45 @@ public sealed class VehicleStanceEditModeTests
         finally { Object.DestroyImmediate(root.gameObject); }
     }
 
-    [TestCase(30)]
-    [TestCase(60)]
-    [TestCase(120)]
-    public void KneeAndSwingRemainBoundedAndPlantedSoleKeepsItsContact(int fps)
+    [TestCase(Scout)]
+    [TestCase("NovaSyndicate/NV_L1_Starter/N-16 Whitecap")]
+    [TestCase("NovaSyndicate/NV_L2_Guardian/ARGUS-7B")]
+    [TestCase("NovaSyndicate/NV_L2_Colossus/Cormorant 8C")]
+    public void PivotAlternatesFeetAndDoesNotPinTargetsInWorldSpace(string prefab)
     {
-        var root = Spawn(Scout);
+        var root = Spawn(prefab);
         try
         {
             var gait = root.walkerAnimationController;
-            gait.GetType().GetMethod("Start", Hidden).Invoke(gait, null);
-            var foot = gait.leftFoot;
-            var finish = gait.GetType().GetMethod("FinishStep", Hidden);
-            float dt = 1f / fps;
-            Vector3 contact = foot.transform.position;
-            foot.planted = true;
-            void Frame(Vector3 goal)
+            var type = gait.GetType();
+            var settings = RAV.Scripts.Server.RobotMovementGlobalSettings.Default;
+            type.GetMethod("Start", Hidden).Invoke(gait, null);
+            var apply = type.GetMethod("ApplyFootAnimation", Hidden);
+            type.GetField("_currentTurnWeight", Hidden).SetValue(gait, 1f);
+            type.GetField("_turnTimer", Hidden).SetValue(gait, .5f * gait.turnStepDuration * settings.leggedTurnStepDurationMultiplier);
+            var left = gait.leftFoot;
+            var right = gait.rightFoot;
+            var floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            try
             {
-                foot.transform.position = goal;
-                finish.Invoke(gait, new object[] { foot, dt });
+                floor.layer = 3;
+                floor.transform.position = (left.transform.position + right.transform.position) * .5f - Vector3.up * .5f;
+                floor.transform.localScale = new Vector3(50, 1, 50);
+                Physics.SyncTransforms();
+                foreach (bool leftTurn in new[] { true, false })
+                {
+                    type.GetField("_isLeftTurningStep", Hidden).SetValue(gait, leftTurn);
+                    apply.Invoke(gait, new object[] { settings });
+                    var swing = leftTurn ? left : right;
+                    var support = leftTurn ? right : left;
+                    Assert.That(swing.transform.position.y, Is.GreaterThan(support.transform.position.y));
+                    var start = support.transform.position;
+                    root.transform.position += Vector3.forward;
+                    apply.Invoke(gait, new object[] { settings });
+                    Assert.That(support.transform.position.z - start.z, Is.EqualTo(1f).Within(.001f));
+                }
             }
-            Frame(contact);
-            for (int i = 0; i < fps / 5; i++)
-            {
-                foot.parent.position += Vector3.forward * (4f * dt);
-                Frame(contact);
-                Assert.AreEqual(contact.z, foot.transform.position.z, .001f);
-            }
-            foot.planted = false;
-            for (int i = 0; i < fps; i++)
-            {
-                float beforeBend = foot.bend, beforeSwing = foot.swing;
-                var target = contact + (i < fps / 2 ? Vector3.up * 1.5f + Vector3.forward * 2f : Vector3.down * 5f);
-                Frame(target);
-                Assert.LessOrEqual(Mathf.Abs(foot.bend - beforeBend), gait.maxKneeSpeed * dt + .001f);
-                Assert.LessOrEqual(Mathf.Abs(foot.swing - beforeSwing), gait.maxSwingSpeed * dt + .001f);
-            }
-            // The deep bend can exceed 115 degrees, so it cannot safely reach
-            // full extension within half a second at 230 degrees per second.
-            for (int i = 0; i < fps / 2; i++)
-                Frame(contact + Vector3.down * 5f);
-            Assert.That(foot.bend, Is.InRange(3.99f, 4.1f));
-            gait.GetType().GetMethod("OnDisable", Hidden).Invoke(gait, null);
-            Assert.IsFalse(foot.hasPose);
-            Assert.IsFalse(foot.planted);
-        }
-        finally { Object.DestroyImmediate(root.gameObject); }
-    }
-
-    [Test]
-    public void PlantedSoleDoesNotMoveWithThePelvisAndReleasesOnLift()
-    {
-        var root = Spawn(Scout);
-        try
-        {
-            var gait = root.walkerAnimationController;
-            gait.GetType().GetMethod("Start", Hidden).Invoke(gait, null);
-            var foot = gait.leftFoot;
-            var solve = gait.GetType().GetMethod("SetFootTarget", Hidden);
-            void Step(float blend) => solve.Invoke(gait, new object[] { foot, Vector3.zero, blend });
-            Step(1f);
-            var start = foot.transform.position;
-            var advance = new Vector3(.3f, 0f, .44f);
-            foot.parent.position += advance;
-            Step(1f);
-            Assert.That((foot.transform.position - start).magnitude, Is.LessThan(.001f));
-            Step(0f);
-            Assert.That((foot.transform.position - start - advance).magnitude, Is.LessThan(.001f));
+            finally { Object.DestroyImmediate(floor); }
         }
         finally { Object.DestroyImmediate(root.gameObject); }
     }

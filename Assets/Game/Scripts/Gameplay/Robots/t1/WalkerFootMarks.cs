@@ -66,6 +66,7 @@ namespace RAV.Scripts.Gameplay.Robots.t1
             public Vector3 normal;
             public Vector3 forward;
             public bool grounded;
+            public bool lifted;
         }
 
         public struct FootContact
@@ -247,9 +248,10 @@ namespace RAV.Scripts.Gameplay.Robots.t1
             float delay,
             float spacing)
         {
-            bool lifting = !foot.planted && (walkerAnimationController.Walking || walkerAnimationController.Turning);
             bool hit = TryGetFootPose(foot.transform, sole, footMesh, out FootPose pose);
-            if (state.TryStamp(lifting, hit && pose.grounded, Time.deltaTime, delay, pose.position, spacing))
+            // Keep the landing tolerance for uneven terrain, but detect shallow uphill swings.
+            bool inContact = hit && (foot.lifting ? !pose.lifted : pose.grounded);
+            if (state.TryStamp(foot.lifting, inContact, Time.deltaTime, delay, pose.position, spacing))
                 AddMark(pose, now);
         }
 
@@ -309,6 +311,7 @@ namespace RAV.Scripts.Gameplay.Robots.t1
                 : 0f;
             float clearance = Vector3.Dot(center - hit.point, hit.normal) - halfThickness;
             pose.grounded = clearance <= contactThreshold * scale;
+            pose.lifted = clearance > contactThreshold * scale * .5f;
             return true;
         }
 

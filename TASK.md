@@ -9158,3 +9158,47 @@ Control copies received FishNet AssetPathHash only. Archive those assets, verify
 EditMode fleetEdit.xml 43/43 pass. DefaultPrefabObjects regenerated as before, clean diff. Run PlayMode on Map including tracks, muzzle, walkers and death. 2026-12-31T00:17:43
 
 ## COMPLETED — all 8 production robot prefabs updated. RobotFleet contains 31 independently optimized meshes, 9 URP Lit materials, 27 runtime textures, no runtime code. Skinned belt mesh, UV and weights preserved. Source geometry checked in Blender and offline, 0 duplicate/zero UV triangles in new meshes. Original non-prefab Robots files unchanged, 161 entries backed up under Pilot/Fleet/robots.zip. Unity normalized nested overrides order and whitespace, verified semantic equivalence to planned prefab outputs. Temporary Editor controls and helper archived outside repo, DefaultPrefabObjects diff clean. Inspected studio comparisons, Pilot/Fleet/RAV.html and RAV-PBR.zip ready. fleetfinal.log exit 0. 628664 to 522628 displayed triangles, meshes + textures 86.66 to 81.52 MiB across fleet, individual walker cost increased. 20 robot studio median 2.708 to 2.500 ms, not gameplay FPS. StrideQA fleetEdit 43/43, fleetPlay 15/15 including Map, both exit 0. No player build or manual user acceptance claimed. End of entry. 2026-12-31T00:19:39
+
+## IN_PROGRESS — Restore prior walker animation and matching settings from Git before gait changes, keep 50% turret tilt and current art/gameplay. Validate all four walkers, track compatibility and Map. 2026-12-31T02:05:38
+
+Current clean HEAD db17ce93 except journal. Git e0f06d0b (Dec 23) predates both gait rewrites. WalkerAnimationController drives IK targets, bob and step events. Turret and aim stay separate. Keep visual and wreck references. Test baseline. 2026-12-31T02:07:48
+
+Baseline 15/15 passed. Restoring both animation components on all 4 from e0f06d0b. Footmarks observe swing phase, static preview remains separate. Replacing new solver-specific tests with original motion and independent turn regression checks. Preserve tilt and verify aim on all 4. 2026-12-31T02:10:06
+
+EditMode walkRestored.xml 36/36. Verify Map support transitions with old gait, marks, death and scoped firing. 2026-12-31T02:11:15
+
+First Map run 6/7. Old idle support jumped on sudden .8m ledge. Reuse existing .4s stop blend for abrupt change while idle. Temporary per-model telemetry and shots, original test preserved. Restore from StrideQA/walkOrig.cs when done. 2026-12-31T02:13:24
+
+walkAll 4/5. All gait probes passed, original Map integration caught hinge error 15.4 deg on bank. Restore ankle bind references to project target sideways only. Old timing and vertical arcs unchanged. Re-run all walkers. 2026-12-31T02:15:19
+
+All four telemetry runs passed, 0.03 to 0.04 degree hinge drift. Map regression caught only 10 prints on one pass. Sampling permitted stable contact too late in legacy landing phase. Use midpoint of blend for visual mark gate without changing steps. Restore original PlayMode tests byte-for-byte. 2026-12-31T02:17:32
+
+walkFinalMap 6/7, no extra prints but missed 1 landing below test minimum. Collect sole clearance in temporary marks trace. Original backed up at StrideQA/marksOrig.cs. 2026-12-31T02:19:24
+
+Temporary trace compile failed on unqualified System.FormattableString. Qualified name, retry. 2026-12-31T02:19:59
+
+Uphill swing clearance reached 0.29 m versus 0.33 m tolerance. Split lift and landing checks, remove temporary trace and rerun Map regressions. 2026-12-31T02:23:16
+
+walkFinal PlayMode 7/7 passed. Bank 10.20 deg turret 5.09 deg hip twist 0.05 deg. N-17 prints 11 forward, 4 pivot, 4 reverse. Final EditMode verification. 2026-12-31T02:24:35
+
+## COMPLETED — Restored walker gait from e0f06d0b for all four Nova prefabs, retained 50% chassis-follow turret, static menu, lateral ankle correction and idle support blend. Adapted marks to legacy swing. Temporary trace and probe removed. 12 gait methods and four profiles verified against Git (ankle references retained). StrideQA/walkEditFinal.xml 36/36, walkFinal.xml 7/7, git diff --check clean. No manual multiplayer match. Legacy terrain following can still allow sliding or clipping on steep banks. End of entry. 2026-12-31T02:25:16
+
+## IN_PROGRESS Walker stance slip only. Preserve existing uncommitted legacy gait, lift, turn, gun and preset geometry. Baseline 36+7 passing. Measure all four on Map before and after. Owner WalkerAnimationController. 2026-12-31T02:49:44
+
+Measure baseline on 4 walkers. Backups marksFinal and walkOrig. 2026-12-31T02:51:09
+
+Baseline 4/4. Longitudinal slip ~1.5m at speed. Test limited correction with phase following actual travel. 2026-12-31T02:53:41
+
+Reject raw speed (physics tick aliasing). Keep smoothing and adjust cycle ceiling via 0.75s prefab period. Recheck all. 2026-12-31T02:55:13
+
+Steady travel slip down to ~2 cm, startup still slides, one pivot had no stamps and one forward lift below minimum. Start from neutral separation and support on first frame. 2026-12-31T02:56:51
+
+Neutral 5/5 passed, residual drift in initial acceleration about 0.8m. Check faster stride speed response (26) on all 4. 2026-12-31T02:58:36
+
+Quick mean drift 0.036-0.045m, reverse N-17 lift 0.63. Guard swing clearance from existing ray, test all again. 2026-12-31T03:00:42
+
+slipCheck 5/5 passed incl. all 4. Mean forward stance longitudinal drift 0.034-0.046m vs 1.477-1.504. Remove temporary diagnostics; add support edit tests, owner documentation. 2026-12-31T03:02:27
+
+EditMode 40/40. Temporary files removed. Final uninstrumented PlayMode checks. 2026-12-31T03:03:04
+
+## COMPLETED Walker stance slip. WalkerAnimationController, four Nova prefab cycle/smoothing settings, VehicleStanceEditModeTests and robot-control.md. slipEdit 40/40, slipMap 7/7, instrumented slipCheck 5/5, diff check clean. Mean longitudinal sole excursion during support phase .04-.455 over 98m Map forward trip 1.477-1.504m to 0.034-0.046m. At bank z452-458 solved sole still transiently shifts up to 0.509m despite fixed target. No manual multiplayer test. End of entry. 2026-12-31T03:04:25

@@ -64,13 +64,15 @@ namespace RAV.Scripts.Gameplay.Robots
                 return;
             }
 
+            float scale = VehicleScaleUtility.GetUniformScale(vehicleRoot.transform);
+            bool walker = vehicleRoot.walkerAnimationController != null;
             for (int i = 0; i < targets.Length; i++)
             {
-                AlignWithGround(targets[i], VehicleScaleUtility.GetUniformScale(vehicleRoot.transform));
+                AlignWithGround(targets[i], scale, walker);
             }
         }
 
-        private static void AlignWithGround(Target target, float scale)
+        private static void AlignWithGround(Target target, float scale, bool walker)
         {
             if (target == null || target.transform == null || target.raysCount <= 0)
             {
@@ -133,8 +135,9 @@ namespace RAV.Scripts.Gameplay.Robots
                     Time.deltaTime);
             }
 
-            targetTransform.rotation = VehicleMotionSmoothing.GroundRotation(
-                targetTransform.rotation, targetRotation, target.lerpSpeed, Time.deltaTime);
+            targetTransform.rotation = walker
+                ? Quaternion.Lerp(targetTransform.rotation, targetRotation, Time.deltaTime * target.lerpSpeed)
+                : VehicleMotionSmoothing.GroundRotation(targetTransform.rotation, targetRotation, target.lerpSpeed, Time.deltaTime);
         }
     }
 }

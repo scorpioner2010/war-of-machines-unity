@@ -1521,10 +1521,10 @@ MonoBehaviour:
     raycastLength: 11
     surfaceCheckRadius: 1
     raysCount: 8
-    alignmentPercentage: 100
+    alignmentPercentage: 50
     surfaceLayer:
       serializedVersion: 2
-      m_Bits: 8
+      m_Bits: 264
     lerpSpeed: 10
   - transform: {fileID: 4889700800967488987}
     bodySwayController: {fileID: 0}
@@ -1534,7 +1534,7 @@ MonoBehaviour:
     alignmentPercentage: 100
     surfaceLayer:
       serializedVersion: 2
-      m_Bits: 8
+      m_Bits: 264
     lerpSpeed: 10
   - transform: {fileID: 4185458135393788068}
     bodySwayController: {fileID: 0}
@@ -1544,7 +1544,7 @@ MonoBehaviour:
     alignmentPercentage: 100
     surfaceLayer:
       serializedVersion: 2
-      m_Bits: 8
+      m_Bits: 264
     lerpSpeed: 10
 --- !u!114 &770931407294341477
 MonoBehaviour:
@@ -1567,20 +1567,17 @@ MonoBehaviour:
     ankle: {fileID: 4874553303243556467}
   groundLayer:
     serializedVersion: 2
-    m_Bits: 8
+    m_Bits: 264
   groundCheckDistance: 6
   footOffset: 0
-  legResponseTime: 0.055
-  maxKneeSpeed: 230
-  maxSwingSpeed: 245
   inputThreshold: 0.01
   stepDistance: 1.1
   stepHeight: 0.3
-  stepCycleDuration: 1
+  stepCycleDuration: 0.75
   turnLiftHeight: 0.4
   turnStepDuration: 0.25
   animTransitionSpeed: 15
-  strideSpeedSmoothing: 12
+  strideSpeedSmoothing: 26
   minStrideSpeed: 0.05
   bodyTransform: {fileID: 7687057134619296339}
   walkingBobbingAmplitude: 0.1
