@@ -44,3 +44,9 @@ Rules when editing maps/spawns:
 - MapFull/Water/WaterPlane is visual only. The TerrainCollider supports vehicles at all depths. Keep bridge deck collision and the bot navigation height restrictions independent.
 
 - MapGraphicsQuality owns sunlight and diffuse sky/ground bounce per tier. Map water is visual only. Check a complete vehicle and the rendered track against the bed, including server scene offsets.
+
+## Map vegetation and sky
+After removing terrain tiles or editing elevations, run RAV/Map/Rebuild High Landscape. It regenerates MapWoodland billboards, reeds, decorative banks, and ground shade. The shade origin must follow the grass field terrainRoot even if the southwest tile no longer exists. MapWoodlandEditModeTests checks each billboard root against active tile heights. TerrainHigh and TerrainProxy are shared source prefabs. A removed instance in Map does not mean that its source TerrainData is unused.
+
+MapHighSky uses the Scenario01 Epic Blue Sunset cubemap, 244 degree rotation and exposure 1. MapGraphicsQuality selects the same sky for both quality branches. MapRiver uses the same cube and the inverse of the sky geometry rotation for sampling.
+MapGraphicsQuality owns sun, fog and probe on preset changes. MapHighSky uses the Map daylight shader and shared horizon response with the river. MapHighDaylight and MapVeryHighDaylight own the final grade.

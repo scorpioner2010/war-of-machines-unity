@@ -83,6 +83,7 @@ namespace RAV.Scripts.Networking.Lobby
         {
             List<string> vehicleCodes = new List<string>(16);
             GameResourceManager.FillVehicleCodes(vehicleCodes);
+            vehicleCodes.Remove("nv_l2_bastion");
 
             if (vehicleCodes.Count == 0 && !string.IsNullOrEmpty(defaultVehicleCode))
             {

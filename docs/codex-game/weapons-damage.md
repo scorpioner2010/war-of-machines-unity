@@ -176,3 +176,6 @@ Rules when editing weapons:
 NetworkWeaponShooter uses positive IDs for owner-predicted shots and negative IDs for server-initiated shots. Fire and target resolution go to all observers. The owner skips only positive IDs to avoid duplicate effects during manual control. Never accept nonpositive IDs from client requests. Deploy matching client and server builds.
 
 MechanicalWreck applies RavWreckFinish for a two-second transition over the original armor maps. PartFire orients its cone using the prefab rotation and uses WreckFlame with the shared scorch noise. The 3D effects are presentation only. Check MapScopeHidesBarrelAndShotFollowsMovingMuzzle and the wreck cases in BotBattle10v9PlayModeTests.
+
+The observer shot resolution carries the lethal flag. A lethal trail retraces the ballistic path and lasts twice the configured time (0.85 s vs 0.425 s). Pooled projectiles reset this on the next flight. Deploy matching client and server builds.
+FlightSpeed owns effective launch speed for shooter and bot lead. Authored impact prefabs own layer rates, independent of projectile simulation.

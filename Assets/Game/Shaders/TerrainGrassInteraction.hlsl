@@ -246,8 +246,8 @@ void RAV_ApplyTerrainGrassInteraction_float(
         {
             float2 local = pivot.xz - _RAV_MapGrassGrid.xy;
             float patchLight = sin(dot(local, float2(.29, .14))) * sin(dot(local, float2(-.12, .37)));
-            float canopy = .83 + .18 * smoothstep(.04, .57, vertexHeight);
-            colorMultiplier *= canopy * (.95 + patchLight * .12 + (jitter - .5) * .11);
+            float canopy = .76 + .26 * smoothstep(.04, .57, vertexHeight);
+            colorMultiplier *= canopy * (.95 + patchLight * .095 + (jitter - .5) * .07);
         }
     }
     outputPositionOS = deformedPositionOS;

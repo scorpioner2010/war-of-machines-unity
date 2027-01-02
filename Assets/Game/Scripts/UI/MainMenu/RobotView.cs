@@ -239,6 +239,7 @@ namespace RAV.Scripts.UI.MainMenu
                     vehicleData.IsSelected = selected != null && selected.vehicleId == vehicle.vehicleId;
                     vehicleData.IsBattleLocked = BattleSessionClientState.IsLocked(vehicle.vehicleId);
                     vehicleData.Name = vehicle.name;
+                    vehicleData.IsPremium = vehicle.code == "nv_l2_bastion";
                     vehicleData.ViewRange = VehicleRuntimeStats.ResolveViewRange(vehicle.viewRange);
                     vehicleData.EnginePower = vehicle.enginePower;
                     vehicleData.ApplyVehicleLite(FindVehicleStats(vehicleStats, vehicle.code, vehicle.vehicleId));
@@ -309,6 +310,7 @@ namespace RAV.Scripts.UI.MainMenu
                     vehicleData.IsSelected = selected != null && selected.vehicleId == vehicle.vehicleId;
                     vehicleData.IsBattleLocked = BattleSessionClientState.IsLocked(vehicle.vehicleId);
                     vehicleData.Name = vehicle.name;
+                    vehicleData.IsPremium = vehicle.code == "nv_l2_bastion";
                     vehicleData.ViewRange = VehicleRuntimeStats.ResolveViewRange(vehicle.viewRange);
                     vehicleData.EnginePower = vehicle.enginePower;
                     vehicleData.ApplyVehicleLite(FindVehicleStats(localTestVehicles, vehicle.code, vehicle.vehicleId));
@@ -565,6 +567,7 @@ namespace RAV.Scripts.UI.MainMenu
                 return;
             }
 
+            if (vehicleData.IsPremium) return;
             if (!vehicleData.HasSalePrice)
             {
                 Popup.ShowText(ClientLocalizationRuntime.Translate("Vehicle data is not loaded."), Color.red);

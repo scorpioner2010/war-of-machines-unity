@@ -6,9 +6,21 @@ namespace RAV.Scripts.Audio
     {
         public static string GetShotEvent(VehicleRoot vehicleRoot)
         {
+            var stats = vehicleRoot?.RuntimeStats;
+            if (UsesTierFourCannon(stats))
+                return AudioEventNames.TierFourShot;
             return IsHeavyRobot(vehicleRoot)
                 ? AudioEventNames.HeavyShot
                 : AudioEventNames.StandardShot;
+        }
+
+        public static bool UsesTierFourCannon(VehicleRuntimeStats stats)
+        {
+            if (stats == null || string.IsNullOrEmpty(stats.Code)) return false;
+            bool known = stats.Code.StartsWith("ia_", System.StringComparison.OrdinalIgnoreCase)
+                      || stats.Code.StartsWith("nv_", System.StringComparison.OrdinalIgnoreCase);
+            return known && (stats.Level == 4 || (stats.Level <= 0 &&
+                stats.Code.IndexOf("_l4_", System.StringComparison.OrdinalIgnoreCase) == 2));
         }
 
         public static string GetWalkerStepEvent(VehicleRoot vehicleRoot)
@@ -49,6 +61,16 @@ namespace RAV.Scripts.Audio
             return isRear
                 ? AudioEventNames.PenetrationRear
                 : AudioEventNames.PenetrationHull;
+        }
+
+        public static string LocalBlockSound(int quarter)
+        {
+            return quarter switch
+            {
+                2 => AudioEventNames.NoPenetrationHull,
+                3 => AudioEventNames.NoPenetrationTurret,
+                _ => AudioEventNames.NoPenetrationRear
+            };
         }
 
         public static string GetNoPenetrationEvent(

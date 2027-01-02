@@ -20,15 +20,15 @@ public class ProjectileVisualSettings
     public bool applyProjectileMaterialProperties = true;
     public bool overrideProjectileMaterial = true;
     public Material projectileMaterial;
-    [ColorUsage(false, true)] public Color projectileBaseColor = new Color(1f, 0.58f, 0.16f, 1f);
-    [ColorUsage(false, true)] public Color projectileEmissionColor = new Color(1f, 0.35f, 0.04f, 1f);
+    [ColorUsage(false, true)] public Color projectileBaseColor = new Color(1f, 0.96f, 0.86f, 1f);
+    [ColorUsage(false, true)] public Color projectileEmissionColor = new Color(1f, 0.92f, 0.76f, 1f);
     [Min(0f)] public float projectileEmissionIntensity = 5f;
 
     [Header("Tracer")]
     public bool tracerEnabled = true;
     public TrailRenderer tracerRenderer;
     public Material tracerMaterial;
-    [Min(0.01f)] public float tracerLifetime = 0.06f;
+    [Min(0.01f)] public float tracerLifetime = 0.425f;
     [Min(0.001f)] public float tracerStartWidth = 0.07f;
     [Min(0f)] public float tracerEndWidth = 0.012f;
     public bool useTracerWidthCurve = true;
@@ -47,10 +47,10 @@ public class ProjectileVisualSettings
 
     public void Validate()
     {
-        projectileBaseColor = ClampHdrColor(projectileBaseColor, new Color(1f, 0.58f, 0.16f, 1f));
-        projectileEmissionColor = ClampHdrColor(projectileEmissionColor, new Color(1f, 0.35f, 0.04f, 1f));
+        projectileBaseColor = ClampHdrColor(projectileBaseColor, new Color(1f, 0.96f, 0.86f, 1f));
+        projectileEmissionColor = ClampHdrColor(projectileEmissionColor, new Color(1f, 0.92f, 0.76f, 1f));
         projectileEmissionIntensity = ClampFinite(projectileEmissionIntensity, 0f, 5f);
-        tracerLifetime = ClampFinite(tracerLifetime, 0.01f, 0.06f);
+        tracerLifetime = ClampFinite(tracerLifetime, 0.01f, 0.425f);
         tracerStartWidth = ClampFinite(tracerStartWidth, 0.001f, 0.07f);
         tracerEndWidth = ClampFinite(tracerEndWidth, 0f, 0.012f);
         if (tracerEndWidth > tracerStartWidth)
@@ -79,9 +79,9 @@ public class ProjectileVisualSettings
         Gradient gradient = new Gradient();
         GradientColorKey[] colors =
         {
-            new GradientColorKey(new Color(1f, 0.92f, 0.55f, 1f), 0f),
-            new GradientColorKey(new Color(1f, 0.7f, 0.28f, 1f), 0.55f),
-            new GradientColorKey(new Color(1f, 0.48f, 0.12f, 1f), 1f)
+            new GradientColorKey(new Color(1f, 0.96f, 0.85f, 1f), 0f),
+            new GradientColorKey(new Color(1f, 0.88f, 0.69f, 1f), 0.55f),
+            new GradientColorKey(new Color(1f, 0.79f, 0.54f, 1f), 1f)
         };
         GradientAlphaKey[] alphas =
         {
@@ -252,6 +252,15 @@ public class Projectile : MonoBehaviour
     private bool _clientTracerWidthConfigured;
     private bool _clientTracerGradientConfigured;
     private float _trailReleaseTime;
+    private float _normalTrailTime;
+    private bool _lethalTrail;
+
+    public void ExtendLethalTracer()
+    {
+        if (!_visualsEnabled || !_tracerConfigured || !_trailRenderer) return;
+        _lethalTrail = true;
+        _trailRenderer.time = _normalTrailTime * 2f;
+    }
     private int _clientShotId;
     private int _predictedImpactTargetObjectId = NoNetworkObjectId;
     private Vector3 _pendingImpactPoint;
@@ -427,7 +436,8 @@ public class Projectile : MonoBehaviour
 
         _tracerConfigured = true;
         _trailRenderer.sharedMaterial = ResolveTracerMaterial(projectileVisuals, clientSettings);
-        _trailRenderer.time = clientSettings != null ? clientSettings.tracerLifetime : projectileVisuals.tracerLifetime;
+        _normalTrailTime = clientSettings != null ? clientSettings.tracerLifetime : projectileVisuals.tracerLifetime;
+        _trailRenderer.time = _normalTrailTime;
         ApplyTracerWidth(projectileVisuals, clientSettings);
         _trailRenderer.minVertexDistance = clientSettings != null ? clientSettings.tracerMinVertexDistance : projectileVisuals.tracerMinVertexDistance;
         _trailRenderer.numCornerVertices = clientSettings != null ? clientSettings.tracerCornerVertices : projectileVisuals.tracerCornerVertices;
@@ -1423,6 +1433,17 @@ public class Projectile : MonoBehaviour
         }
 
         _trailRenderer.emitting = false;
+        if (_lethalTrail)
+        {
+            // Refresh the actual curved flight after impact so the camera cut
+            // doesn't lose the older end of an incoming round.
+            _trailRenderer.Clear();
+            const int segments = 24;
+            for (int i = 0; i < segments; i++)
+                _trailRenderer.AddPosition(BallisticProjectileMath.GetPosition(
+                    _origin, _initialVelocity, _gravity, _elapsedTime * i / segments));
+            _trailRenderer.AddPosition(transform.position);
+        }
         _waitingForTrailFade = true;
         _trailReleaseTime = Time.time + _trailRenderer.time + 0.02f;
         HideNonTracerVisuals();
@@ -1452,6 +1473,8 @@ public class Projectile : MonoBehaviour
             return;
         }
 
+        _lethalTrail = false;
+        _trailRenderer.time = _normalTrailTime;
         _trailRenderer.Clear();
         SetTracerVisible(_visualsEnabled && _tracerConfigured);
     }

@@ -21,6 +21,7 @@ namespace RAV.Scripts.UI.Settings
         public float UiVolume = 1.0f;
         public float MusicVolume = 1.0f;
         public float SfxVolume = 1.0f;
+        public float CommanderVolume = 1.0f;
 
         public float MouseSensitivity = 1.0f;
         public float GameplayMouseSensitivity = ClientGameplaySettings.DefaultGameplayMouseSensitivity;
@@ -74,6 +75,7 @@ namespace RAV.Scripts.UI.Settings
             UiVolume = PlayerPrefs.GetFloat(AudioManager.UIVol, UiVolume);
             MusicVolume = PlayerPrefs.GetFloat(AudioManager.MusicVol, MusicVolume);
             SfxVolume = PlayerPrefs.GetFloat(AudioManager.SfxVol, SfxVolume);
+            CommanderVolume = PlayerPrefs.GetFloat(AudioManager.CommanderVol, CommanderVolume);
 
             MouseSensitivity = PlayerPrefs.GetFloat(MouseSensitivityKey, MouseSensitivity);
             GameplayMouseSensitivity = ClientGameplaySettings.GameplayMouseSensitivity;
@@ -134,6 +136,7 @@ namespace RAV.Scripts.UI.Settings
             PlayerPrefs.SetFloat(AudioManager.UIVol, Mathf.Clamp01(UiVolume));
             PlayerPrefs.SetFloat(AudioManager.MusicVol, Mathf.Clamp01(MusicVolume));
             PlayerPrefs.SetFloat(AudioManager.SfxVol, Mathf.Clamp01(SfxVolume));
+            PlayerPrefs.SetFloat(AudioManager.CommanderVol, Mathf.Clamp01(CommanderVolume));
         }
 
         private void WriteControls()

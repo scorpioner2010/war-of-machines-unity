@@ -126,7 +126,7 @@ MonoBehaviour:
     - clip: {fileID: 8300000, guid: e9086dac6d5a18a468886effc1c12c3a, type: 3}
       volume: 1.00000
   - name: UI_Enemy_Destroyed
-    volume: 0.17140
+    volume: 0.32
     delay: 0
     clips:
     - clip: {fileID: 8300000, guid: b80f730968f92ae4299ac514158f0bee, type: 3}
@@ -223,6 +223,132 @@ MonoBehaviour:
     robotGroups:
     - robotTarget: common
       clips:
+      - name: RAV_EN_Block
+        volume: 0.45
+        delay: 0
+        clips:
+        - clip: {fileID: 8300000, guid: 06282080d26b44f1928b79304fd070c7, type: 3}
+          volume: 1
+      - name: RAV_EN_Damage
+        volume: 0.45
+        delay: 0
+        clips:
+        - clip: {fileID: 8300000, guid: 7ade216928ee45d19f0d6dc7c1879815, type: 3}
+          volume: 1
+      - name: RAV_EN_Hit
+        volume: 0.45
+        delay: 0
+        clips:
+        - clip: {fileID: 8300000, guid: d2ae2788299048ceb5954f8e0cdfd218, type: 3}
+          volume: 1
+      - name: RAV_EN_Kill
+        volume: 0.45
+        delay: 0
+        clips:
+        - clip: {fileID: 8300000, guid: 08557a858ec148beb44a99151f9f04a5, type: 3}
+          volume: 1
+      - name: RAV_EN_Offline
+        volume: 0.45
+        delay: 0
+        clips:
+        - clip: {fileID: 8300000, guid: 2eb2ae2cc52e4a90b533b2921272802c, type: 3}
+          volume: 1
+      - name: RAV_EN_Pierce
+        volume: 0.45
+        delay: 0
+        clips:
+        - clip: {fileID: 8300000, guid: b2c79a626b6045e7a65f9c6a7c6bc7b3, type: 3}
+          volume: 1
+      - name: RAV_EN_Ready
+        volume: 0.45
+        delay: 0
+        clips:
+        - clip: {fileID: 8300000, guid: 878dc7e2aaa84f71ae41406dc5eb771d, type: 3}
+          volume: 1
+      - name: RAV_UA_Block
+        volume: 0.45
+        delay: 0
+        clips:
+        - clip: {fileID: 8300000, guid: 5c741d4e345c4630a70d41317af67fa6, type: 3}
+          volume: 1
+      - name: RAV_UA_Damage
+        volume: 0.45
+        delay: 0
+        clips:
+        - clip: {fileID: 8300000, guid: 7684b8b4b4464cc4afebb481388de1ef, type: 3}
+          volume: 1
+      - name: RAV_UA_Hit
+        volume: 0.45
+        delay: 0
+        clips:
+        - clip: {fileID: 8300000, guid: aa1f7ef2538a418ca5dde787d6a4428d, type: 3}
+          volume: 1
+      - name: RAV_UA_Kill
+        volume: 0.45
+        delay: 0
+        clips:
+        - clip: {fileID: 8300000, guid: d52965bc379048cbb9cffc4b66332a3a, type: 3}
+          volume: 1
+      - name: RAV_UA_Offline
+        volume: 0.45
+        delay: 0
+        clips:
+        - clip: {fileID: 8300000, guid: 12db53c7336b4d389012c0740b66c182, type: 3}
+          volume: 1
+      - name: RAV_UA_Pierce
+        volume: 0.45
+        delay: 0
+        clips:
+        - clip: {fileID: 8300000, guid: 1f14fd4e2e70406fae0cc62e3a4b675e, type: 3}
+          volume: 1
+      - name: RAV_UA_Ready
+        volume: 0.45
+        delay: 0
+        clips:
+        - clip: {fileID: 8300000, guid: 6a0d6de612734c6aa48f352640ecfa70, type: 3}
+          volume: 1
+      - name: RAV_RU_Block
+        volume: 0.45
+        delay: 0
+        clips:
+        - clip: {fileID: 8300000, guid: de9e1c000c9740e5b98395cc3af06f68, type: 3}
+          volume: 1
+      - name: RAV_RU_Damage
+        volume: 0.45
+        delay: 0
+        clips:
+        - clip: {fileID: 8300000, guid: d55f42e04dc54987aca88407092bff06, type: 3}
+          volume: 1
+      - name: RAV_RU_Hit
+        volume: 0.45
+        delay: 0
+        clips:
+        - clip: {fileID: 8300000, guid: d1de5ce0c53f4cdf8bf28e3744be255f, type: 3}
+          volume: 1
+      - name: RAV_RU_Kill
+        volume: 0.45
+        delay: 0
+        clips:
+        - clip: {fileID: 8300000, guid: c05d49ae81af458781f017874ae6af2f, type: 3}
+          volume: 1
+      - name: RAV_RU_Offline
+        volume: 0.45
+        delay: 0
+        clips:
+        - clip: {fileID: 8300000, guid: 79c4a7c5715c43459ed6b467bfa230e8, type: 3}
+          volume: 1
+      - name: RAV_RU_Pierce
+        volume: 0.45
+        delay: 0
+        clips:
+        - clip: {fileID: 8300000, guid: 2c4b45369cdf4d78a32a49c2af9f58ab, type: 3}
+          volume: 1
+      - name: RAV_RU_Ready
+        volume: 0.45
+        delay: 0
+        clips:
+        - clip: {fileID: 8300000, guid: 217d3e58a9e94ffabb18a2e4953842cc, type: 3}
+          volume: 1
       - name: Cannon_Distant
         volume: 0.48250
         delay: 0
@@ -252,7 +378,7 @@ MonoBehaviour:
         - clip: {fileID: 8300000, guid: 74fa30a5a0ca548fbc14f79aa082d598, type: 3}
           volume: 0.88818
       - name: Combat_Hull_Break
-        volume: 0.32847
+        volume: 0.57
         delay: 0
         clips:
         - clip: {fileID: 8300000, guid: fade1717fed45cbaa0108d7ac1340763, type: 3}
@@ -312,6 +438,12 @@ MonoBehaviour:
     robotGroups:
     - robotTarget: faction:iron_alliance
       clips:
+      - name: Cannon_Tier_IV
+        volume: 0.4
+        delay: 0
+        clips:
+        - clip: {fileID: 8300000, guid: b9808ac4ed97ab54885e177c4289d857, type: 3}
+          volume: 1
       - name: Tracked_Movement
         volume: 0.05553
         delay: 0
@@ -369,6 +501,12 @@ MonoBehaviour:
     robotGroups:
     - robotTarget: faction:nova_syndicate
       clips:
+      - name: Cannon_Tier_IV
+        volume: 0.4
+        delay: 0
+        clips:
+        - clip: {fileID: 8300000, guid: cf8ab8876997c24469e9e76d724b986b, type: 3}
+          volume: 1
       - name: Walker_Hydraulics
         volume: 1.00000
         delay: 0
@@ -412,6 +550,16 @@ MonoBehaviour:
         - clip: {fileID: 8300000, guid: 33a70171929a7304bbaa63c762cb41ea, type: 3}
           volume: 1.00000
     - robotTarget: nv_l2_scout
+      clips:
+      - name: Cannon_Medium_Shot
+        volume: 0.44566
+        delay: 0
+        clips:
+        - clip: {fileID: 8300000, guid: d5447e1d0d025252adc3990389857b3b, type: 3}
+          volume: 0.96605
+        - clip: {fileID: 8300000, guid: de205cb2140c57a6af9c4d747e96b038, type: 3}
+          volume: 1.00000
+    - robotTarget: nv_l2_bastion
       clips:
       - name: Cannon_Medium_Shot
         volume: 0.44566
@@ -691,6 +839,56 @@ MonoBehaviour:
         volume: 1.00000
     stopClip:
       name: Engine_nv_l2_scout_Stop
+      volume: 0.28347
+      delay: 0
+      clips:
+      - clip: {fileID: 8300000, guid: 09605c88a27444e48a921b38d64ac6ac, type: 3}
+        volume: 1.00000
+  - robotTarget: nv_l2_bastion
+    pitchMultiplier: 0.88
+    idleLoop:
+      name: Engine_nv_l2_bastion_Idle
+      volume: 0.15542
+      delay: 0
+      clips:
+      - clip: {fileID: 8300000, guid: 90165e0a91307a648812c9c719abd71c, type: 3}
+        volume: 1.00000
+    runLoop:
+      name: Engine_nv_l2_bastion_Run
+      volume: 0.19454
+      delay: 0
+      clips:
+      - clip: {fileID: 8300000, guid: 929d133a2cfa8b94b927b2799d187c13, type: 3}
+        volume: 1.00000
+    highLoop:
+      name: Engine_nv_l2_bastion_High
+      volume: 0.16827
+      delay: 0
+      clips:
+      - clip: {fileID: 8300000, guid: ebcc460851514ae4da5ab956726425f9, type: 3}
+        volume: 1.00000
+    accelerationClips:
+    - name: Engine_nv_l2_bastion_Accel_1
+      volume: 0.21257
+      delay: 0
+      clips:
+      - clip: {fileID: 8300000, guid: 2935cff0a2b21924285915fdad1128e8, type: 3}
+        volume: 1.00000
+    - name: Engine_nv_l2_bastion_Accel_2
+      volume: 0.22029
+      delay: 0
+      clips:
+      - clip: {fileID: 8300000, guid: c2cc97c154168f245b630a031d6d49b0, type: 3}
+        volume: 1.00000
+    startClip:
+      name: Engine_nv_l2_bastion_Start
+      volume: 0.17041
+      delay: 0
+      clips:
+      - clip: {fileID: 8300000, guid: 6a2ab441e538b7143a24d438b6fa6eed, type: 3}
+        volume: 1.00000
+    stopClip:
+      name: Engine_nv_l2_bastion_Stop
       volume: 0.28347
       delay: 0
       clips:

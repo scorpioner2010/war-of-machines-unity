@@ -92,6 +92,13 @@ namespace RAV.Scripts.UI.Settings
             
         }
 
+        public void HandleCommanderVolumeChanged(float value)
+        {
+            _model.CommanderVolume = Mathf.Clamp01(value);
+            PlayerPrefs.SetFloat(AudioManager.CommanderVol, _model.CommanderVolume);
+            SoundCaller.GetAudioManager()?.UpdateVolume();
+        }
+
         public void HandleSfxVolumeChanged(float value)
         {   
             _model.SfxVolume = value;
@@ -203,6 +210,7 @@ namespace RAV.Scripts.UI.Settings
             PlayerPrefs.SetFloat(AudioManager.UIVol, Mathf.Clamp01(_model.UiVolume));
             PlayerPrefs.SetFloat(AudioManager.MusicVol, Mathf.Clamp01(_model.MusicVolume));
             PlayerPrefs.SetFloat(AudioManager.SfxVol, Mathf.Clamp01(_model.SfxVolume));
+            PlayerPrefs.SetFloat(AudioManager.CommanderVol, Mathf.Clamp01(_model.CommanderVolume));
             SoundCaller.GetAudioManager()?.UpdateVolume();
             PlayerPrefs.Save();
         }

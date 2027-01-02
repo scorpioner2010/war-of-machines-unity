@@ -27,7 +27,7 @@ half4 RAV_TerrainPBR(InputData data, half3 albedo, half metallic, half3 specular
     half broad = RAV_TerrainNoise(local * .0085);
     half cover = smoothstep(.015, .26, (albedo.g - albedo.b) / max(albedo.g, .04h));
     half lush = smoothstep(.17, .79, meadow * .8h + flecks * .2h);
-    half3 grassTint = lerp(half3(.935,.96,.86), half3(.64,.89,.985), lush);
+    half3 grassTint = lerp(half3(.88,.96,.94), half3(.69,.92,1.04), lush);
     half3 tint = lerp(half3(.92,.96,1.02), grassTint, cover);
     tint *= .82h + broad * .29h + (flecks - .5h) * .12h;
     // Dry soil below the canopy, then extend the tree shadows into the distance.

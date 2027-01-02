@@ -9250,3 +9250,76 @@ Unity fxFinal EditMode UI regression and visual checks. 2026-12-31T10:02:24
 Unity combatFinal PlayMode UI regression and visual checks. 2026-12-31T10:03:02
 
 COMPLETED HUD damage, 2000 match aliases, wreck surface transition and flame, impacts and owned autopilot shot replication. StrideQA fxFinal 52/52 EditMode, combatFinal 25/25 PlayMode including eight vehicles and sideways aim, 89 live muzzle particles. Removed temporary generators. Earlier visibility assertion failed once then passed on repeat, not confirmed fixed. Existing convex hull and fence collider warnings. No standalone build, dedicated remote verification or GPU profiling. End of entry. 2026-12-31T10:05:08
+
+## IN_PROGRESS Map cleanup after terrain removal, Scenario01 sky, project import optimization, IV shot restoration, remote explosion gain, frag cue and weighted blocks. Validate Unity scene assets, memory, audio routing and regressions. 2026-12-31T11:05:17
+
+Unity mapBase EditMode UI regression and visual checks. 2026-12-31T11:05:41
+
+Unity land EditMode UI regression and visual checks. 2026-12-31T11:07:13
+
+Unity skyBefore EditMode UI regression and visual checks. 2026-12-31T11:11:14
+
+Unity skyRebuild EditMode UI regression and visual checks. 2026-12-31T11:12:20
+
+Unity landTune EditMode UI regression and visual checks. 2026-12-31T11:14:17
+
+Baseline 29/29. MapVerify before confirmed stale baked woodland, 10689/16626 roots off surface. Regenerated 5968 and EpicBlueSunset Scenario01 cube at 244 degrees. Ensure shade grid anchored to grass root. Audit unused via dependency closure. 2026-12-31T11:14:17
+
+Unity landRegression EditMode UI regression and visual checks. 2026-12-31T11:17:10
+
+landTune passed 2/2, 5968/5968, texture audit 34 import changes; archive 67 resources with no dependency, static reference or GUID use. Route local audio through existing events and Kills SyncVar. 2026-12-31T11:17:10
+
+Unity mapFinal EditMode UI regression and visual checks. 2026-12-31T11:19:18
+
+Unity mapLive PlayMode UI regression and visual checks. 2026-12-31T11:20:09
+
+45/45 post-cleanup; 86/86 after tier IV routing, including permanent woodland coverage regression. Temp generators removed. Checking live host and terrain. 2026-12-31T11:20:09
+
+Unity landGrass PlayMode UI regression and visual checks. 2026-12-31T11:23:12
+
+mapLive 5/6. High host 20 robots 96 shots 18.2 FPS. Grass test only searched removed Terrain_2_2. Search currently painted tiles, retain all assertions. 2026-12-31T11:23:12
+
+COMPLETED Map High Landscape regenerated; sky + river Scenario01 244 degrees; 67 assets/221.9 MiB archived StrideQA/MapArchive with meta. Scanned 11226 assets and 1806 textures. 34 imports sum 1167 to 291.9 MiB Unity editor estimates. Preserved shared terrain prefabs and user terrain changes. Restored clips 01/03 for actual IV only, UI frag, louder hull breaks, local nonpenetrations. 86/86 mapFinal EditMode. mapLive PlayMode 5/6 High RTX3060 host 18.2 fps 96 shots; only failure fixed obsolete tile query in test. landGrass rerun 1/1 pressure 0 at 180s. Checked sky and live frames, listened to cue and cannon source recordings. No standalone performance or live remote audio validation. Unity YAML whitespace remains. End of entry. 2026-12-31T11:27:09
+
+## IN_PROGRESS Verify signed track animation; owner side death view then allies only; spatial spectator death audio; visible tracers double on lethal hit; original bilingual RU/EN robot commander. Validate baseline and integration. 2026-12-31T12:43:34
+
+Unity trackBase PlayMode UI regression and visual checks. 2026-12-31T12:50:02
+
+Unity trackCheck PlayMode UI regression and visual checks. 2026-12-31T12:54:15
+
+Baseline 37/40, three preexisting failures (autonomous HUD style, two armor fixtures). Track and wheel signs aligned; 1.6s death flank shot then allies only, no killer override; spatial nearby hull audio; lethal tracer replication and timing. 2026-12-31T12:54:15
+
+RAV battle presentation implemented. CommanderRadio with 16 RU/EN bank clips and local combat triggers. Unity radioEdit 38/38. radioFinal 40/43 including tracer reuse and Map muzzle/wreck tests. Same failures as trackBase (HUD button color, two armor collision cases). Pending dedicated multiplayer listening and visual acceptance with matching client and server builds. Temporary RavTrackQA removed.
+2027-01-01T21:03:57.7915016+08:00 IN_PROGRESS Voice 5 +15% old radio UA RU EN, independent persisted commander volume. Preserve all other gains and triggers. Baseline radioEdit 38 passed.
+24 cues reviewed and wired. Settings and commander mix separated. Testing Client slider, localization and audio bank.
+IMPLEMENTED Voice 5. Fixed missing UA bank entries during validation. triFinal.xml 41/41 including serialized Client slider, independent gain, saved model, 24 assets, localization. All three processed sets auditioned. Pending in-game listening by user.
+2027-01-01T21:37:19.5863215+08:00 IN_PROGRESS Map atmosphere, performance and projectile brightness. Halve trail time, preserve lethal ratio. Compare camera captures and tests.
+Baseline mapGradeBefore 3/3. 1920x1080 fixed camera RTX 3060 Low 129.5 Medium 124.7 High 33.7 Very High 14.8. Existing edits retained.
+Map grade pass 1 3/3, 22.4 FPS Very High. Refining reflection intensity and distant haze. Added horizon shader validation.
+IMPLEMENTED Map daylight and tracer tuning. Client, ProjectileVisual and defaults 0.425/0.85, warm white. Map sky/river shared horizon, probes, terrain/grass, URP Very High 1.33x and 16 shaft samples. mapGradeFinal 3/3, mapGradeEdit 7/7, screenshots reviewed. RTX3060 FHD 6 static TZ-18 Very High 14.8 to 22.6 FPS. No live 20-player measurement. Awaiting user visual feedback.
+2027-01-01T22:07:06.8087206+08:00 IN_PROGRESS +50% flight, impacts and FX, 30 Map captures, thematic backgrounds, all robot gun and surface upgrades. Preserve sources and verify gameplay.
+barrelScan 15/15. Captured all eight production robots. Added six originals including main Map valley. Updated FlightSpeed and 5 particle prefabs.
+COMPLETED flight, FX, fleet and backgrounds. Unity 6000.3.13f1 PlayMode finalFleet 18/18 including temporary capture and convoy tests. 30 Full HD PNG files in StrideQA/Map30.zip. Active colliders verified against original prefabs. Tools archived under StrideQA/ToolsRefit. No builds or network session.
+2027-01-01T23:12:40.4866251+08:00 IN_PROGRESS Recovery. Rebuild malformed fittings and textures on eight robots, investigate gameplay clarity and improve hangar floor/walls. Preserve originals and physics, validate renders and tests.
+
+Baseline 283 pending entries and 6/6 PlayMode. StudyA and BayA recorded. Render change owner MapGraphicsQuality TAA, fleet mesh filters and additional hardware material, only Client hangar wall and floor renderers. Recheck geometry and scene after import.
+2027-01-01T23:30:26.3479348+08:00 COMPLETED visible hardware pass, hangar materials, armor sampling and Map TAA. studyD PlayMode 17/17. Checked eight prefabs and active collider identity. Fixed reversed Titan normals and second Cormorant pod after StudyB/C review. 16636 extra triangles across fleet, no multiplayer FPS profiling. QA stored under StrideQA, generators in StudyTools. Five premium concept PNGs in Premium. No premium prefab chosen or added.
+2027-01-01T23:34:56.7503432+08:00 IN_PROGRESS Bastion premium biped, smaller gun, server-only grants to 1111, adjust Map textures. Preserve existing fleet, verify registration, stats, ownership, rendering and tests.
+2027-01-02T01:41:32.4331230+08:00 IN_PROGRESS Match N-17 Bastion model 4 turret and chassis finishes, staging ownership then audio, art, geometry, tread speed and ground contact work. Preserve animation and server behavior.
+2027-01-02T01:47:54.2829855+08:00 Bastion complete, solid turret 4360 and cannon 4492 triangles, tip z=2.905. Next remove deflect line, fleet and background polish.
+2027-01-02T02:19:12.1377074+08:00 VERIFIED Unity 23/23 driveFinal and 9/9 GroundAudit Map drives, audio catalog and muzzle review. All six background files restored byte for byte after cancellation. No release builds, FPS benchmark or separate-client test. QA under StrideQA.
+2027-01-01 18:46:16 UTC IN_PROGRESS Recovery of vehicle mesh and material quality after player review. Inspect all nine turrets and guns incl. Bastion and four tracked drives. Preserve original assets, pivots and physics. Verify close-up Unity renders, motion, axis alignment and regressions.
+2027-01-01 18:52:37 UTC Baseline 360 entries including pre-existing art, gameplay and settings edits. Backups and close-ups in StrideQA/Refine. repairBase 31/32, existing ClientSceneAuthorsAutonomousButtonAndHudIndicator checks a different HUD color. Original body UVs recovered from Solids dumps. Nearest-triangle reprojection, stale normals at pitch wrap, off-center track envelopes and world-space roller axes confirmed. TrackedVehicleAnimator owns roll and tread movement. Keep suspension and network authority separate.
+2027-01-01 19:12:29 UTC In progress. Restored original turret surface UVs, machined recessed fittings and new hollow barrels, refined Bastion, reused asset GUIDs. Replaced looping blend shape with rigid shoe pivots sampled along a closed wheel envelope. Local hub roll from travel and calibrated radius. Unity rolling 8/8 passed. Checking actual Map motion and rendered vehicle prefabs.
+2027-01-01 19:23:09 UTC After visual review, refined Titan rear fittings and sights, Argus intakes, Bastion access hatch and chipped paint, track cleats and rollers. Added bounded suspension response, smoothed travel across position packets and a phase wrap test with all axles under tilt. First Map host run 13/13 passed. Recorded 960 Unity frames at 60 fps for rolling preview. Rechecking the updated assets.
+2027-01-02 03:54:26 UTC Addressed the first import audit findings. Removed sealed cavities inside the Titan and Cormorant castings. Made final bore cuts after collar unions and measured 10 unobstructed channels. Unity verified.xml 33/33 including 18 reimported visual mesh checks, plus controls for both registered armor targets. Adjusted the two close-range fixtures to register armor via VehicleArmorController and allow the projectile travel time. Combat code untouched. Final Map repeat and comparison gallery in progress.
+2027-01-02 03:56:49 UTC COMPLETED. Repaired the nine robot turrets, guns and materials, detailed Bastion, rebuilt all eight belts and synchronized 38 wheel bearings. Preserved FBXs, gameplay pivots and physics. Unity D3D11 PlayMode releaseQA passed 51/51 including nine Map host drives, wrecks, aiming and the mesh audit. Removed temporary diagnostics from Assets and reran 37/37 successfully. Comparison gallery, 16s rolling video, report, XML, original prefabs, RobotFleet backup and diagnostic sources at C:/Users/TorasPC/Documents/Codex/2026-12-16/d-programing-unityprojects-rav-unity-map-2/StrideQA/Refine. No standalone build, remote-client check or FPS benchmark. Unrelated HUD color mismatch present before changes and map wall scale warnings remain. Entry closed.
+2027-01-02 03:59:23 UTC IN_PROGRESS Recovery. Verify and fix the reported missing YUG Titan CabineReal/VisualMesh binding. Preserve the rebuilt turret and unrelated local edits, verify all nine registered prefabs with VehiclePrefabIntegrity and check the mesh after import.
+2027-01-02 04:01:10 UTC Confirmed baseline in Editor.log and YUG Titan.prefab. Two CabineReal/VisualMesh siblings, one empty filter plus renderer left after the turret merge. Real renderer points to TitanTurret. Owner is the serialized prefab and its outline and visibility bindings, not the validator. Existing dirty working tree preserved. Saved baseline under TitanIntegrity.
+2027-01-02 04:03:17 UTC Removed the obsolete empty MeshFilter/MeshRenderer pair from the side collision node and removed only its visibility, outline and submesh count entries. Kept the original primary renderer, both collision meshes and all 42 physics components unchanged. VehiclePrefabIntegrityBatch.RepairAndValidate passed for 9/9 prefabs with zero repairs. Added a renderer-first PlayMode regression to VehicleProductionScalePlayModeTests.
+2027-01-02 04:03:35 UTC COMPLETED. Unity batch mode integrity validation 9/9, no errors or repaired bindings. PlayMode 27/27 passed, including inactive visual mesh geometry, scope, scale, track and projectile coverage. Only YUG Titan changed among the registered prefabs. Evidence and backups in C:/Users/TorasPC/Documents/Codex/2026-12-16/d-programing-unityprojects-rav-unity-map-2/TitanIntegrity. No build or separate client session required. Entry closed.
+2027-01-02 04:23:42 UTC IN_PROGRESS Second close-up pass on camera-visible robot meshes. Resolve faceting on guns, uneven optics including TZ-23 and Cormorant 8C, and rebuild and retexture the Titan side. Inspect analogous cases across all nine. Preserve original files, prefab bindings, bore, physics and track fixes. Compare locked close-ups in Unity, test, and record future checks.
+2027-01-02 04:32:03 UTC Read the original prefab-space casting data and rendered fixed-camera reference images of all nine in Unity. The orange sleeves had 10 sides, pistons as few as 12, the 8C housing was behind the armor at the shoulder. Rebuilt the sleeve profiles and seats. Ten bores tested clear in CAD. Recut the Titan service bay and TZ-23 optical cheek in the welded shell.
+2027-01-02 04:40:59 UTC Checked the first set of Unity shots and side views, removed remaining old armor at the 8C and ARGUS optical ports, updated the additional Whitecap side lenses, N-17 socket pair and TZ-42 rear fittings. Verified both Titan rear lenses now have centered UVs. The second pass exposed a small strip from the old Titan latch beyond the side door. Widening the milled region before final verification.
+2027-01-02 04:43:35 UTC Rebaked the three 2048 Instruments textures at unchanged dimensions. Checked 18 meshes in Unity after reimport, each one connected and closed with valid attributes. PlayMode 28/28 passed including the temporary surface audit. No prefab hash changes. Recorded camera, silhouette and optical seat checks in the shared robot workflow and project documentation.
+2027-01-02 04:46:48 UTC COMPLETED. Updated 9 turret meshes, 9 gun meshes and 3 existing Instruments texture maps. Kept material and asset bindings and all 9 prefab files byte-identical. Confirmed 10 clear bores, 18 connected closed meshes, 9/9 prefab integrity with zero repairs, 28/28 PlayMode including temporary import audit, then 27/27 after moving temporary Editor and test utilities out of Assets. Compare.html contains 45 matched image pairs. Original copies, CAD scripts, captures, tools and validation logs in C:/Users/TorasPC/Documents/Codex/2026-12-16/d-programing-unityprojects-rav-unity-map-2/StrideQA/Detail. Combined triangle count for these 18 meshes went from 322768 to 406098. No standalone player or FPS benchmark. Entry closed.

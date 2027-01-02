@@ -40,3 +40,17 @@
 - Run `BattleAudioEditModeTests` for the six tier II shot pairs, general battlefield events and engine profiles. In a Map host test, check the listener against the active camera at zoom −2 and watch the SFX channel during actual bot fire.
 
 - Resolved world hits need a distance curve covering chase camera setback. Local destruction stays foreground. Reset pooled spatial and priority settings between uses.
+
+## Map combat cues
+- VehicleNetworkInitializer listens to the existing Kills SyncVar only for the owner. A client-side increase plays UI_Enemy_Destroyed. Initialization snapshots the current score and stop removes the handler. BattleStatisticsService remains responsible for credit.
+- NetworkWeaponShooter randomizes only the local recipient's three non-penetration events in equal quarters (rear twice, hull once, turret once). Other listeners retain the actual armor zone. Penetration, ricochet and damage data are unchanged.
+- AudioEventSelector selects Cannon_Tier_IV for tier 4, with faction entries from bd210274 (Iron Alliance Cannon_Heavy_01 and Nova Syndicate Cannon_Heavy_03). Other tier pairs remain unchanged. SoundCaller still selects distant recordings for far observers. DeathLogic uses Combat_Hull_Break for visible non-owned destruction.
+
+CommanderRadio plays local battle feedback from the common SFX bank. Russian uses RAV_RU, Ukrainian RAV_UA, English RAV_EN. Destruction and kill cues interrupt ordinary speech. StopBattleAudio clears the radio state. Remote hull destruction within 60 m of the listener remains audible even if spotting ends.
+CommanderRadio selects the localized cue. AudioManager owns independent Commander gain, SettingsModel persists it, SoundTabView binds the serialized Client slider. Common SFX bank stores clips only.
+Map reference capture uses static production prefabs with behaviours disabled. Visual mesh detailing stays below weapon pivots, outside networking and physics.
+RobotFleet/Refit holds replacement render meshes and shared SteelWear and SteelNormal detail tiles. VehiclePrefabIntegrityEditor synchronizes disabled convex wreck colliders on tracked vehicles. Active colliders are unchanged.
+Foundry upgrades 17 visible meshes with a second Instruments material slot for optics and machined parts. Disabled wreck colliders and outline counts follow VehiclePrefabIntegrityEditor. Client floor and interior use ServiceConcrete and Galvanized. MapGraphicsQuality owns gameplay TAA. Original Refit sources retained.
+
+### Ground feedback and commander radio
+Local armor blocks only use LocalBlockSound (two rear outcomes, one hull, one turret). Deflect is unbound for all three languages. The attacker still receives Block. Bastion shares the N-17 engine and medium shot samples. Track and walker marks emit RAVGroundPuff in world space from the contact sample, limited to nearby visible vehicles.

@@ -41,6 +41,7 @@ public static partial class MapHighFidelityBuilder
         var river = ShaderMaterial("MapRiver", "RAV/Map/River");
         var sky = AssetDatabase.LoadAssetAtPath<Material>(Root + "/MapHighSky.mat");
         river.SetTexture("_Sky", sky.GetTexture("_Tex"));
+        river.SetFloat("_SkyRotation", sky.GetFloat("_Rotation"));
         river.SetFloat("_Exposure", sky.GetFloat("_Exposure"));
         river.SetTexture("_Normal_Map", water.sharedMaterial.GetTexture("_Normal_Map"));
         river.SetColor("_Deep_Water_Color", new Color(.14f,.31f,.32f));
@@ -53,7 +54,9 @@ public static partial class MapHighFidelityBuilder
         serialized.FindProperty("highRiver").objectReferenceValue = river;
         serialized.FindProperty("groundShade").objectReferenceValue = landscape.SaveShade();
         serialized.FindProperty("clouds").objectReferenceValue = CloudShadows();
-        serialized.FindProperty("shadeBounds").vector4Value = landscape.ShadeBounds;
+        var grass = field.GetComponent<RAV.Scripts.Gameplay.Grass.TerrainGrassMapComputeFieldInteraction>();
+        var grid = (Transform)new SerializedObject(grass).FindProperty("terrainRoot").objectReferenceValue;
+        serialized.FindProperty("shadeBounds").vector4Value = landscape.ShadeBounds(grid.position);
         serialized.ApplyModifiedPropertiesWithoutUndo();
         if (old) Object.DestroyImmediate(old.gameObject);
         AssetDatabase.SaveAssets();
@@ -167,8 +170,8 @@ public static partial class MapHighFidelityBuilder
         }
 
         // Use the same local origin as the grass interaction grid after a match offset.
-        public Vector4 ShadeBounds => new Vector4(corner.x - terrains.Min(t => t.transform.position.x),
-            corner.y - terrains.Min(t => t.transform.position.z), 1f / Resolution, 1f / Resolution);
+        public Vector4 ShadeBounds(Vector3 grid) => new Vector4(corner.x - grid.x,
+            corner.y - grid.z, 1f / Resolution, 1f / Resolution);
         private float Range(float min, float max) => Mathf.Lerp(min, max, (float)random.NextDouble());
 
         public void Generate()

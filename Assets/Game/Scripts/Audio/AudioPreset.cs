@@ -88,6 +88,11 @@ namespace RAV.Scripts.Audio
             ConfigureMix(local ? 12 : 72, local ? 0f : 1f, 1300f, CannonFalloff);
         }
 
+        internal void ConfigureDestruction(bool nearby)
+        {
+            ConfigureMix(nearby ? 14 : 40, nearby ? .72f : 1f, 1300f, CannonFalloff);
+        }
+
         internal void ConfigureGroundImpact()
         {
             ConfigureMix(44, 1f, 270f, GroundImpactFalloff);

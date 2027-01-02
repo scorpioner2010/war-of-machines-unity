@@ -237,10 +237,11 @@ namespace RAV.Gameplay.Tests
         private Vector3 FindGrass()
         {
             Terrain[] terrains = Terrain.activeTerrains;
-            Array.Sort(terrains, (a, b) => string.CompareOrdinal(a.name, b.name));
+            // Prefer the playable tile, regardless of which surrounding tiles are present.
+            Array.Sort(terrains, (a, b) => string.CompareOrdinal(a.terrainData.name, b.terrainData.name));
             foreach (var terrain in terrains)
             {
-                if (terrain.gameObject.scene != _map || !terrain.drawTreesAndFoliage || !terrain.name.StartsWith("Terrain_2_2_"))
+                if (terrain.gameObject.scene != _map || !terrain.drawTreesAndFoliage)
                     continue;
                 var data = terrain.terrainData;
                 int n = data.detailPatchCount;

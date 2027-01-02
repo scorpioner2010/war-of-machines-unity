@@ -367,6 +367,9 @@ namespace RAV.Scripts.Gameplay.Robots.t2
                 || (sample.rightCenter - previous.rightCenter).sqrMagnitude > thresholdSqr;
         }
 
+        private readonly GroundDust _leftDust = new GroundDust();
+        private readonly GroundDust _rightDust = new GroundDust();
+
         private void AddSample(TrackSample sample, float time)
         {
             if (_sampleCount == _samples.Length)
@@ -378,6 +381,11 @@ namespace RAV.Scripts.Gameplay.Robots.t2
             if (_sampleCount > 0 && !sample.startsSegment)
             {
                 TrackSample previous = GetNewestSample();
+                float width = trackWidth * VehicleScaleUtility.GetUniformScale(transform);
+                if ((sample.leftCenter - previous.leftCenter).sqrMagnitude > .01f)
+                    _leftDust.Kick(transform, sample.leftCenter, sample.leftNormal, width, false);
+                if ((sample.rightCenter - previous.rightCenter).sqrMagnitude > .01f)
+                    _rightDust.Kick(transform, sample.rightCenter, sample.rightNormal, width, false);
                 sample.leftDistance = previous.leftDistance + Vector3.Distance(previous.leftCenter, sample.leftCenter);
                 sample.rightDistance = previous.rightDistance + Vector3.Distance(previous.rightCenter, sample.rightCenter);
             }
@@ -570,6 +578,8 @@ namespace RAV.Scripts.Gameplay.Robots.t2
 
         private void OnDisable()
         {
+            _leftDust.Clear();
+            _rightDust.Clear();
             ClearSamples();
             if (_meshRenderer != null)
             {

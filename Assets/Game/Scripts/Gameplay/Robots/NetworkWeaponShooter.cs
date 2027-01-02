@@ -308,6 +308,7 @@ namespace RAV.Scripts.Gameplay.Robots
 
         private struct ObservedShotResolution
         {
+            public bool Lethal;
             public bool Hit;
             public Vector3 ImpactPoint;
             public Vector3 ImpactNormal;
@@ -1169,7 +1170,9 @@ namespace RAV.Scripts.Gameplay.Robots
                     shot.Normal,
                     shot.TargetObjectId,
                     shot.Hit,
-                    shot.ImpactAudio);
+                    shot.ImpactAudio,
+                    shot.TargetHealth != null && shot.TargetHealth.Current > 0f &&
+                    shot.Damage >= shot.TargetHealth.Current);
                 ApplyResolvedShotDamage(shooterConnection, shot);
             }
         }
@@ -1217,7 +1220,7 @@ namespace RAV.Scripts.Gameplay.Robots
                     Vector3.up,
                     NO_NETWORK_OBJECT_ID,
                     false,
-                    ImpactAudioCode.None);
+                    ImpactAudioCode.None, false);
             }
         }
 
@@ -1583,7 +1586,8 @@ namespace RAV.Scripts.Gameplay.Robots
             Vector3 impactNormal,
             int targetObjectId,
             bool hit,
-            ImpactAudioCode impactAudio)
+            ImpactAudioCode impactAudio,
+            bool lethal)
         {
             if (IsOwner && shotId > 0) return;
             // Audio belongs to the confirmed impact. Visuals can arrive later or be pooled.
@@ -1594,6 +1598,7 @@ namespace RAV.Scripts.Gameplay.Robots
 
             var resolution = new ObservedShotResolution
             {
+                Lethal = lethal,
                 Hit = hit,
                 ImpactPoint = impactPoint,
                 ImpactNormal = impactNormal,
@@ -1625,6 +1630,8 @@ namespace RAV.Scripts.Gameplay.Robots
         {
             if (resolution.Hit)
             {
+                if (resolution.Lethal)
+                    projectile.ExtendLethalTracer();
                 projectile.ResolveImpactAfterMinimumFlight(
                     resolution.ImpactPoint,
                     resolution.ImpactNormal,
@@ -1670,6 +1677,16 @@ namespace RAV.Scripts.Gameplay.Robots
             VehicleRoot targetRoot = GetImpactTargetRoot(targetObjectId);
             if (targetRoot != null)
             {
+                if (targetRoot.IsOwner && (impactAudio == ImpactAudioCode.NoPenetrationHull ||
+                                           impactAudio == ImpactAudioCode.NoPenetrationRear ||
+                                           impactAudio == ImpactAudioCode.NoPenetrationTurret))
+                {
+                    eventName = AudioEventSelector.LocalBlockSound(UnityEngine.Random.Range(0, 4));
+                }
+                else if (targetRoot.IsOwner)
+                {
+                    CommanderRadio.Speak(RadioCue.Damage);
+                }
                 Transform parent = targetRoot.transform;
                 SoundCaller.PlaySfx(eventName, parent, parent.InverseTransformPoint(impactPoint));
                 return;
@@ -1824,6 +1841,9 @@ namespace RAV.Scripts.Gameplay.Robots
         [TargetRpc]
         private void ShowShotResultTargetRpc(NetworkConnection conn, byte status)
         {
+            if (status == (byte)ShotHudStatus.Penetrated) CommanderRadio.Penetrated();
+            else if (status == (byte)ShotHudStatus.NotPenetrated) CommanderRadio.Speak(RadioCue.Block);
+
             GunCrosshair activeCrosshair = Singleton<GunCrosshair>.CurrentOrNull;
             if (activeCrosshair == null)
             {

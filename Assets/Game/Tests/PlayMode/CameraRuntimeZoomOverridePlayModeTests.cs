@@ -461,11 +461,13 @@ namespace RAV.Tests.PlayMode
                 Component cameraController = cameraObject.AddComponent(cameraControllerType);
                 Component targetRoot = targetObject.AddComponent(
                     GetType("RAV.Scripts.Gameplay.Robots.VehicleRoot, Assembly-CSharp"));
-                SetField(cameraController, "_deathSpectatorPhase", Enum.Parse(phaseType, "KillerIntro"));
-                SetField(cameraController, "_pendingKillerObjectId", -1);
+                SetField(cameraController, "_deathSpectatorPhase", Enum.Parse(phaseType, "AllyFollow"));
+
                 SetField(cameraController, "_spectatorTarget", targetRoot);
 
                 UnityEngine.Object.DestroyImmediate(targetObject);
+                Invoke(cameraController, "UpdateDeathSpectator");
+                SetField(cameraController, "_deathSpectatorTargetLossEndTime", Time.unscaledTime - 1f);
                 Invoke(cameraController, "UpdateDeathSpectator");
 
                 Assert.IsTrue((bool)GetProperty(cameraController, "IsDeathSpectatorWreck"));
@@ -508,7 +510,7 @@ namespace RAV.Tests.PlayMode
                 float holdEndTime = (float)GetField(
                     cameraController,
                     "_deathSpectatorTargetLossEndTime");
-                Assert.That(holdEndTime, Is.GreaterThan(Time.unscaledTime + 4.9f));
+                Assert.That(holdEndTime, Is.InRange(Time.unscaledTime + .5f, Time.unscaledTime + .7f));
 
                 cameraObject.transform.position = Vector3.zero;
                 Invoke(cameraController, "ApplyCameraTransform", false);
@@ -531,7 +533,7 @@ namespace RAV.Tests.PlayMode
         }
 
         [Test]
-        public void DeathSpectatorKillerDelayKeepsCapturedCameraPose()
+        public void DeathSpectatorSideViewKeepsCapturedCameraPose()
         {
             GameObject cameraObject = new GameObject("DeathCameraPose");
             GameObject rigObject = new GameObject("DeathCameraPoseRig");
@@ -550,7 +552,7 @@ namespace RAV.Tests.PlayMode
                 SetField(cameraController, "rig", rigObject.transform);
 
                 Invoke(cameraController, "DetachFromVehicleForDeath");
-                SetField(cameraController, "_deathSpectatorPhase", Enum.Parse(phaseType, "KillerDelay"));
+                SetField(cameraController, "_deathSpectatorPhase", Enum.Parse(phaseType, "SideView"));
                 rigObject.transform.position = new Vector3(100f, 100f, 100f);
                 cameraObject.transform.position = Vector3.zero;
 
@@ -644,7 +646,7 @@ namespace RAV.Tests.PlayMode
         }
 
         [Test]
-        public void DeathSpectatorDelaysKillerViewAndUsesDoubledDuration()
+        public void SideViewFallsBackToWreckWithoutAllies()
         {
             GameObject cameraObject = new GameObject("DelayedSpectatorCamera");
             try
@@ -655,30 +657,26 @@ namespace RAV.Tests.PlayMode
                     "DeathSpectatorPhase",
                     BindingFlags.NonPublic);
                 Component cameraController = cameraObject.AddComponent(cameraControllerType);
-                object killerDelayPhase = Enum.Parse(phaseType, "KillerDelay");
-                SetField(cameraController, "_deathSpectatorPhase", killerDelayPhase);
+                object sideViewPhase = Enum.Parse(phaseType, "SideView");
+                SetField(cameraController, "_deathSpectatorPhase", sideViewPhase);
                 SetField(
                     cameraController,
-                    "_deathSpectatorKillerDelayEndTime",
+                    "_deathSpectatorSideViewEndTime",
                     Time.unscaledTime + 5f);
 
                 Invoke(cameraController, "UpdateDeathSpectator");
 
-                Assert.AreEqual(killerDelayPhase, GetField(cameraController, "_deathSpectatorPhase"));
+                Assert.AreEqual(sideViewPhase, GetField(cameraController, "_deathSpectatorPhase"));
                 FieldInfo delaySeconds = cameraControllerType.GetField(
-                    "DeathSpectatorKillerDelaySeconds",
-                    BindingFlags.NonPublic | BindingFlags.Static);
-                FieldInfo viewSeconds = cameraControllerType.GetField(
-                    "DeathSpectatorKillerViewSeconds",
+                    "DeathViewSeconds",
                     BindingFlags.NonPublic | BindingFlags.Static);
                 Assert.IsNotNull(delaySeconds);
-                Assert.IsNotNull(viewSeconds);
-                Assert.That((float)delaySeconds.GetValue(null), Is.EqualTo(5f));
-                Assert.That((float)viewSeconds.GetValue(null), Is.EqualTo(6f));
+                Assert.That((float)delaySeconds.GetValue(null), Is.InRange(1f, 2f));
+                Assert.IsFalse(Enum.IsDefined(phaseType, "KillerIntro"));
 
                 SetField(
                     cameraController,
-                    "_deathSpectatorKillerDelayEndTime",
+                    "_deathSpectatorSideViewEndTime",
                     Time.unscaledTime - 1f);
                 Invoke(cameraController, "UpdateDeathSpectator");
 

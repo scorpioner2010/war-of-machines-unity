@@ -650,19 +650,19 @@ namespace RAV.Scripts.Client
 
         [Header("Projectile Glow")]
         public bool overrideProjectileMaterial = true;
-        [ColorUsage(false, true)] public Color projectileBaseColor = new Color(1f, 0.58f, 0.16f, 1f);
-        [ColorUsage(false, true)] public Color projectileEmissionColor = new Color(1f, 0.38f, 0.06f, 1f);
+        [ColorUsage(false, true)] public Color projectileBaseColor = new Color(1f, 0.96f, 0.86f, 1f);
+        [ColorUsage(false, true)] public Color projectileEmissionColor = new Color(1f, 0.92f, 0.76f, 1f);
         [Min(0f)] public float projectileEmissionIntensity = 4f;
 
         [Header("Tracer")]
         public bool tracerEnabled = true;
         [Tooltip("How many seconds the tracer remains visible. Lower values make the tracer shorter.")]
         [InspectorName("Tracer Duration, s")]
-        [Min(0.01f)] public float tracerLifetime = 0.06f;
+        [Min(0.01f)] public float tracerLifetime = 0.425f;
         [Tooltip("Tracer thickness near the projectile head.")]
-        [Min(0.001f)] public float tracerStartWidth = 0.07f;
+        [Min(0.001f)] public float tracerStartWidth = 0.115f;
         [Tooltip("Tracer thickness at the fading tail end.")]
-        [Min(0f)] public float tracerEndWidth = 0.012f;
+        [Min(0f)] public float tracerEndWidth = 0.025f;
         [Tooltip("Distance between tail points. Higher values are cheaper but less detailed.")]
         [Min(0.001f)] public float tracerMinVertexDistance = 0.08f;
         [Range(0, 8)] public int tracerCornerVertices;
@@ -675,9 +675,9 @@ namespace RAV.Scripts.Client
         [Range(0.01f, 0.99f)] public float tracerFadeMidpoint = 0.55f;
         [Tooltip("Opacity multiplier at tracerFadeMidpoint relative to tracerHeadColor alpha.")]
         [Range(0f, 1f)] public float tracerMidOpacityMultiplier = 0.45f;
-        [ColorUsage(false, true)] public Color tracerHeadColor = new Color(1f, 0.82f, 0.35f, 0.42f);
-        [ColorUsage(false, true)] public Color tracerTailColor = new Color(1f, 0.45f, 0.1f, 0f);
-        [ColorUsage(false, true)] public Color tracerEmissionColor = new Color(1f, 0.55f, 0.16f, 1f);
+        [ColorUsage(false, true)] public Color tracerHeadColor = new Color(1f, 0.96f, 0.85f, 0.88f);
+        [ColorUsage(false, true)] public Color tracerTailColor = new Color(1f, 0.79f, 0.54f, 0f);
+        [ColorUsage(false, true)] public Color tracerEmissionColor = new Color(1f, 0.91f, 0.72f, 1f);
         [Min(0f)] public float tracerEmissionIntensity = 1.35f;
 
         [Header("Muzzle Effects")]

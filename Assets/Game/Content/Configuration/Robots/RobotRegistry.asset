@@ -96,3 +96,6 @@ MonoBehaviour:
     isDevelopmentOnly: 1
     prefab: {fileID: 0}
     icon: {fileID: 21300000, guid: 23474690d2e76ed439c61b755c6bca4b, type: 3}
+  - code: nv_l2_bastion
+    prefab: {fileID: 6901750519892823380, guid: 655e3d652e277ef42a11f5c3cc5825fb, type: 3}
+    icon: {fileID: 21300000, guid: 9b798dd6ce4543f48e46e77eaab3feeb, type: 3}

@@ -27,6 +27,26 @@ namespace RAV.Tests.PlayMode
         }
 
         [Test]
+        public void EveryRegisteredVisualMeshHasGeometryEvenWhenInactive()
+        {
+            foreach (var vehicle in Vehicles())
+            {
+                // Start at the renderer so a missing filter or empty mesh cannot skip this check.
+                var visuals = vehicle.GetComponentsInChildren<MeshRenderer>(true)
+                    .Where(renderer => renderer.name == "VisualMesh").ToArray();
+                Assert.IsNotEmpty(visuals, vehicle.name);
+                foreach (var renderer in visuals)
+                {
+                    var location = vehicle.name + "/" + renderer.transform.parent.name + "/" + renderer.name;
+                    var filter = renderer.GetComponent<MeshFilter>();
+                    Assert.IsNotNull(filter, location);
+                    Assert.IsNotNull(filter.sharedMesh, location);
+                    Assert.Greater(filter.sharedMesh.vertexCount, 0, location);
+                }
+            }
+        }
+
+        [Test]
         public void ScopedGunMasksOnlyRegisteredGunMeshesOnEveryProductionRobot()
         {
             var holder = new GameObject("Scope fixture");
@@ -105,7 +125,7 @@ namespace RAV.Tests.PlayMode
         public IEnumerator FlightSpeedAndDetachedGravityMatchProductionScale()
         {
             var stats = Type.GetType("RAV.Scripts.Gameplay.Robots.VehicleRuntimeStats, Assembly-CSharp", true);
-            Assert.That(stats.GetMethod("FlightSpeed").Invoke(null, new object[] { 70f }), Is.EqualTo(105f));
+            Assert.That(stats.GetMethod("FlightSpeed").Invoke(null, new object[] { 70f }), Is.EqualTo(157.5f));
             var gravity = Type.GetType("RAV.Scripts.Gameplay.Robots.DetachedPartGravity, Assembly-CSharp", true);
             var part = new GameObject("Detached").AddComponent<Rigidbody>();
             var other = new GameObject("Control").AddComponent<Rigidbody>();

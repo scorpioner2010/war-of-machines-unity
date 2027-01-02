@@ -182,13 +182,18 @@ public class DeathLogic : MonoBehaviour, IVehicleRootAware
         DisableVehicleGameplayColliders();
         DisableConfiguredColliders(collidersToDisableOnDeath);
         Vector3 destructionCenter = GetDeathCenter();
-        if (visibleAtDeath && hasSpawnedNetworkObject && vehicleRoot != null && !vehicleRoot.IsOwner)
+        if (vehicleRoot != null && !vehicleRoot.IsOwner)
         {
-            SoundCaller.PlaySfx(AudioEventNames.HullBreak, destructionCenter)?.ConfigureCannon(false);
+            // Visibility can change before the destruction RPC arrives. Nearby
+            // explosions are still audible without revealing a hidden mesh.
+            bool nearby = AudioListenerRoot.TryGetPosition(out Vector3 ear) &&
+                          (ear - destructionCenter).sqrMagnitude <= 60f * 60f;
+            if (visibleAtDeath || nearby)
+                SoundCaller.PlaySfx(AudioEventNames.HullBreak, destructionCenter)?.ConfigureDestruction(nearby);
         }
 
         // Solids must remain visible even when the *live* enemy was unspotted.
-        // Do not reveal that enemy with a remote explosion or sound.
+        // Do not reveal that enemy with a distant explosion or sound.
         if (_wreck && !_wreck.GetComponent<MechanicalWreck>())
         {
             _wreck.gameObject.AddComponent<MechanicalWreck>().Capture(vehicleRoot, detachableVisuals,

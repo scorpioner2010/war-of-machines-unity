@@ -48,7 +48,7 @@ Shader "Hidden/RAV/Map/Sunlit Air"
 
                 // Stratified samples integrate light only up to the nearest opaque surface.
                 // One hardware shadow lookup per step, without surface PCF kernels.
-                const int steps = 24;
+                const int steps = 16;
                 float jitter = frac(52.9829189 * frac(dot(input.positionCS.xy, float2(.06711056,.00583715))));
                 half visibility = 0;
                 [loop] for (int i = 0; i < steps; i++)

@@ -178,7 +178,7 @@ namespace RAV.Scripts.Gameplay.Robots
             }
 
             _lastVehicleName = vehicleName;
-            _healthBar.vehicleNameLabel.text = vehicleName;
+            _healthBar.vehicleNameLabel.text = vehicleName == "N-17 Bastion model 4" ? "N-17 Bastion\nmodel 4" : vehicleName;
         }
 
         private void RefreshVehicleIcon()

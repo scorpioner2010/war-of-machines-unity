@@ -33,6 +33,8 @@ namespace RAV.Scripts.Gameplay.Robots.t1
         [Tooltip("Visible foot centers can be offset from the grass contact boxes.")]
         [SerializeField] private MeshRenderer leftFootMesh;
         [SerializeField] private MeshRenderer rightFootMesh;
+        [SerializeField] private Vector3 leftContactLocal;
+        [SerializeField] private Vector3 rightContactLocal;
         [SerializeField, Min(0.1f)] private float markLifetime = DefaultMarkLifetime;
         [Header("Contact Timing")]
         [Tooltip("Time a foot must remain grounded while the robot moves forward or backward before creating one footprint.")]
@@ -239,6 +241,8 @@ namespace RAV.Scripts.Gameplay.Robots.t1
                 && (vehicleRoot.health == null || !vehicleRoot.health.IsDead);
         }
 
+        private readonly GroundDust _dust = new GroundDust();
+
         private void ProcessFoot(
             WalkerAnimationController.Foot foot,
             BoxCollider sole,
@@ -252,7 +256,10 @@ namespace RAV.Scripts.Gameplay.Robots.t1
             // Keep the landing tolerance for uneven terrain, but detect shallow uphill swings.
             bool inContact = hit && (foot.lifting ? !pose.lifted : pose.grounded);
             if (state.TryStamp(foot.lifting, inContact, Time.deltaTime, delay, pose.position, spacing))
+            {
                 AddMark(pose, now);
+                _dust.Kick(transform, pose.position, pose.normal, markWidth * markSize * VehicleScaleUtility.GetUniformScale(transform), true);
+            }
         }
 
         private Transform GetMovementTransform()
@@ -271,9 +278,9 @@ namespace RAV.Scripts.Gameplay.Robots.t1
             Vector3 center = sole ? sole.transform.TransformPoint(sole.center) : foot.position;
             if (footMesh)
             {
-                Vector3 visualCenter = footMesh.transform.TransformPoint(footMesh.localBounds.center);
-                center.x = visualCenter.x;
-                center.z = visualCenter.z;
+                // Stored in each boot's own coordinates, so yaw, pitch and IK all apply.
+                Vector3 point = footMesh == leftFootMesh ? leftContactLocal : rightContactLocal;
+                center = footMesh.transform.TransformPoint(point);
             }
             Vector3 rayOrigin = center + Vector3.up * (raycastHeight * scale);
             float rayLength = (raycastHeight + raycastDistance) * scale;
@@ -306,7 +313,7 @@ namespace RAV.Scripts.Gameplay.Robots.t1
             pose.position = hit.point + worldSpawnOffset + Vector3.up * (surfaceOffset * scale);
             pose.normal = hit.normal;
             pose.forward = forward.normalized;
-            float halfThickness = sole
+            float halfThickness = !footMesh && sole
                 ? Mathf.Abs(Vector3.Dot(sole.transform.TransformVector(Vector3.forward * (sole.size.z * .5f)), hit.normal))
                 : 0f;
             float clearance = Vector3.Dot(center - hit.point, hit.normal) - halfThickness;
@@ -476,6 +483,7 @@ namespace RAV.Scripts.Gameplay.Robots.t1
 
         private void OnDisable()
         {
+            _dust.Clear();
             ClearMarks();
             if (_meshRenderer != null)
             {

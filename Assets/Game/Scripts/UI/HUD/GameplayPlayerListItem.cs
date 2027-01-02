@@ -135,7 +135,7 @@ namespace RAV.Scripts.UI.HUD
 
             if (vehicleTypeText != null)
             {
-                vehicleTypeText.text = string.IsNullOrEmpty(_vehicleType) ? "-" : _vehicleType;
+                vehicleTypeText.text = string.IsNullOrEmpty(_vehicleType) ? "-" : _vehicleType == "N-17 Bastion model 4" ? "N-17 Bastion" : _vehicleType;
             }
 
             if (killsText != null)

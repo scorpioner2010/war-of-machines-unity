@@ -11,6 +11,8 @@ namespace RAV.Scripts.Gameplay.Robots.t2
         {
             public Transform transform;
             public float rotationSpeed = 2500f;
+            [HideInInspector] public float radius;
+            [System.NonSerialized] public float rollSign;
         }
 
         private const float InputThreshold = 0.01f;
@@ -28,8 +30,12 @@ namespace RAV.Scripts.Gameplay.Robots.t2
 
         private AudioPreset _movementAudio;
         private float _movementVolume;
-        private Vector2 _trackSpeeds;
-        private Vector2 _wheelSpeeds;
+        // Pitch in world metres at the authored vehicle scale.
+        [SerializeField] private Vector2 linkPitch;
+        private bool _hasPose;
+        [SerializeField] private TrackRun[] runs = System.Array.Empty<TrackRun>();
+        private Vector3 _previousPosition, _previousForward;
+        private Vector2 _pendingTravel, _beltVelocity;
 
         public void SetVehicleRoot(VehicleRoot root)
         {
@@ -47,21 +53,6 @@ namespace RAV.Scripts.Gameplay.Robots.t2
             }
 
             Vector2 movement = vehicleRoot.inputManager.AnimMove;
-            float forwardInput = movement.y;
-            float turnInput = forwardInput < 0f ? -movement.x : movement.x;
-            float trackForwardInput = -forwardInput;
-
-            ResolveTrackSpeeds(trackForwardInput, turnInput, out float leftTrackSpeed, out float rightTrackSpeed);
-            ResolveTrackSpeeds(forwardInput, turnInput, out float leftWheelSpeed, out float rightWheelSpeed);
-
-            // Blend the resolved sides so braking, reversing and pivoting cannot
-            // switch belt and wheel direction in one network update.
-            float blend = VehicleMotionSmoothing.Blend(16f, Time.deltaTime);
-            _trackSpeeds = Vector2.Lerp(_trackSpeeds, new Vector2(leftTrackSpeed, rightTrackSpeed), blend);
-            _wheelSpeeds = Vector2.Lerp(_wheelSpeeds, new Vector2(leftWheelSpeed, rightWheelSpeed), blend);
-            AnimateTrackTextures(_trackSpeeds.x, _trackSpeeds.y);
-            RotateWheels(leftWheels, _wheelSpeeds.x);
-            RotateWheels(rightWheels, _wheelSpeeds.y);
             UpdateMovementAudio(movement);
         }
 
@@ -104,7 +95,7 @@ namespace RAV.Scripts.Gameplay.Robots.t2
 
         private void OnDisable()
         {
-            _trackSpeeds = _wheelSpeeds = Vector2.zero;
+            ResetTravel();
             StopMovementAudio();
         }
 
@@ -141,42 +132,86 @@ namespace RAV.Scripts.Gameplay.Robots.t2
             }
         }
 
-        private void AnimateTrackTextures(float leftSpeed, float rightSpeed)
+        private void ResetTravel()
         {
-            if (trackRenderers != null && trackRenderers.Length > 0 && trackRenderers[0] != null)
-            {
-                Material leftMaterial = trackRenderers[0].material;
-                Vector2 offset = leftMaterial.mainTextureOffset;
-                offset.y -= leftSpeed * VehicleMotionSmoothing.Step(Time.deltaTime);
-                leftMaterial.mainTextureOffset = offset;
-            }
-
-            if (trackRenderers != null && trackRenderers.Length > 1 && trackRenderers[1] != null)
-            {
-                Material rightMaterial = trackRenderers[1].material;
-                Vector2 offset = rightMaterial.mainTextureOffset;
-                offset.y -= rightSpeed * VehicleMotionSmoothing.Step(Time.deltaTime);
-                rightMaterial.mainTextureOffset = offset;
-            }
+            _hasPose = false;
+            _pendingTravel = _beltVelocity = Vector2.zero;
         }
 
-        private static void RotateWheels(Wheel[] wheels, float inputSpeed)
+        // Critically damped step response. Spread a position packet over render frames
+        // while preserving every metre of travel, including a short move followed by a stop.
+        private float TakeTravel(int side, float distance, float dt)
         {
-            if (wheels == null || Mathf.Abs(inputSpeed) <= 0.001f)
+            const float response = 36f;
+            float due = _pendingTravel[side] + distance;
+            float speed = _beltVelocity[side];
+            if (Mathf.Abs(due) < .00005f && Mathf.Abs(speed) < .002f)
             {
+                _pendingTravel[side] = _beltVelocity[side] = 0f;
+                return due;
+            }
+
+            float decay = Mathf.Exp(-response * dt);
+            float change = (response * due - speed) * dt;
+            _pendingTravel[side] = (due + change) * decay;
+            _beltVelocity[side] = (speed + response * change) * decay;
+            return due - _pendingTravel[side];
+        }
+
+        private void LateUpdate()
+        {
+            if (vehicleRoot == null || (vehicleRoot.health != null && vehicleRoot.health.IsDead)
+                || runs == null || runs.Length != 2 || trackRenderers == null || trackRenderers.Length < 2 || !trackRenderers[0] || !trackRenderers[1])
+            {
+                ResetTravel();
                 return;
             }
 
-            float deltaTime = VehicleMotionSmoothing.Step(Time.deltaTime);
-            for (int i = 0; i < wheels.Length; i++)
-            {
-                Wheel wheel = wheels[i];
-                if (wheel == null || wheel.transform == null || wheel.transform.parent == null)
-                {
-                    continue;
-                }
+            Transform chassis = GetMovementAudioTransform();
+            Vector3 forward = Vector3.ProjectOnPlane(chassis.forward, Vector3.up).normalized;
+            Vector3 position = chassis.position;
+            Vector3 delta = position - _previousPosition;
+            float jumpLimit = Mathf.Max(5f, 85f * Time.deltaTime);
+            if (_hasPose && (delta.sqrMagnitude > jumpLimit * jumpLimit || Vector3.Dot(forward, _previousForward) < .5f))
+                ResetTravel();
 
-                wheel.transform.Rotate(Vector3.back * inputSpeed * deltaTime * wheel.rotationSpeed);
+            if (_hasPose)
+            {
+                // A changing suspension pose or renderer AABB must not drive either sprocket.
+                Vector3 heading = (forward + _previousForward).normalized;
+                float travel = Vector3.Dot(delta, heading);
+                if (Mathf.Abs(travel) > .00001f)
+                {
+                    float grade = Mathf.Clamp(delta.y, -Mathf.Abs(travel), Mathf.Abs(travel));
+                    travel = Mathf.Sign(travel) * Mathf.Sqrt(travel * travel + grade * grade);
+                }
+                float yaw = Vector3.SignedAngle(_previousForward, forward, Vector3.up) * Mathf.Deg2Rad;
+                for (int side = 0; side < 2; ++side)
+                {
+                    float offset = runs[side].lateralOffset;
+                    float step = TakeTravel(side, travel - yaw * offset, Time.deltaTime);
+                    Advance(side, step, side == 0 ? leftWheels : rightWheels);
+                }
+            }
+            _previousPosition = position;
+            _previousForward = forward;
+            _hasPose = true;
+        }
+
+        private void Advance(int side, float distance, Wheel[] wheels)
+        {
+            if (linkPitch[side] > 0f && trackRenderers[side] is SkinnedMeshRenderer skin)
+                runs[side].Move(skin, distance / linkPitch[side]);
+
+            if (wheels == null || distance == 0f) return;
+            foreach (Wheel wheel in wheels)
+            {
+                if (wheel == null || !wheel.transform || wheel.radius <= .01f) continue;
+                // Axles are mirrored on some prefabs. Rotate about the hub's own bearing,
+                // even when the visual chassis rolls independently of the movement root.
+                if (wheel.rollSign == 0f)
+                    wheel.rollSign = Mathf.Sign(Vector3.Dot(wheel.transform.forward, GetMovementAudioTransform().right));
+                wheel.transform.Rotate(0f, 0f, wheel.rollSign * distance * Mathf.Rad2Deg / wheel.radius, Space.Self);
             }
         }
 

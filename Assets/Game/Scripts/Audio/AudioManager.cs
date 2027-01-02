@@ -15,6 +15,7 @@ namespace RAV.Scripts.Audio
         private AudioRolloffMode _sfxRolloffMode = AudioRolloffMode.Logarithmic;
 
         public const string MusicVol = "MusicVol";
+        public const string CommanderVol = "CommanderVol";
         public const string SfxVol = "SFXVol";
         public const string UIVol = "UIVol";
         public const float DefaultSfxMinDistance = 8f;
@@ -235,6 +236,7 @@ namespace RAV.Scripts.Audio
             {
                 SoundType.Music => MusicVol,
                 SoundType.Sfx => SfxVol,
+                SoundType.Commander => CommanderVol,
                 SoundType.Ui => UIVol,
                 _ => UIVol
             };
@@ -257,5 +259,6 @@ namespace RAV.Scripts.Audio
         Music,
         Sfx,
         Ui,
+        Commander,
     }
 }

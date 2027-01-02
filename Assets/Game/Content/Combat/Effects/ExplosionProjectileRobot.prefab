@@ -42,7 +42,7 @@ ParticleSystem:
   m_GameObject: {fileID: 1923187030869786400}
   serializedVersion: 8
   lengthInSec: 5
-  simulationSpeed: 1.12
+  simulationSpeed: 2.04
   stopAction: 0
   cullingMode: 1
   ringBufferMode: 0
@@ -5028,7 +5028,7 @@ ParticleSystem:
   m_GameObject: {fileID: 4892341824943039758}
   serializedVersion: 8
   lengthInSec: 1
-  simulationSpeed: 9.8
+  simulationSpeed: 11.2
   stopAction: 0
   cullingMode: 1
   ringBufferMode: 0
@@ -9732,7 +9732,7 @@ ParticleSystem:
   m_GameObject: {fileID: 5613032812152351825}
   serializedVersion: 8
   lengthInSec: 4
-  simulationSpeed: 1
+  simulationSpeed: 1.85
   stopAction: 0
   cullingMode: 1
   ringBufferMode: 0
@@ -14655,7 +14655,7 @@ ParticleSystem:
   m_GameObject: {fileID: 5785061843102878441}
   serializedVersion: 8
   lengthInSec: 6
-  simulationSpeed: 1.22
+  simulationSpeed: 2.18
   stopAction: 0
   cullingMode: 3
   ringBufferMode: 0
@@ -19728,7 +19728,7 @@ ParticleSystem:
   m_GameObject: {fileID: 8652669924840457589}
   serializedVersion: 8
   lengthInSec: 1
-  simulationSpeed: 5.4
+  simulationSpeed: 7.8
   stopAction: 0
   cullingMode: 1
   ringBufferMode: 0
@@ -24523,7 +24523,7 @@ MonoBehaviour:
     impactGlowHaloBaseColor: {r: 1, g: 1, b: 1, a: 1}
     impactGlowHaloSizeMultiplier: 1
     impactGlowDecalEmissionStrength: 1
-    impactGlowFadeDuration: 2
+    impactGlowFadeDuration: 0.82
     impactDecalWidth: 0.2
     impactDecalHeight: 0.2
     impactDecalProjectionDepth: 0.6

@@ -54,14 +54,14 @@ public static partial class MapHighFidelityBuilder
         Add<Tonemapping>().mode.Override(TonemappingMode.ACES);
         var color = Add<ColorAdjustments>();
         color.contrast.Override(11f);
-        color.saturation.Override(2f);
+        color.saturation.Override(-1f);
         var white = Add<WhiteBalance>();
-        white.temperature.Override(-3f);
+        white.temperature.Override(-1f);
         white.tint.Override(1f);
         var grade=Add<ShadowsMidtonesHighlights>();
-        grade.shadows.Override(new Vector4(.94f,.98f,1.035f,0));
+        grade.shadows.Override(new Vector4(.97f,1f,1.027f,.012f));
         grade.midtones.Override(new Vector4(1.01f,1f,.98f,0));
-        grade.highlights.Override(new Vector4(1.035f,1f,.94f,0));
+        grade.highlights.Override(new Vector4(1.02f,1f,.967f,0));
         var bloom=Add<Bloom>();
         bloom.threshold.Override(1.4f);
         bloom.intensity.Override(.13f);
@@ -74,10 +74,10 @@ public static partial class MapHighFidelityBuilder
         var existingTerrain = terrains.First(t=>t.materialTemplate!=null).materialTemplate;
         var terrainMat=new Material(existingTerrain) { name="MapTerrainHigh", shader=Shader.Find("RAV/Map/Terrain Lit") };
         AssetDatabase.CreateAsset(terrainMat,Root+"/MapTerrainHigh.mat");
-        var skySource=AssetDatabase.LoadAssetAtPath<Material>("Assets/TerrainDemoScene_URP/Prefabs/Skybox/Materials/Sky.mat");
-        var sky = new Material(skySource) {name="MapHighSky"};
-        // The source EXR is calibrated around 0.0035, not unit exposure.
-        sky.SetFloat("_Exposure",.0035f);
+        var sky = new Material(Shader.Find("RAV/Map/Daylight")) {name="MapHighSky"};
+        sky.SetTexture("_Tex",AssetDatabase.LoadAssetAtPath<Cubemap>(Root+"/EpicBlueSunset.png"));
+        sky.SetFloat("_Rotation",244f);
+        sky.SetFloat("_Exposure",1f);
         AssetDatabase.CreateAsset(sky,Root+"/MapHighSky.mat");
         var originalSky=RenderSettings.skybox;
         var originalRotation=sun.transform.rotation;
@@ -127,7 +127,7 @@ public static partial class MapHighFidelityBuilder
             probe.size=new Vector3(230,75,230);
             probe.boxProjection=true;
             probe.blendDistance=35;
-            probe.intensity=.85f;
+            probe.intensity=.39f;
             probe.cullingMask=~0;
             probe.clearFlags=ReflectionProbeClearFlags.Skybox;
             probe.hdr=true;
@@ -166,7 +166,7 @@ public static partial class MapHighFidelityBuilder
         var originalRotation=sun.transform.rotation;
         var originalColor=sun.color;
         var originalIntensity=sun.intensity;
-        sky.SetFloat("_Exposure",.0035f);
+        sky.SetFloat("_Exposure",1f);
         var owner=UnityEngine.Object.FindFirstObjectByType<MapGraphicsQuality>(FindObjectsInactive.Include);
         var ownerSerialized=new SerializedObject(owner);
         ownerSerialized.FindProperty("mediumSky").objectReferenceValue=originalSky;
@@ -194,7 +194,7 @@ public static partial class MapHighFidelityBuilder
                 if(cube==null)throw new InvalidOperationException("Reflection is not a cubemap: "+path);
                 probe.mode=ReflectionProbeMode.Custom;
                 probe.customBakedTexture=cube;
-                probe.intensity=.75f;
+                probe.intensity=.39f;
                 probe.enabled=false;
             }
         }

@@ -10,6 +10,33 @@ namespace RAV.Tests.PlayMode
     public sealed class CloseRangeProjectilePlayModeTests
     {
         [Test]
+        public void LethalTrailDoublesOnlyForCurrentFlight()
+        {
+            var go = new GameObject("Pooled tracer");
+            try
+            {
+                Type type = FindGameType("Projectile");
+                var projectile = go.AddComponent(type);
+                var trail = go.AddComponent<TrailRenderer>();
+                const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+                type.GetField("_trailRenderer", flags).SetValue(projectile, trail);
+                type.GetField("_normalTrailTime", flags).SetValue(projectile, 0.425f);
+                type.GetField("_tracerConfigured", flags).SetValue(projectile, true);
+                type.GetField("_visualsEnabled", flags).SetValue(projectile, true);
+                var reset = type.GetMethod("ResetTracerForFlight", flags);
+                reset.Invoke(projectile, null);
+                Assert.AreEqual(0.425f, trail.time, 0.001f);
+                var extend = type.GetMethod("ExtendLethalTracer");
+                extend.Invoke(projectile, null);
+                extend.Invoke(projectile, null);
+                Assert.AreEqual(0.85f, trail.time, 0.001f);
+                reset.Invoke(projectile, null);
+                Assert.AreEqual(0.425f, trail.time, 0.001f);
+            }
+            finally { UnityEngine.Object.DestroyImmediate(go); }
+        }
+
+        [Test]
         public void ShotHudStatusUsesGlyphOnlyForAutonomousControl()
         {
             Type shooterType = FindGameType("RAV.Scripts.Gameplay.Robots.NetworkWeaponShooter");
@@ -89,6 +116,7 @@ namespace RAV.Tests.PlayMode
                 BoxCollider targetBox = targetObject.AddComponent<BoxCollider>();
                 targetBox.size = new Vector3(2f, 2f, 2f);
                 targetCollider = targetBox;
+                RegisterTestArmor(targetObject, targetBox);
 
                 Component projectile = projectileObject.AddComponent(projectileType);
                 MethodInfo init = projectileType.GetMethod("Init", BindingFlags.Instance | BindingFlags.Public);
@@ -233,6 +261,7 @@ namespace RAV.Tests.PlayMode
                 armorObject.layer = LayerMask.NameToLayer("Armor");
                 BoxCollider armorCollider = armorObject.AddComponent<BoxCollider>();
                 armorCollider.size = new Vector3(2f, 2f, 1.8f);
+                RegisterTestArmor(targetObject, armorCollider);
 
                 Component projectile = projectileObject.AddComponent(projectileType);
                 MethodInfo init = projectileType.GetMethod("Init", BindingFlags.Instance | BindingFlags.Public);
@@ -270,7 +299,10 @@ namespace RAV.Tests.PlayMode
                     });
 
                 Physics.SyncTransforms();
-                yield return null;
+                // The plate starts 2.1 m away. At 100 m/s a single render frame
+                // can be shorter than the projectile's flight time.
+                float deadline = Time.time + .1f;
+                do { yield return null; } while (!hitCalled && Time.time < deadline);
 
                 Assert.IsTrue(hitCalled);
                 Assert.AreSame(armorCollider, resolvedCollider);
@@ -338,6 +370,16 @@ namespace RAV.Tests.PlayMode
             {
                 UnityEngine.Object.DestroyImmediate(projectileObject);
             }
+        }
+
+        private static void RegisterTestArmor(GameObject target, Collider armor)
+        {
+            // Real vehicles register armor via the controller, independently of visual meshes.
+            var rootType = FindGameType("RAV.Scripts.Gameplay.Robots.VehicleRoot");
+            var root = target.GetComponent(rootType) ?? target.AddComponent(rootType);
+            var controller = target.AddComponent(FindGameType("RAV.Scripts.Gameplay.Robots.VehicleArmorController"));
+            controller.GetType().GetField("turretColliders").SetValue(controller, new Collider[] { armor });
+            controller.GetType().GetMethod("SetVehicleRoot").Invoke(controller, new object[] { root });
         }
 
         private static Type FindGameType(string typeName)

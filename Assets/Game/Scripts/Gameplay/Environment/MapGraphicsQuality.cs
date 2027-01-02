@@ -179,9 +179,9 @@ namespace RAV.Scripts.Gameplay.MapPresentation
                 }
                 // Keep the sun azimuth aligned with the baked canopy mask on every tier.
                 sun.transform.rotation = Quaternion.Euler(veryHigh ? 28f : 31f, -118f, 0f);
-                sun.intensity = _quality switch { VeryHigh => 4.18f, 2 => 3.52f, 1 => 2.65f, _ => 1.72f };
-                sun.color = veryHigh ? new Color(1f,.935f,.81f) : new Color(1f,.948f,.859f);
-                sun.shadowStrength = veryHigh ? .83f : high ? .8f : .76f;
+                sun.intensity = _quality switch { VeryHigh => 3.38f, 2 => 3.14f, 1 => 2.52f, _ => 1.72f };
+                sun.color = veryHigh ? new Color(1f,.944f,.832f) : new Color(1f,.948f,.859f);
+                sun.shadowStrength = veryHigh ? .87f : high ? .84f : .76f;
             }
             ApplyEnvironment(high);
             daylight.enabled = _quality > 0;
@@ -211,8 +211,8 @@ namespace RAV.Scripts.Gameplay.MapPresentation
             camera.antialiasing = AntialiasingMode.TemporalAntiAliasing;
             bool veryHigh = _quality == VeryHigh;
             camera.taaSettings.quality = veryHigh ? TemporalAAQuality.VeryHigh : TemporalAAQuality.High;
-            camera.taaSettings.baseBlendFactor = veryHigh ? .68f : .79f;
-            camera.taaSettings.contrastAdaptiveSharpening = veryHigh ? .41f : .27f;
+            camera.taaSettings.baseBlendFactor = veryHigh ? .51f : .62f;
+            camera.taaSettings.contrastAdaptiveSharpening = veryHigh ? .43f : .34f;
             camera.resetHistory = true;
         }
 
@@ -234,14 +234,14 @@ namespace RAV.Scripts.Gameplay.MapPresentation
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Exponential;
             bool veryHigh = _quality == VeryHigh;
-            RenderSettings.fogColor = high ? new Color(.595f,.684f,.757f) : new Color(.571f,.643f,.699f);
+            RenderSettings.fogColor = high ? new Color(.675f,.733f,.778f) : new Color(.655f,.713f,.766f);
             // Sunlit air integrates the first 210 m in the Very High renderer.
-            RenderSettings.fogDensity = veryHigh ? .00053f : high ? .00069f : .00065f;
+            RenderSettings.fogDensity = veryHigh ? .00072f : high ? .00086f : .00081f;
             RenderSettings.ambientMode = AmbientMode.Skybox;
             RenderSettings.ambientIntensity = 1f;
             var probe = new SphericalHarmonicsL2();
-            float sky = veryHigh ? .51f : high ? .43f : .35f;
-            probe.AddAmbientLight(veryHigh ? new Color(.295f,.32f,.35f) : new Color(.28f,.308f,.34f));
+            float sky = veryHigh ? .43f : high ? .4f : .35f;
+            probe.AddAmbientLight(veryHigh ? new Color(.241f,.268f,.304f) : new Color(.245f,.272f,.305f));
             probe.AddDirectionalLight(Vector3.up, new Color(.51f,.69f,.88f), sky);
             probe.AddDirectionalLight(Vector3.down, new Color(.55f,.46f,.32f), high ? .42f : .32f);
             // Broad sky fill on the side facing away from the sun. No extra shadow pass.

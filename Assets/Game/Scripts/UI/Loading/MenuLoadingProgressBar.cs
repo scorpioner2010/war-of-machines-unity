@@ -13,6 +13,25 @@ namespace RAV.Scripts.UI.Loading
         [SerializeField] private Sprite fullSprite;
         [SerializeField] private Sprite afterFullSprite;
 
+        [SerializeField] private Image convoyImage;
+        [SerializeField] private Sprite[] convoyScenes;
+        private int _lastConvoy = -1;
+
+        private void SelectConvoy()
+        {
+            if (!convoyImage || convoyScenes == null || convoyScenes.Length == 0) return;
+            int count = convoyScenes.Length;
+            // Keep the global gameplay RNG untouched and avoid consecutive repeats.
+            int offset = _lastConvoy < 0 ? 0 : 1;
+            int choices = Mathf.Max(1, count - offset);
+            int index = (Mathf.Max(0, _lastConvoy) + offset + (System.Environment.TickCount & int.MaxValue) % choices) % count;
+            if (convoyScenes[index])
+            {
+                convoyImage.sprite = convoyScenes[index];
+                _lastConvoy = index;
+            }
+        }
+
         public float Progress => progress;
 
         private void Awake()
@@ -22,6 +41,7 @@ namespace RAV.Scripts.UI.Loading
 
         private void OnEnable()
         {
+            SelectConvoy();
             Refresh();
         }
 

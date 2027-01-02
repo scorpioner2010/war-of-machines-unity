@@ -273,6 +273,7 @@ namespace RAV.Scripts.UI.Localization
                 { "PENETRATION STATUS", new[] { "СТАТУС ПРОБИТТЯ", "СТАТУС ПРОБИТИЯ" } },
                 { "aim status", new[] { "статус прицілювання", "статус прицеливания" } },
                 { "Music", new[] { "Музика", "Музыка" } },
+                { "Commander voice", new[] { "Голос командира", "Голос командира" } },
                 { "Sound effects", new[] { "Звукові ефекти", "Звуковые эффекты" } },
                 { "Interface", new[] { "Інтерфейс", "Интерфейс" } },
                 { "Vehicle", new[] { "Машина", "Машина" } },

@@ -48,7 +48,7 @@ namespace RAV.Scripts.UI.MainMenu
             if (nameText != null)
             {
                 ClientLocalizationRuntime.PreserveValue(nameText);
-                nameText.text = displayName;
+                nameText.text = data.IsPremium ? displayName.Replace(" model ", "\nmodel ") : displayName;
             }
 
             if (iconImage != null)
@@ -75,7 +75,7 @@ namespace RAV.Scripts.UI.MainMenu
 
             if (sellButton != null)
             {
-                bool canSell = !data.IsSelected && !data.IsBattleLocked;
+                bool canSell = !data.IsPremium && !data.IsSelected && !data.IsBattleLocked;
                 sellButton.gameObject.SetActive(canSell);
                 sellButton.interactable = canSell;
             }

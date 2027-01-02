@@ -7,6 +7,7 @@ Shader "RAV/Map/River"
         _Shallow_Water_Color ("Shallows", Color) = (.38,.49,.36,1)
         _Normal_Strength ("Ripple amplitude", Range(0, .2)) = .08
         _Sky ("Sky", Cube) = "" {}
+        _SkyRotation ("Sky rotation", Float) = 0
         _Exposure ("Sky exposure", Float) = .0035
     }
     SubShader
@@ -31,6 +32,7 @@ Shader "RAV/Map/River"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareOpaqueTexture.hlsl"
             TEXTURE2D(_Normal_Map);
             SAMPLER(sampler_Normal_Map);
+            #include "MapHorizon.hlsl"
             TEXTURECUBE(_Sky);
             SAMPLER(sampler_Sky);
             CBUFFER_START(UnityPerMaterial)
@@ -38,6 +40,7 @@ Shader "RAV/Map/River"
                 half4 _Shallow_Water_Color;
                 half _Normal_Strength;
                 float _Exposure;
+                float _SkyRotation;
             CBUFFER_END
 
             struct Varyings
@@ -122,7 +125,11 @@ Shader "RAV/Map/River"
 
                 float3 ray = reflect(-toEye, normal);
                 ray.y = max(ray.y, .01);
-                half3 sky = SAMPLE_TEXTURECUBE_LOD(_Sky,sampler_Sky,ray,3).rgb * _Exposure;
+                float sn, cs;
+                sincos(radians(_SkyRotation),sn,cs);
+                float3 skyRay = float3(cs*ray.x+sn*ray.z, ray.y, -sn*ray.x+cs*ray.z);
+                half3 sky = SAMPLE_TEXTURECUBE_LOD(_Sky,sampler_Sky,skyRay,3).rgb * _Exposure;
+                sky = MapDaylight(sky, skyRay.y);
                 sky = sky / (.9h + sky) * half3(.54h,.69h,.8h);
                 half3 reflection = ReflectedBank(input.positionWS, ray, sky);
                 half fresnel = .04h + .72h * pow(1 - saturate(dot(toEye, normal)), 4);

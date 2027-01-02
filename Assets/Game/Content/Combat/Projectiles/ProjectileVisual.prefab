@@ -118,13 +118,13 @@ MonoBehaviour:
     overrideProjectileMaterial: 1
     projectileMaterial: {fileID: 2100000, guid: f444cc14fffa4044bfbe275d1b0c19e1,
       type: 2}
-    projectileBaseColor: {r: 1, g: 0.58, b: 0.16, a: 1}
-    projectileEmissionColor: {r: 1, g: 0.35, b: 0.04, a: 1}
+    projectileBaseColor: {r: 1, g: 0.96, b: 0.86, a: 1}
+    projectileEmissionColor: {r: 1, g: 0.92, b: 0.76, a: 1}
     projectileEmissionIntensity: 5
     tracerEnabled: 1
     tracerRenderer: {fileID: 6397048010553405107}
     tracerMaterial: {fileID: 2100000, guid: e09e8aed58e546b29ca4b569e18788c9, type: 2}
-    tracerLifetime: 0.06
+    tracerLifetime: 0.425
     tracerStartWidth: 0.07
     tracerEndWidth: 0.012
     useTracerWidthCurve: 1
@@ -173,9 +173,9 @@ MonoBehaviour:
     tracerAllowOcclusionWhenDynamic: 0
     tracerGradient:
       serializedVersion: 2
-      key0: {r: 1, g: 0.92, b: 0.55, a: 0.42}
-      key1: {r: 1, g: 0.7, b: 0.28, a: 0.18}
-      key2: {r: 1, g: 0.48, b: 0.12, a: 0}
+      key0: {r: 1, g: 0.96, b: 0.85, a: 0.42}
+      key1: {r: 1, g: 0.88, b: 0.69, a: 0.18}
+      key2: {r: 1, g: 0.79, b: 0.54, a: 0}
       key3: {r: 0, g: 0, b: 0, a: 0}
       key4: {r: 0, g: 0, b: 0, a: 0}
       key5: {r: 0, g: 0, b: 0, a: 0}
@@ -266,7 +266,7 @@ TrailRenderer:
   m_SortingLayer: 0
   m_SortingOrder: 0
   m_MaskInteraction: 0
-  m_Time: 0.06
+  m_Time: 0.425
   m_PreviewTimeScale: 1
   m_Parameters:
     serializedVersion: 3
@@ -297,8 +297,8 @@ TrailRenderer:
       m_RotationOrder: 4
     colorGradient:
       serializedVersion: 2
-      key0: {r: 1, g: 0.92, b: 0.55, a: 0.42}
-      key1: {r: 1, g: 0.48, b: 0.12, a: 0}
+      key0: {r: 1, g: 0.96, b: 0.85, a: 0.42}
+      key1: {r: 1, g: 0.79, b: 0.54, a: 0}
       key2: {r: 0, g: 0, b: 0, a: 0}
       key3: {r: 0, g: 0, b: 0, a: 0}
       key4: {r: 0, g: 0, b: 0, a: 0}

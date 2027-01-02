@@ -141,6 +141,19 @@ public sealed class MapGraphicsQualityTests
                 tex.ReadPixels(new Rect(0,0,1920,1080),0,0);
                 RenderTexture.active=prev;
                 File.WriteAllBytes("Logs/MapQuality/"+q+".png",tex.EncodeToPNG());
+                if (q == 3)
+                {
+                    Assert.IsTrue(RenderSettings.skybox.shader.isSupported);
+                    Assert.AreEqual("RAV/Map/Daylight", RenderSettings.skybox.shader.name);
+                    cam.transform.position = group.transform.GetChild(0).position + new Vector3(0, 5, -12);
+                    cam.transform.rotation = Quaternion.Euler(6, 0, 0);
+                    for (int frame = 0; frame < 15; frame++) yield return null;
+                    prev = RenderTexture.active;
+                    RenderTexture.active = target;
+                    tex.ReadPixels(new Rect(0,0,1920,1080),0,0);
+                    RenderTexture.active = prev;
+                    File.WriteAllBytes("Logs/MapQuality/horizon.png", tex.EncodeToPNG());
+                }
             }
         }
         finally

@@ -218,6 +218,13 @@ namespace RAV.Scripts.Audio
             return PlaySfx(eventName, position);
         }
 
+        internal static AudioPreset PlayCommander(string eventName)
+        {
+            if (!CanPlay()) return null;
+            var clip = _in.resources.GetResource(eventName, SoundType.Sfx);
+            return _in.Manager.Play(clip, SoundType.Commander);
+        }
+
         public static AudioPreset PlaySfx(string eventName, Vector3 position)
         {
             if (!CanPlay())
@@ -281,7 +288,7 @@ namespace RAV.Scripts.Audio
             if (!local && AudioListenerRoot.TryGetPosition(out Vector3 listener)
                 && (position - listener).sqrMagnitude >= _in.distantShotMeters * _in.distantShotMeters)
             {
-                string distant = eventName == AudioEventNames.HeavyShot
+                string distant = eventName == AudioEventNames.HeavyShot || eventName == AudioEventNames.TierFourShot
                     ? AudioEventNames.DistantHeavyShot : AudioEventNames.DistantShot;
                 sound = _in.resources.GetResource(distant, SoundType.Sfx);
             }
@@ -313,6 +320,7 @@ namespace RAV.Scripts.Audio
 
         public static void StopBattleAudio()
         {
+            CommanderRadio.Reset();
             bool wasActive = _battleAudioActive;
             _battleAudioActive = false;
 

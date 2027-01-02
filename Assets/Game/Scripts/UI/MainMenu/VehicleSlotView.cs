@@ -147,6 +147,7 @@ namespace RAV.Scripts.UI.MainMenu
         public Sprite Icon;
         public bool IsSelected;
         public bool IsBattleLocked;
+        public bool IsPremium;
         public bool HasSalePrice;
         public int PurchaseCost;
         public int SalePrice;

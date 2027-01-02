@@ -74,6 +74,16 @@ public sealed class GraphicsSettingsEditModeTests
     }
 
     [Test]
+    public void DaylightUsesCompiledSkyShader()
+    {
+        var sky = AssetDatabase.LoadAssetAtPath<Material>(
+            "Assets/Game/Content/Configuration/UnitySettings/MapHigh/MapHighSky.mat");
+        Assert.AreEqual("RAV/Map/Daylight", sky.shader.name);
+        Assert.IsNotNull(sky.GetTexture("_Tex"));
+        Assert.IsFalse(ShaderUtil.ShaderHasError(sky.shader));
+    }
+
+    [Test]
     public void MapAtmosphereMaterialReferencesCompiledShader()
     {
         const string path = "Assets/Game/Content/Configuration/UnitySettings/MapHigh/MapSunShafts.mat";

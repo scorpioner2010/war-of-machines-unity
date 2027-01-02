@@ -214,3 +214,6 @@ In local menu test mode only, RobotView activates its own scene object before bu
 - HangarGraphicsQuality on RobotPlatform owns preview light tiers and the menu camera only. High / Very High use URP slot 1 for indoor SSAO and one / two shadowed beams. On disable reset the camera to the gameplay default. Low uses a single key. Medium uses two lights and the balanced SSAO renderer.
 
 RobotView places the preview before activation. Walker movement and terrain alignment skip menu instances. TreeItem uses the original 284 by 100 landscape footprint with the existing localized level, prices and ownership status. DevelopmentTree derives spacing from that prefab.
+Client scene stores the four full-screen illustrations. MenuLoadingProgressBar selects one of three convoy sprites when enabled, independently of gameplay RNG.
+
+N-17 Bastion model 4 (nv_l2_bastion) is an admin-granted premium. It has an owned hangar card and no research node or sell button. Rebuild the client and dedicated server with the same network prefab collection.

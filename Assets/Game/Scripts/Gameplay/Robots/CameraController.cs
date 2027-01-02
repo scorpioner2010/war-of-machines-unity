@@ -16,18 +16,15 @@ namespace RAV.Scripts.Gameplay.Robots
     public class CameraController : MonoBehaviour, IVehicleRootAware, IVehicleInitializable
     {
         private const int DefaultZoomStep = 0;
-        private const float DeathSpectatorKillerDelaySeconds = 5f;
-        private const float DeathSpectatorIntroSeconds = 3f;
-        private const float DeathSpectatorKillerViewSeconds = DeathSpectatorIntroSeconds * 2f;
-        private const float DeathSpectatorTargetLossHoldSeconds = 5f;
+        private const float DeathViewSeconds = 1.6f;
+        private const float DeathSpectatorTargetLossHoldSeconds = 0.6f;
         private const float DiagnosticSnapshotIntervalSeconds = 0.5f;
         private const float InitialGameplayCameraPitchDegrees = 33f;
 
         private enum DeathSpectatorPhase
         {
             Inactive,
-            KillerDelay,
-            KillerIntro,
+            SideView,
             DeathWreck,
             AllyFollow,
             AllyTargetLossHold
@@ -48,10 +45,8 @@ namespace RAV.Scripts.Gameplay.Robots
         private bool _sniperUiApplied;
         private bool _initialized;
         private DeathSpectatorPhase _deathSpectatorPhase;
-        private float _deathSpectatorKillerDelayEndTime;
-        private float _deathSpectatorIntroEndTime;
+        private float _deathSpectatorSideViewEndTime;
         private float _deathSpectatorTargetLossEndTime;
-        private int _pendingKillerObjectId = -1;
         private MatchTeam _spectatorTeam = MatchTeam.None;
         private VehicleRoot _spectatorTarget;
         private int _spectatorTargetIndex = -1;
@@ -457,12 +452,11 @@ namespace RAV.Scripts.Gameplay.Robots
             }
 
             LogCameraDiagnostics($"DEATH_BEGIN killerObjectId={killerObjectId}");
+            CommanderRadio.Speak(RadioCue.Offline);
             SoundCaller.PlaySfx(AudioEventNames.OwnRobotDestroyed, vehicleRoot.transform.position)?.ConfigureForeground(20);
             DetachFromVehicleForDeath();
-            _deathSpectatorPhase = DeathSpectatorPhase.KillerDelay;
-            _deathSpectatorKillerDelayEndTime = Time.unscaledTime + DeathSpectatorKillerDelaySeconds;
-            _deathSpectatorIntroEndTime = 0f;
-            _pendingKillerObjectId = killerObjectId;
+            _deathSpectatorPhase = DeathSpectatorPhase.SideView;
+            _deathSpectatorSideViewEndTime = Time.unscaledTime + DeathViewSeconds;
             CacheSpectatorTeam();
             SpectatorTeamContext.Capture(_spectatorTeam);
             RegisterActiveDeathSpectator();
@@ -472,44 +466,31 @@ namespace RAV.Scripts.Gameplay.Robots
             {
                 ApplyZoomStep(DefaultZoomStep, true);
             }
+            // Frame the hull from its flank even when death occurs in the scope.
+            var hull = vehicleRoot.objectMover ? vehicleRoot.objectMover.transform : vehicleRoot.transform;
+            var pivot = hull.position + Vector3.up * 1.6f;
+            _X = hull.eulerAngles.y + 75f;
+            _Y = 18f;
+            var view = Quaternion.Euler(_Y, _X, 0f);
+            transform.SetPositionAndRotation(pivot - view * Vector3.forward * 12f, view);
+            ResolveCameraCollision(pivot);
+            _deathCameraPosition = transform.position;
+            _deathCameraRotation = transform.rotation;
             LogCameraDiagnostics("DEATH_AFTER_ZOOM_RESET");
 
         }
 
         private void UpdateDeathSpectator()
         {
-            if (_deathSpectatorPhase == DeathSpectatorPhase.KillerDelay)
+            if (_deathSpectatorPhase == DeathSpectatorPhase.SideView)
             {
-                if (Time.unscaledTime < _deathSpectatorKillerDelayEndTime)
+                if (Time.unscaledTime < _deathSpectatorSideViewEndTime)
                 {
                     return;
                 }
 
-                _deathSpectatorPhase = DeathSpectatorPhase.KillerIntro;
-                _deathSpectatorIntroEndTime = Time.unscaledTime + DeathSpectatorKillerViewSeconds;
-                TryResolveKillerTarget();
-                if (_pendingKillerObjectId < 0 && !IsLiveBattleVehicle(_spectatorTarget))
-                {
+                if (!TrySelectNextSpectatorTargetAfterLoss())
                     EnterDeathWreck();
-                }
-
-                return;
-            }
-
-            if (_deathSpectatorPhase == DeathSpectatorPhase.KillerIntro)
-            {
-                TryResolveKillerTarget();
-                if (_pendingKillerObjectId < 0 && !IsLiveBattleVehicle(_spectatorTarget))
-                {
-                    EnterDeathWreck();
-                    return;
-                }
-
-                if (Time.unscaledTime >= _deathSpectatorIntroEndTime)
-                {
-                    EnterDeathWreck();
-                }
-
                 return;
             }
 
@@ -530,29 +511,15 @@ namespace RAV.Scripts.Gameplay.Robots
             }
 
             if (_deathSpectatorPhase == DeathSpectatorPhase.AllyFollow
-                && !IsLiveBattleVehicle(_spectatorTarget))
+                && !IsSpectatorCandidate(_spectatorTarget))
             {
                 BeginSpectatorTargetLossHold();
             }
         }
 
-        private void TryResolveKillerTarget()
-        {
-            if (_pendingKillerObjectId < 0
-                || !VehicleColliderRegistry.TryGetRoot(_pendingKillerObjectId, out VehicleRoot killerRoot)
-                || !IsLiveBattleVehicle(killerRoot))
-            {
-                return;
-            }
-
-            _pendingKillerObjectId = -1;
-            SetSpectatorTarget(killerRoot, DeathSpectatorPhase.KillerIntro, true);
-        }
-
         private void CycleSpectatorTargets()
         {
-            if (_deathSpectatorPhase == DeathSpectatorPhase.KillerDelay
-                || _deathSpectatorPhase == DeathSpectatorPhase.KillerIntro)
+            if (_deathSpectatorPhase == DeathSpectatorPhase.SideView)
             {
                 return;
             }
@@ -589,7 +556,7 @@ namespace RAV.Scripts.Gameplay.Robots
                     continue;
                 }
 
-                SetSpectatorTarget(candidate, DeathSpectatorPhase.AllyFollow, false);
+                SetSpectatorTarget(candidate);
                 return;
             }
         }
@@ -631,7 +598,7 @@ namespace RAV.Scripts.Gameplay.Robots
                     continue;
                 }
 
-                SetSpectatorTarget(candidate, DeathSpectatorPhase.AllyFollow, false);
+                SetSpectatorTarget(candidate);
                 return true;
             }
 
@@ -705,22 +672,9 @@ namespace RAV.Scripts.Gameplay.Robots
             }
         }
 
-        private bool IsAllowedSpectatorTarget(VehicleRoot target, bool allowAutomaticKillerTarget)
+        private void SetSpectatorTarget(VehicleRoot target)
         {
-            if (allowAutomaticKillerTarget)
-            {
-                return IsLiveBattleVehicle(target);
-            }
-
-            return IsSpectatorCandidate(target);
-        }
-
-        private void SetSpectatorTarget(
-            VehicleRoot target,
-            DeathSpectatorPhase phase,
-            bool allowAutomaticKillerTarget)
-        {
-            if (target == null || !IsAllowedSpectatorTarget(target, allowAutomaticKillerTarget))
+            if (!IsSpectatorCandidate(target))
             {
                 EnterDeathWreck();
                 return;
@@ -732,14 +686,14 @@ namespace RAV.Scripts.Gameplay.Robots
                 _spectatorCanvasTarget.vehicleHUD.SetWorldCanvasHidden(false);
             }
 
-            UpdateSpectatorVisibilityOverride(phase == DeathSpectatorPhase.KillerIntro ? target : null);
+            UpdateSpectatorVisibilityOverride(null);
             _spectatorTarget = target;
             _spectatorTargetIndex = FindActiveVehicleIndex(target);
             _spectatorCanvasTarget = target;
             _spectatorTargetLossPoseCaptured = false;
             _deathSpectatorTargetLossEndTime = 0f;
-            _deathSpectatorPhase = phase;
-            LogCameraDiagnostics($"SPECTATOR_TARGET_SET phase={phase}");
+            _deathSpectatorPhase = DeathSpectatorPhase.AllyFollow;
+            LogCameraDiagnostics($"SPECTATOR_TARGET_SET phase={_deathSpectatorPhase}");
             if (target.vehicleHUD != null)
             {
                 target.vehicleHUD.SetWorldCanvasHidden(true);
@@ -763,7 +717,6 @@ namespace RAV.Scripts.Gameplay.Robots
 
         private void EnterDeathWreck()
         {
-            _pendingKillerObjectId = -1;
             ClearSpectatorTarget();
             _deathSpectatorPhase = DeathSpectatorPhase.DeathWreck;
             LogCameraDiagnostics("DEATH_WRECK_ENTER");
@@ -817,9 +770,7 @@ namespace RAV.Scripts.Gameplay.Robots
         private void EndDeathSpectator()
         {
             ClearSpectatorTarget();
-            _pendingKillerObjectId = -1;
-            _deathSpectatorKillerDelayEndTime = 0f;
-            _deathSpectatorIntroEndTime = 0f;
+            _deathSpectatorSideViewEndTime = 0f;
             _deathSpectatorTargetLossEndTime = 0f;
             _deathSpectatorPhase = DeathSpectatorPhase.Inactive;
             _deathCameraPoseCaptured = false;
@@ -858,8 +809,7 @@ namespace RAV.Scripts.Gameplay.Robots
         {
             if (IsDeathSpectatorActive)
             {
-                if (_deathSpectatorPhase == DeathSpectatorPhase.KillerIntro
-                    || _deathSpectatorPhase == DeathSpectatorPhase.AllyFollow)
+                if (_deathSpectatorPhase == DeathSpectatorPhase.AllyFollow)
                 {
                     if (IsLiveBattleVehicle(_spectatorTarget))
                     {
@@ -891,7 +841,7 @@ namespace RAV.Scripts.Gameplay.Robots
 
         private bool TryApplyHeldCameraPose()
         {
-            if (_deathSpectatorPhase == DeathSpectatorPhase.KillerDelay && _deathCameraPoseCaptured)
+            if (_deathSpectatorPhase == DeathSpectatorPhase.SideView && _deathCameraPoseCaptured)
             {
                 transform.SetPositionAndRotation(_deathCameraPosition, _deathCameraRotation);
                 return true;
@@ -1034,7 +984,7 @@ namespace RAV.Scripts.Gameplay.Robots
 
         private void UpdateDeathSpectatorInputs()
         {
-            if (_deathSpectatorPhase == DeathSpectatorPhase.KillerDelay
+            if (_deathSpectatorPhase == DeathSpectatorPhase.SideView
                 || _deathSpectatorPhase == DeathSpectatorPhase.AllyTargetLossHold)
             {
                 return;

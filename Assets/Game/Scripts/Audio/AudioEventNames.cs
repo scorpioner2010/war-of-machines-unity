@@ -5,6 +5,7 @@ namespace RAV.Scripts.Audio
         public const string UiSettingsTabs = "UI_Settings_Tabs";
         public const string UiFactionTabs = "UI_Faction_Tabs";
         public const string UiButtonHover = "UI_Button_Hover";
+        public const string UiEnemyDestroyed = "UI_Enemy_Destroyed";
         public const string UiButtonClick = "UI_Button_Click";
         public const string UiActionConfirm = "UI_Action_Confirm";
         public const string UiActionDenied = "UI_Action_Denied";
@@ -49,6 +50,7 @@ namespace RAV.Scripts.Audio
         public const string GroundHit = "Combat_Ground_Hit";
         public const string HullBreak = "Combat_Hull_Break";
         public const string StandardShot = "Cannon_Medium_Shot";
+        public const string TierFourShot = "Cannon_Tier_IV";
         public const string HeavyShot = "Cannon_Heavy_Shot";
         public const string NoPenetrationTurret = "Combat_NoPenetration_Turret";
         public const string NoPenetrationHull = "Combat_NoPenetration_Hull";

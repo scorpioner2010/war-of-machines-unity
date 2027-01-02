@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Cysharp.Threading.Tasks;
 using FishNet.Object;
 using FishNet.Object.Synchronizing;
+using RAV.Scripts.Audio;
 using RAV.Scripts.Diagnostics;
 using RAV.Scripts.Networking.Lobby;
 using UnityEngine;
@@ -78,6 +79,8 @@ namespace RAV.Scripts.Gameplay.Robots
 
             if (IsOwner)
             {
+                _lastKills = Kills.Value;
+                Kills.OnChange += HandleKillsChanged;
                 playerRoot.Init();
                 SetNickNameProcessAsync().Forget();
             }
@@ -85,8 +88,22 @@ namespace RAV.Scripts.Gameplay.Robots
 
         public override void OnStopClient()
         {
+            Kills.OnChange -= HandleKillsChanged;
             Team.OnChange -= HandleTeamChanged;
             base.OnStopClient();
+        }
+
+        private int _lastKills;
+
+        private void HandleKillsChanged(int previous, int next, bool asServer)
+        {
+            if (asServer || !IsOwner) return;
+            if (next > _lastKills)
+            {
+                SoundCaller.PlayUi(AudioEventNames.UiEnemyDestroyed);
+                CommanderRadio.Speak(RadioCue.Kill);
+            }
+            _lastKills = next;
         }
 
         private void HandleTeamChanged(MatchTeam previous, MatchTeam next, bool asServer)

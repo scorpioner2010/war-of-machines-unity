@@ -64,7 +64,7 @@ Material:
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _Sky:
-        m_Texture: {fileID: 8900000, guid: 2993e8408427534408816e1bc48c9402, type: 3}
+        m_Texture: {fileID: 8900000, guid: e71fc492f440446b99875b8e1df890ba, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _Texture2D:
@@ -119,7 +119,7 @@ Material:
     - _DstBlendAlpha: 10
     - _EnableBlendModePreserveSpecularLighting: 0
     - _EnableFogOnTransparent: 1
-    - _Exposure: 0.0035
+    - _Exposure: 1
     - _Fresnel: 3
     - _NormalStrength: 0.01
     - _Normal_Strength: 0.09
@@ -137,6 +137,7 @@ Material:
     - _Rim_Falloff: 2.21
     - _Rim_Normal_Mask: 0.63
     - _Rim_Smoothness: 0.1
+    - _SkyRotation: 244
     - _Smoothness: 0.88
     - _Speed: 0.02
     - _SrcBlend: 5
