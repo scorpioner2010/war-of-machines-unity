@@ -23,6 +23,27 @@ namespace RAV.Editor.Tests
                 new[] { _vehicle }).Resolve(_node);
         }
 
+        [TestCase(499, 1)]
+        [TestCase(500, 0)]
+        public void PremiumCardUsesOnlyAdamant(int balance, int missing)
+        {
+            var node = new VehicleNode { id = 50, code = "nv_l2_bastion", level = 2, isVisible = true };
+            var profile = new PlayerProfile { adamant = balance, bolts = missing * 100000 };
+            var result = new VehicleResearchProgressResolver(profile, new VehicleGraph(),
+                new[] { new VehicleLite { id = 50, code = node.code, isVisible = false } }).Resolve(node);
+            Assert.AreEqual(VehicleResearchStatus.AvailableToBuy, result.Status);
+            Assert.AreEqual(missing, result.MissingAdamant);
+            Assert.IsFalse(result.IsResearchUnlocked);
+            var instance = Object.Instantiate(AssetDatabase.LoadAssetAtPath<TreeItem>(Prefab));
+            try
+            {
+                instance.ApplyVisualState(result);
+                Assert.AreEqual("500", instance.priceValue.text);
+                Assert.AreEqual("Adamant", instance.transform.Find("Bolt").GetComponent<Image>().sprite.name);
+            }
+            finally { Object.DestroyImmediate(instance.gameObject); }
+        }
+
         [Test]
         public void TreeUsesLandscapeNodes()
         {

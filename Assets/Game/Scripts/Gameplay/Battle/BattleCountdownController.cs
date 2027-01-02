@@ -114,6 +114,7 @@ namespace RAV.Scripts.Gameplay.Battle
             BattleCountdownGate.EndClient();
             view?.Hide();
             _countdownRoutine = null;
+            CommanderRadio.Speak(RadioCue.Start);
             StartCoroutine(NotifyServerCountdownFinished());
         }
 

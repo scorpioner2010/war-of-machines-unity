@@ -90,6 +90,20 @@ namespace RAV.Scripts.UI.Tree
             Dictionary<int, List<int>> nodeIdsByDepth = GroupByDepth(state, depths);
             RefineLayerOrder(state, nodeIdsByDepth);
 
+            int premiumId = 0;
+            int widest = 0;
+            foreach (var layer in nodeIdsByDepth.Values)
+            {
+                int id = layer.Find(key => state.NodesById[key].code == "nv_l2_bastion");
+                if (id > 0)
+                {
+                    premiumId = id;
+                    layer.Remove(id);
+                    layer.Add(id);
+                }
+                widest = Mathf.Max(widest, layer.Count - (id > 0 ? 1 : 0));
+            }
+
             float rowStep = Mathf.Max(1f, nodeSize.y + Mathf.Max(0f, verticalGap));
             float bottomY = -(nodeIdsByDepth.Count - 1) * rowStep * 0.5f;
             float columnStep = Mathf.Max(1f, nodeSize.x + Mathf.Max(0f, horizontalGap));
@@ -98,7 +112,8 @@ namespace RAV.Scripts.UI.Tree
             foreach (KeyValuePair<int, List<int>> layer in nodeIdsByDepth)
             {
                 List<int> nodeIds = layer.Value;
-                float layerStartX = -(nodeIds.Count - 1) * columnStep * 0.5f;
+                int regular = nodeIds.Count - (nodeIds.Contains(premiumId) ? 1 : 0);
+                float layerStartX = -(regular - 1) * columnStep * 0.5f;
                 float y = bottomY + layer.Key * rowStep;
                 for (int nodeIndex = 0; nodeIndex < nodeIds.Count; nodeIndex++)
                 {
@@ -106,7 +121,7 @@ namespace RAV.Scripts.UI.Tree
                     placements[nodeId] = new TreeGraphNodePlacement(
                         state.NodesById[nodeId],
                         layer.Key,
-                        new Vector2(layerStartX + nodeIndex * columnStep, y));
+                        new Vector2(nodeId == premiumId ? Mathf.Max(1f, widest * .5f) * columnStep : layerStartX + nodeIndex * columnStep, y));
                 }
             }
 

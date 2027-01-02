@@ -311,6 +311,7 @@ namespace RAV.Scripts.Audio
                 return;
             }
 
+            CommanderRadio.StopSelection();
             _battleAudioActive = true;
             PlayMusic(AudioEventNames.BattleMusic);
             var wind = _in.resources.GetResource(AudioEventNames.BattleAir, SoundType.Sfx);

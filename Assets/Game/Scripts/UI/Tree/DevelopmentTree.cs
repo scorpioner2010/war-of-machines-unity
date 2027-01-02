@@ -274,8 +274,9 @@ namespace RAV.Scripts.UI.Tree
             foreach (TreeItem card in view.ItemMap.Values)
             {
                 if (card == null || card.Status == VehicleResearchStatus.Hidden) continue;
-                visible++;
                 if (card.Status == VehicleResearchStatus.Owned) owned++;
+                if (card.IsPremium) continue;
+                visible++;
                 if (card.Status == VehicleResearchStatus.Owned || card.Status == VehicleResearchStatus.AvailableToBuy)
                     completed++;
             }
@@ -825,7 +826,12 @@ namespace RAV.Scripts.UI.Tree
                 return;
             }
 
-            if (info.Profile.bolts < vehicle.purchaseCost)
+            if (progress.Premium && info.Profile.adamant < VehicleResearchProgress.PremiumPrice)
+            {
+                Popup.ShowText(VehicleCardInfo.PremiumText("Not enough adamant", "Недостатньо адаманту", "Недостаточно адаманта"), Color.red);
+                return;
+            }
+            if (!progress.Premium && info.Profile.bolts < vehicle.purchaseCost)
             {
                 SoundCaller.PlayUi(AudioEventNames.UiInsufficientBolts);
                 Popup.ShowText(ClientLocalizationRuntime.Translate("Not enough bolts.\nprice: " + vehicle.purchaseCost), Color.red);
@@ -833,6 +839,7 @@ namespace RAV.Scripts.UI.Tree
             }
 
             Popup.ShowText(
+                progress.Premium ? string.Format(VehicleCardInfo.PremiumText("Buy {0} for {1} adamant?", "Купити {0} за {1} адаманту?", "Купить {0} за {1} адаманта?"), progress.Node.name, VehicleResearchProgress.PremiumPrice) :
                 string.Format(ClientLocalizationRuntime.Translate("Buy {0} for {1} bolts?"), progress.Node.name, VehicleCardInfo.Number(vehicle.purchaseCost)),
                 Color.green,
                 () =>
@@ -1119,6 +1126,10 @@ namespace RAV.Scripts.UI.Tree
                 return (false, "Vehicle is not researched.");
             }
 
+            if (progress.Premium)
+            {
+                return progress.MissingAdamant == 0 ? (true, string.Empty) : (false, "Not enough Adamant.");
+            }
             if (profileResult.profile.bolts < vehicleResult.vehicle.purchaseCost)
             {
                 return (false, "Not enough bolts.\nprice: " + vehicleResult.vehicle.purchaseCost);

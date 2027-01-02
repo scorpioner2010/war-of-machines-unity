@@ -74,6 +74,9 @@ namespace RAV.Scripts.UI
             new Dictionary<RectTransform, Vector2>();
 
         private VehicleSlotVehicleData _mainMenuVehicle;
+        [SerializeField] private Image currencyIcon, researchIcon;
+        [SerializeField] private TMP_Text researchLabel;
+        [SerializeField] private Sprite adamantIcon, boltIcon;
         private VehicleResearchProgress _developmentProgress;
         private string _mainMenuExperience = string.Empty;
         private Action<VehicleResearchProgress> _buyAction;
@@ -335,6 +338,9 @@ namespace RAV.Scripts.UI
             SetVehicleImage(node.code, !progress.IsVisible);
             SetLevelIcon(node.level);
             var info = new VehicleCardInfo(progress);
+            if (currencyIcon != null) currencyIcon.sprite = progress.Premium ? adamantIcon : boltIcon;
+            if (researchIcon != null) researchIcon.enabled = !progress.Premium;
+            if (researchLabel != null) researchLabel.enabled = !progress.Premium;
             SetText(researchPrice, info.Xp);
             SetText(purchasePrice, info.Bolts);
             SetText(ownership, info.Label);
@@ -398,7 +404,7 @@ namespace RAV.Scripts.UI
             if (buyButton != null)
             {
                 buyButton.gameObject.SetActive(buy);
-                buyButton.interactable = buy && progress.MissingBolts == 0;
+                buyButton.interactable = buy && progress.MissingBolts == 0 && progress.MissingAdamant == 0;
             }
 
             if (researchButton != null)

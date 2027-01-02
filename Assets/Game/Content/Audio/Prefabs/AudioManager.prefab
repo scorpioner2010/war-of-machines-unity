@@ -223,131 +223,453 @@ MonoBehaviour:
     robotGroups:
     - robotTarget: common
       clips:
+      - name: Hangar_EN_ia_l1_starter
+        volume: 0.45
+        delay: 0
+        clips:
+        - clip: {fileID: 8300000, guid: 72cc6cd256975b20bb7cfba364afc6d5, type: 3}
+          volume: 1
+      - name: Hangar_EN_ia_l2_colossus
+        volume: 0.45
+        delay: 0
+        clips:
+        - clip: {fileID: 8300000, guid: 15065b493ee55769bc8653941b468fe0, type: 3}
+          volume: 1
+      - name: Hangar_EN_ia_l2_guardian
+        volume: 0.45
+        delay: 0
+        clips:
+        - clip: {fileID: 8300000, guid: f4ff0689d1c3579a92442ec0758d2609, type: 3}
+          volume: 1
+      - name: Hangar_EN_ia_l2_scout
+        volume: 0.45
+        delay: 0
+        clips:
+        - clip: {fileID: 8300000, guid: 2d85d54ed8e6509b873593984cd5eb11, type: 3}
+          volume: 1
+      - name: Hangar_EN_nv_l1_starter
+        volume: 0.45
+        delay: 0
+        clips:
+        - clip: {fileID: 8300000, guid: a16fbe275977576eb91144c5f170cffd, type: 3}
+          volume: 1
+      - name: Hangar_EN_nv_l1_starter_16
+        volume: 0.45
+        delay: 0
+        clips:
+        - clip: {fileID: 8300000, guid: d0872fb17164546fa7cbb22c93481e84, type: 3}
+          volume: 1
+      - name: Hangar_EN_nv_l2_bastion
+        volume: 0.45
+        delay: 0
+        clips:
+        - clip: {fileID: 8300000, guid: 05927641d534597e987661061cc43dea, type: 3}
+          volume: 1
+      - name: Hangar_EN_nv_l2_colossus
+        volume: 0.45
+        delay: 0
+        clips:
+        - clip: {fileID: 8300000, guid: 89b2f10e76c8550781fec881d2cc9c1e, type: 3}
+          volume: 1
+      - name: Hangar_EN_nv_l2_guardian
+        volume: 0.45
+        delay: 0
+        clips:
+        - clip: {fileID: 8300000, guid: 33d5b711647d5fc9a70fdd68b1f45746, type: 3}
+          volume: 1
+      - name: Hangar_EN_nv_l2_scout
+        volume: 0.45
+        delay: 0
+        clips:
+        - clip: {fileID: 8300000, guid: ad640c09403155eea523a64e0d8f28d6, type: 3}
+          volume: 1
       - name: RAV_EN_Block
         volume: 0.45
         delay: 0
         clips:
-        - clip: {fileID: 8300000, guid: 06282080d26b44f1928b79304fd070c7, type: 3}
+        - clip: {fileID: 8300000, guid: caebee6998a356bd812e1b5a480c57b7, type: 3}
           volume: 1
-      - name: RAV_EN_Damage
+        - clip: {fileID: 8300000, guid: c481e28823c35a139d9059bc44ec0d60, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: 4144b13111925b3a8d464e0f1beb4b21, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: 5d568061377254dcad43cb39dec361e7, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: 140af457443f594a829cd84be5c8d1fc, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: 0de815412c43593c9b517b442859f499, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: c95b19d994bc5530ae6af0c5378f0d15, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: 26e07494bdde5f6e89004e6c8230b608, type: 3}
+          volume: 1
+      - name: RAV_EN_Cancel
         volume: 0.45
         delay: 0
         clips:
-        - clip: {fileID: 8300000, guid: 7ade216928ee45d19f0d6dc7c1879815, type: 3}
+        - clip: {fileID: 8300000, guid: 2ddc87614ec45b94a05b9b58a7b45b07, type: 3}
           volume: 1
-      - name: RAV_EN_Hit
-        volume: 0.45
-        delay: 0
-        clips:
-        - clip: {fileID: 8300000, guid: d2ae2788299048ceb5954f8e0cdfd218, type: 3}
+        - clip: {fileID: 8300000, guid: d82776db15725b3b82062242674bda2f, type: 3}
           volume: 1
-      - name: RAV_EN_Kill
-        volume: 0.45
-        delay: 0
-        clips:
-        - clip: {fileID: 8300000, guid: 08557a858ec148beb44a99151f9f04a5, type: 3}
+        - clip: {fileID: 8300000, guid: 9b5dc4a2355c55bd84836c31fd75ca5d, type: 3}
           volume: 1
-      - name: RAV_EN_Offline
-        volume: 0.45
-        delay: 0
-        clips:
-        - clip: {fileID: 8300000, guid: 2eb2ae2cc52e4a90b533b2921272802c, type: 3}
+        - clip: {fileID: 8300000, guid: 17fba107a76751f2b9c50e6953e03871, type: 3}
           volume: 1
       - name: RAV_EN_Pierce
         volume: 0.45
         delay: 0
         clips:
-        - clip: {fileID: 8300000, guid: b2c79a626b6045e7a65f9c6a7c6bc7b3, type: 3}
+        - clip: {fileID: 8300000, guid: 46ee137a85415643bf5bda712b4a3063, type: 3}
           volume: 1
-      - name: RAV_EN_Ready
+        - clip: {fileID: 8300000, guid: 7d841819b4f85a739df85efdf55c1f0a, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: d7c340fc94595f2ab3f0dd03b2c45a71, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: 9dd78f80aac355b4805f84d48c924b73, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: 7e1a633ff55c5266bfae95a075912772, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: 2e8f64073c4653c7ae87832d84a1c5ce, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: eafd54b6988e5cfca3f1051c678c6d4b, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: 7f5122fc4b2b5a3eb3b1c254172ea53f, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: db00a894a0ee51b4ae56ae656467ec7f, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: 000049f5071156918103e661ed02bd99, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: ae085b9d144555b69eed99ea2693fc7c, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: cb52eefe8f69581a8f1e32e9317c8024, type: 3}
+          volume: 1
+      - name: RAV_EN_Kill
         volume: 0.45
         delay: 0
         clips:
-        - clip: {fileID: 8300000, guid: 878dc7e2aaa84f71ae41406dc5eb771d, type: 3}
+        - clip: {fileID: 8300000, guid: cc9c8aae8c385905a25cd908409ea007, type: 3}
           volume: 1
-      - name: RAV_UA_Block
+        - clip: {fileID: 8300000, guid: dc086b50d5d75b6daf13f04b399a016b, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: 3d3573a5bdd956e8b858c5cf68f4a6ff, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: 8338fa50b2d95dd09a855182dadced13, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: 26504b3106d154108dae0f620d2dfc11, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: 20284c8210a75dd198ddf03cd07db488, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: 6ddf72e518dd5cd99fae3acd85ad05c6, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: 1291a697d72b57979b6ba177606aa661, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: 171baebac0d253aebcd64391d89f5e15, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: 49bec6d2cb9c5197805911ce718dbaa5, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: 86c5e1b7240a557cbcce9e6391a7fd3a, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: 9b42ea5fc6ef5d4a895f55b25d2b5b3f, type: 3}
+          volume: 1
+      - name: RAV_EN_Lock
         volume: 0.45
         delay: 0
         clips:
-        - clip: {fileID: 8300000, guid: 5c741d4e345c4630a70d41317af67fa6, type: 3}
+        - clip: {fileID: 8300000, guid: fd32529369145e218b4384dae644f474, type: 3}
           volume: 1
-      - name: RAV_UA_Damage
+        - clip: {fileID: 8300000, guid: ffb8967d0d9d5cdf907047583a38c2ce, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: 7d7c06ff24d25a9892ba3e0cac08f4e9, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: b6e2e889d28553e48c0612a32ff6f50d, type: 3}
+          volume: 1
+      - name: RAV_EN_Lost
         volume: 0.45
         delay: 0
         clips:
-        - clip: {fileID: 8300000, guid: 7684b8b4b4464cc4afebb481388de1ef, type: 3}
+        - clip: {fileID: 8300000, guid: 0270008733575901a2ada1ef60d048c9, type: 3}
           volume: 1
-      - name: RAV_UA_Hit
+        - clip: {fileID: 8300000, guid: 9b9acc8423e45005b22ea559a3eb1c2c, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: 17535cb0bc1e5bf3803bc149fa375146, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: e19d3d5658b15d47a22f675bc8b09df8, type: 3}
+          volume: 1
+      - name: RAV_EN_Start
         volume: 0.45
         delay: 0
         clips:
-        - clip: {fileID: 8300000, guid: aa1f7ef2538a418ca5dde787d6a4428d, type: 3}
+        - clip: {fileID: 8300000, guid: 6ab0634e8fe059259322118a51282166, type: 3}
           volume: 1
-      - name: RAV_UA_Kill
-        volume: 0.45
-        delay: 0
-        clips:
-        - clip: {fileID: 8300000, guid: d52965bc379048cbb9cffc4b66332a3a, type: 3}
+        - clip: {fileID: 8300000, guid: 7e40179f354153b8a909935866c4d98e, type: 3}
           volume: 1
-      - name: RAV_UA_Offline
-        volume: 0.45
-        delay: 0
-        clips:
-        - clip: {fileID: 8300000, guid: 12db53c7336b4d389012c0740b66c182, type: 3}
+        - clip: {fileID: 8300000, guid: d8c007c648985f73ae813658a0bd5af1, type: 3}
           volume: 1
-      - name: RAV_UA_Pierce
-        volume: 0.45
-        delay: 0
-        clips:
-        - clip: {fileID: 8300000, guid: 1f14fd4e2e70406fae0cc62e3a4b675e, type: 3}
+        - clip: {fileID: 8300000, guid: 0da583eb855e5805a02069d9e62430d5, type: 3}
           volume: 1
-      - name: RAV_UA_Ready
-        volume: 0.45
-        delay: 0
-        clips:
-        - clip: {fileID: 8300000, guid: 6a0d6de612734c6aa48f352640ecfa70, type: 3}
+        - clip: {fileID: 8300000, guid: 82c9a44cef7859659fd2a5a8ced4fbaa, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: ebac9def002d57a1be80df05c105c426, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: acd768733d3054fbbc4684bfc2fe4e24, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: 525b51b2832e5eacab94bf577969fe4a, type: 3}
           volume: 1
       - name: RAV_RU_Block
         volume: 0.45
         delay: 0
         clips:
-        - clip: {fileID: 8300000, guid: de9e1c000c9740e5b98395cc3af06f68, type: 3}
+        - clip: {fileID: 8300000, guid: 7f8609582cc75acea0f0e96f566990ca, type: 3}
           volume: 1
-      - name: RAV_RU_Damage
+        - clip: {fileID: 8300000, guid: 1695672f4a7f5493929efb8c0f3c5385, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: a1c0cfef338f59ce94b851a1fb441f1c, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: f441bc6293635257ae8f61df54d50911, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: 62f5256b09f55f1ab07c6a321ca11bc3, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: 852fb89d8b7f5380914feaa3105ac6e7, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: 9018121a9b015f18b0bf263b4ba9377a, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: c595e538072e555ca8bb8982ad076f77, type: 3}
+          volume: 1
+      - name: RAV_RU_Cancel
         volume: 0.45
         delay: 0
         clips:
-        - clip: {fileID: 8300000, guid: d55f42e04dc54987aca88407092bff06, type: 3}
+        - clip: {fileID: 8300000, guid: 620a89bd82cd5e289dd87fcbe55104f0, type: 3}
           volume: 1
-      - name: RAV_RU_Hit
-        volume: 0.45
-        delay: 0
-        clips:
-        - clip: {fileID: 8300000, guid: d1de5ce0c53f4cdf8bf28e3744be255f, type: 3}
+        - clip: {fileID: 8300000, guid: 14636203c05951fb8c5bc3b93e9b4134, type: 3}
           volume: 1
-      - name: RAV_RU_Kill
-        volume: 0.45
-        delay: 0
-        clips:
-        - clip: {fileID: 8300000, guid: c05d49ae81af458781f017874ae6af2f, type: 3}
+        - clip: {fileID: 8300000, guid: 6468ad46383d567ebc41f567ff461c5e, type: 3}
           volume: 1
-      - name: RAV_RU_Offline
-        volume: 0.45
-        delay: 0
-        clips:
-        - clip: {fileID: 8300000, guid: 79c4a7c5715c43459ed6b467bfa230e8, type: 3}
+        - clip: {fileID: 8300000, guid: ec4fb3f77369553eac1531896cf8508a, type: 3}
           volume: 1
       - name: RAV_RU_Pierce
         volume: 0.45
         delay: 0
         clips:
-        - clip: {fileID: 8300000, guid: 2c4b45369cdf4d78a32a49c2af9f58ab, type: 3}
+        - clip: {fileID: 8300000, guid: a5e3f5c68276510786d497cef2c83e80, type: 3}
           volume: 1
-      - name: RAV_RU_Ready
+        - clip: {fileID: 8300000, guid: b67c96dab3a857c2a3505e954c526b4c, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: d5b135063c1350f6961fbe0fa7b34b6b, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: 6574ed1db5665771ba5a76c3a80847a7, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: e518b62316b3566c992db243f74ddbc5, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: c1d6e04169c55534b84711885c94b831, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: 96a44ec1856c5c8f938f0afc60ad4b7e, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: 83cfca757dea5444a4d34f4dc75f8f3c, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: a2eaae37fce15fafaf88b3e2d49b2dc1, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: cf7daeb895c053aab8ee94c22866476a, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: d7152b97331e5862ba0664d9997cb46f, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: dcd1fcc68ea15fcb85d037dcf52fe467, type: 3}
+          volume: 1
+      - name: RAV_RU_Kill
         volume: 0.45
         delay: 0
         clips:
-        - clip: {fileID: 8300000, guid: 217d3e58a9e94ffabb18a2e4953842cc, type: 3}
+        - clip: {fileID: 8300000, guid: 571067c80e655dc79e08f3528e36ca75, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: 8fdb95ead19c5a1cb3d13cb59d6b6b43, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: 797364de54135b91bb7fb238ea796206, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: db576216fbc159faa9da678df8f20e14, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: 27b9925be9e550daabe0cb460320a439, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: 2b34a6f6d5415d149bd99c22d66c593d, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: 69393da0cf3c5611a0a88fab379f8e46, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: cc3733a6c91a5adcacb6e9323fc1b1a7, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: 15b96a4f69135e5e83527b8b9477888e, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: f5d81f1d201458bbae52c5dbbb276b60, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: 65a375a00fa05bcf822952dcb1c89129, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: dc2bccbfc04e57c1a9f85bf07258328c, type: 3}
+          volume: 1
+      - name: RAV_RU_Lock
+        volume: 0.45
+        delay: 0
+        clips:
+        - clip: {fileID: 8300000, guid: 5f54cb4968675c818b0dfdc6c8c10efa, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: 801d8e7a8eb657b3bf0f2125cc1d5f5d, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: 9a89856a4da4598096a614dee300160c, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: f9d91c9d9615534abcec06b0a278ef13, type: 3}
+          volume: 1
+      - name: RAV_RU_Lost
+        volume: 0.45
+        delay: 0
+        clips:
+        - clip: {fileID: 8300000, guid: 3ceb2d4c1a71596e8541e2ef7f0b4dab, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: 58679fc20f325ef6941eccf5d8a8df23, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: 300a9ba5081e585a9eb6ca6f383ae80f, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: 89ef23a71336509f8a0e2b39eeaa2ecd, type: 3}
+          volume: 1
+      - name: RAV_RU_Start
+        volume: 0.45
+        delay: 0
+        clips:
+        - clip: {fileID: 8300000, guid: 56695039d7a25950aa4a4855e8d8e467, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: c6e4a52bec945d4f9012c6ac223fd120, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: 8653c6f7fb0855878eabc04932cfd564, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: 371ebb587dcc5422bc5a176303a466f6, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: a9c3c698d90159beb89bbead0dde1498, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: a5c2abd649b259b8ad9f15f47a65e580, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: 1ad2aac8208a5f11b59b73267226a0ad, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: 51af807775f45cfb8b16dfec58a11516, type: 3}
+          volume: 1
+      - name: RAV_UA_Block
+        volume: 0.45
+        delay: 0
+        clips:
+        - clip: {fileID: 8300000, guid: 001abea037f9520eab5734e3212bc38d, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: 7fea14914fef5696b3606179979cf8b6, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: 75647402cddb5a6cb1b27453dee5c68e, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: fd5c932436e15335872f455b067c6306, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: 9df2881e0df9576db0ca8a03b79ea76c, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: 66bb57564ef45ecd93c21efa6a5e039a, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: f152ee7fe87d500683b7b1e1f685f492, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: 35fad7c9f26c5e4ba0e749e8eae2f3a8, type: 3}
+          volume: 1
+      - name: RAV_UA_Cancel
+        volume: 0.45
+        delay: 0
+        clips:
+        - clip: {fileID: 8300000, guid: 8f07e785fb5f58b5b59ca6cc7bcd434d, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: 663155c0d86452e1bae4e9951e9adf2f, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: 2b9c24b9d8935b2a8b33c950e07b230c, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: a70f150e92485d0b8981af2daef8e532, type: 3}
+          volume: 1
+      - name: RAV_UA_Pierce
+        volume: 0.45
+        delay: 0
+        clips:
+        - clip: {fileID: 8300000, guid: fae382fda92d5101931bafb915dbb44f, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: 675dfe52131a5d18a4def853ce28f4bb, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: 5c754c403c435882a3ab21c38b9e3cbf, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: 5b8807d163c7580ca1349b8b1049a72b, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: 591b1d4a711d59aeba2db59d2a054af2, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: 9b23713c94985604b281fc4ec7b78d16, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: 4429a0c7895255f8a4c54e3e771f46bd, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: aa1031765ef458f49eccf77cedaf548e, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: 78793a03049e5f189f3b967974284126, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: 9934a201f3445a53a35dd00c3f9fa7bb, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: 273a4092951e5cabb7f57028cde00b66, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: 047edb802be25462b9049ae26e4caab2, type: 3}
+          volume: 1
+      - name: RAV_UA_Kill
+        volume: 0.45
+        delay: 0
+        clips:
+        - clip: {fileID: 8300000, guid: f12c42d0c961567b903341ae4f753de1, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: 57a5abb7dffa57bbab5261fd15d7bc70, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: 1d4607055fa45c6391f4eb3a9ac0ee2a, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: ef653b0ad9fe50d88cca977fd7062224, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: 8640944e74ff555fab06f8ca82c655fb, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: 8e2354d51fdc57c3803d8bf796db8751, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: 91d0a63aea5f5a2d9a95070e20cfbafb, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: f41830f181ba52b7b04d04dbb11362f4, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: dbd0ee6dd70252469d107700bb6b2fa5, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: 19e9216ffb575b7f86e8543fc422ffa8, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: c6606d4b904e56e1bb49244ef776ce71, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: d025127f66165955a5196602accd2170, type: 3}
+          volume: 1
+      - name: RAV_UA_Lock
+        volume: 0.45
+        delay: 0
+        clips:
+        - clip: {fileID: 8300000, guid: 8facf8146df35d6da6cc39c765253457, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: 46cd1abae11354949b87794e31dbbecd, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: 121b7f41b26257768276f757c8f1dd57, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: 167036a4c619505f98fa40b2f70cab2c, type: 3}
+          volume: 1
+      - name: RAV_UA_Lost
+        volume: 0.45
+        delay: 0
+        clips:
+        - clip: {fileID: 8300000, guid: c5163004e4a95e77a73244b9fc392422, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: c422ce802ee65de6be897180cec183be, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: 4d7f025c6f54510599c8e54433c86949, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: 160036870a5f5fe294bdb018d1d4524f, type: 3}
+          volume: 1
+      - name: RAV_UA_Start
+        volume: 0.45
+        delay: 0
+        clips:
+        - clip: {fileID: 8300000, guid: 24b245e6b775548c88e3b95c413886e0, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: c66fd7b2944b5919899684785c092ed5, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: b9f2b18afc7052469fe29e72d98753db, type: 3}
+          volume: 1
+        - clip: {fileID: 8300000, guid: db7eb6c521475f51b6104d567f38bc77, type: 3}
           volume: 1
       - name: Cannon_Distant
         volume: 0.48250

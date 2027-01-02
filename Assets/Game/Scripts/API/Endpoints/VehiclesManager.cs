@@ -95,8 +95,6 @@ namespace RAV.Scripts.API
             }
 
             VehicleGraph graph = JsonUtility.FromJson<VehicleGraph>(result.response);
-            if (graph?.nodes != null)
-                graph.nodes = System.Array.FindAll(graph.nodes, node => node?.code != "nv_l2_bastion");
             NormalizeVehicleGraph(graph);
             return (true, result.response, graph);
         }

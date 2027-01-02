@@ -35,11 +35,17 @@ namespace RAV.Scripts.UI.Tree
         [SerializeField] private Sprite hangar, combat, researched, research, locked;
         [SerializeField] private Image statusBand;
 
+        [SerializeField] private Image currencyIcon, xpIcon;
+        [SerializeField] private Sprite adamantIcon, boltIcon;
+        public bool IsPremium { get; private set; }
         public VehicleResearchStatus Status { get; private set; }
 
         public void ApplyVisualState(VehicleResearchProgress progress)
         {
             Status = progress.Status;
+            IsPremium = progress.Premium;
+            if (currencyIcon != null) currencyIcon.sprite = IsPremium ? adamantIcon : boltIcon;
+            if (xpIcon != null) xpIcon.enabled = !IsPremium;
             var info = new VehicleCardInfo(progress);
             image.color = info.Hidden ? Color.black :
                 progress.Status == VehicleResearchStatus.LockedByResearch
@@ -70,6 +76,13 @@ namespace RAV.Scripts.UI.Tree
         public readonly string Label, Xp, Bolts;
         public readonly Color Tint;
 
+        internal static string PremiumText(string en, string ua, string ru) => ClientLanguageService.Current switch
+        {
+            ClientLanguage.Ukrainian => ua,
+            ClientLanguage.Russian => ru,
+            _ => en
+        };
+
         public VehicleCardInfo(VehicleResearchProgress p)
         {
             Hidden = p.Status == VehicleResearchStatus.Hidden;
@@ -78,6 +91,17 @@ namespace RAV.Scripts.UI.Tree
             Xp = Hidden ? "-" : p.HasVariableResearchPrice
                 ? Format("from {0}", Number(p.RequiredXp)) : Number(p.RequiredXp);
             Bolts = Hidden || p.Vehicle == null ? "-" : Number(p.PurchaseCost);
+            if (p.Premium && !Hidden)
+            {
+                Xp = "PREMIUM";
+                Bolts = Number(VehicleResearchProgress.PremiumPrice);
+                if (!p.IsOwned)
+                {
+                    Label = PremiumText("Adamant", "Адамант", "Адамант");
+                    Tint = new Color32(255, 198, 83, 255);
+                    return;
+                }
+            }
             (string key, Color32 tint) = p.Status switch
             {
                 VehicleResearchStatus.Owned when InBattle => ("In combat", new Color32(255, 157, 112, 255)),
@@ -93,6 +117,10 @@ namespace RAV.Scripts.UI.Tree
 
         public string Hint(VehicleResearchProgress p)
         {
+            if (p.Premium && !p.IsOwned)
+                return p.MissingAdamant > 0
+                    ? PremiumText("Adamant needed", "Бракує адаманту", "Не хватает адаманта") + "  " + Number(p.MissingAdamant)
+                    : PremiumText("Adamant only", "Лише за адамант", "Только за адамант");
             var source = p.PredecessorName == "previous vehicle" || string.IsNullOrEmpty(p.PredecessorName)
                 ? ClientLocalizationRuntime.Translate("previous vehicle") : p.PredecessorName;
             switch (p.Status)

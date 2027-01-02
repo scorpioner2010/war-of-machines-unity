@@ -45,6 +45,7 @@ namespace RAV.Scripts.Gameplay.Robots
 
             if (IsActive)
             {
+                CommanderRadio.Speak(RadioCue.Cancel);
                 ClearTarget();
                 return false;
             }
@@ -53,6 +54,7 @@ namespace RAV.Scripts.Gameplay.Robots
             if (acquired)
             {
                 SoundCaller.PlayUi(AudioEventNames.UiTargetAcquired);
+                CommanderRadio.Speak(RadioCue.Lock);
             }
 
             return acquired;
@@ -77,14 +79,9 @@ namespace RAV.Scripts.Gameplay.Robots
                 return false;
             }
 
-            if (!IsValidEnemyTarget(_targetRoot))
+            if (!IsValidEnemyTarget(_targetRoot) || !TryGetTargetPoint(out aimPoint))
             {
-                ClearTarget();
-                return false;
-            }
-
-            if (!TryGetTargetPoint(out aimPoint))
-            {
+                CommanderRadio.Speak(RadioCue.Lost);
                 ClearTarget();
                 return false;
             }

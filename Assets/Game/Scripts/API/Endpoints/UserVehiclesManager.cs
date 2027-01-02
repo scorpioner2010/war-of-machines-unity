@@ -140,7 +140,8 @@ namespace RAV.Scripts.API.Endpoints
 
         public static async UniTask<(bool ok, string msg, BuyVehicleResult data)> Buy(string code, string token)
         {
-            string url = HttpLink.APIBase + "/user-vehicles/me/buy/" + code;
+            string url = HttpLink.APIBase + (code == "nv_l2_bastion"
+                ? "/user-vehicles/me/buy-premium/" : "/user-vehicles/me/buy/") + System.Uri.EscapeDataString(code);
 
             var req = new UnityWebRequest(url, UnityWebRequest.kHttpVerbPOST)
             {

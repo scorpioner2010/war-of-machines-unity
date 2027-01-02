@@ -11,16 +11,35 @@ public class BattleAudioEditModeTests
     public void CommanderEventsResolveInBattleBank(string language)
     {
         var bank = Bank;
-        foreach (string cue in new[] {"Pierce","Hit","Block","Kill","Damage","Deflect","Offline","Ready"})
+        var seen = new System.Collections.Generic.HashSet<string>();
+        foreach (string cue in new[] {"Pierce","Block","Kill","Lock","Lost","Cancel","Start"})
         {
             string name = $"RAV_{language}_{cue}";
             var resource = bank.GetResource(name, SoundType.Sfx);
-            CheckClips(resource, 1);
+            int expected = cue == "Pierce" || cue == "Kill" ? 12 :
+                cue == "Block" || (cue == "Start" && language != "UA") ? 8 : 4;
+            CheckClips(resource, expected);
+            Assert.AreEqual(expected, resource.clips.Length);
             foreach (var entry in resource.clips)
             {
-                Assert.AreEqual(name, entry.clip.name);
-                Assert.That(entry.clip.length, Is.InRange(0.3f, 2.1f));
+                StringAssert.StartsWith("RAV_" + language + "_", entry.clip.name);
+                Assert.IsTrue(seen.Add(entry.clip.name), entry.clip.name);
+                Assert.That(entry.clip.length, Is.InRange(0.3f, 3.2f));
             }
+        }
+    }
+
+    [Test]
+    public void HangarNamesResolveOncePerPlayableModel()
+    {
+        var bank = Bank;
+        foreach (var code in new[] { "ia_l1_starter", "ia_l2_scout", "ia_l2_guardian", "ia_l2_colossus",
+            "nv_l1_starter", "nv_l1_starter_16", "nv_l2_scout", "nv_l2_guardian", "nv_l2_colossus", "nv_l2_bastion" })
+        {
+            var resource = bank.GetResource("Hangar_EN_" + code, SoundType.Sfx);
+            CheckClips(resource, 1);
+            Assert.AreEqual(1, resource.clips.Length);
+            Assert.AreEqual("Hangar_EN_" + code, resource.clips[0].clip.name);
         }
     }
 

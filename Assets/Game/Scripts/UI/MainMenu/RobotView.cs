@@ -42,6 +42,17 @@ namespace RAV.Scripts.UI.MainMenu
         private int _buildVersion;
         private int _spawnVersion;
         private int _vehicleSelectionRequestVersion;
+        private int _requestedAnnouncement, _confirmedAnnouncement;
+
+        private void AnnounceConfirmedVehicle(OwnedVehicleDto selected, int version)
+        {
+            if (selected == null || _confirmedAnnouncement != selected.vehicleId ||
+                !IsBuildCurrent(this, version) || _vehicleRoot == null || !_vehicleRoot.gameObject.activeInHierarchy)
+                return;
+
+            _confirmedAnnouncement = 0;
+            RAV.Scripts.Audio.CommanderRadio.AnnounceSelection(selected.code, selected.name);
+        }
         private StandardLoadingOverlay.LoadingRequest _vehicleSelectionLoadingRequest;
         private int _vehicleSellRequestVersion;
         private StandardLoadingOverlay.LoadingRequest _vehicleSellLoadingRequest;
@@ -63,6 +74,7 @@ namespace RAV.Scripts.UI.MainMenu
 
         private void OnDestroy()
         {
+            if (_in == this) RAV.Scripts.Audio.CommanderRadio.StopSelection();
             MenuManager.OnEnable -= HandleMenuEnabled;
             MenuManager.OnDisable -= HandleMenuDisabled;
             BattleSessionClientState.Changed -= HandleBattleSessionChanged;
@@ -277,6 +289,7 @@ namespace RAV.Scripts.UI.MainMenu
             }
 
             await SpawnAsync(vehicleRoot);
+            view.AnnounceConfirmedVehicle(selected, buildVersion);
             GameplayRuntimeDiagnostics.Record("robot_menu_preview_spawned", "vehicle_code", selected.code);
             await UpdateUIAsync(view, buildVersion);
         }
@@ -335,6 +348,7 @@ namespace RAV.Scripts.UI.MainMenu
             if (vehicleRoot != null && IsBuildCurrent(view, buildVersion))
             {
                 await SpawnAsync(vehicleRoot);
+                view.AnnounceConfirmedVehicle(selected, buildVersion);
             }
 
             await UpdateUIAsync(view, buildVersion);
@@ -534,8 +548,12 @@ namespace RAV.Scripts.UI.MainMenu
                 return;
             }
 
+            if (_vehicleSelectionLoadingRequest != null && _vehicleSelectionLoadingRequest.IsActive) return;
+            _requestedAnnouncement = id;
+            _confirmedAnnouncement = 0;
             if (ClientMenuTestMode.TrySelectVehicle(id))
             {
+                _confirmedAnnouncement = id;
                 ProfileServer.UpdateProfile();
                 return;
             }
@@ -832,6 +850,7 @@ namespace RAV.Scripts.UI.MainMenu
 
             if (success)
             {
+                _confirmedAnnouncement = _requestedAnnouncement;
                 try
                 {
                     ProfileServer.UpdateProfile();

@@ -60153,6 +60153,11 @@ MonoBehaviour:
   catalogCosts: {fileID: 8071234000000000000}
   researchPrice: {fileID: 8071234000000000015}
   purchasePrice: {fileID: 8071234000000000027}
+  currencyIcon: {fileID: 8071234000000000019}
+  researchIcon: {fileID: 8071234000000000007}
+  researchLabel: {fileID: 8071234000000000011}
+  adamantIcon: {fileID: 21310004, guid: c2a6548c73d34ac8816e491279cb7323, type: 3}
+  boltIcon: {fileID: 21310002, guid: c2a6548c73d34ac8816e491279cb7323, type: 3}
   ownership: {fileID: 8071234000000000031}
   requirement: {fileID: 8071234000000000035}
   progression: {fileID: 330462040}

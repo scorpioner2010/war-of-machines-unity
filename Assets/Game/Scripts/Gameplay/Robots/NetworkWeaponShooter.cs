@@ -1683,10 +1683,6 @@ namespace RAV.Scripts.Gameplay.Robots
                 {
                     eventName = AudioEventSelector.LocalBlockSound(UnityEngine.Random.Range(0, 4));
                 }
-                else if (targetRoot.IsOwner)
-                {
-                    CommanderRadio.Speak(RadioCue.Damage);
-                }
                 Transform parent = targetRoot.transform;
                 SoundCaller.PlaySfx(eventName, parent, parent.InverseTransformPoint(impactPoint));
                 return;

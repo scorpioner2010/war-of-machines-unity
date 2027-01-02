@@ -24,6 +24,9 @@ namespace RAV.Scripts.UI.Tree
         public bool IsResearched;
         public bool IsResearchUnlocked;
         public int PredecessorVehicleId;
+        public const int PremiumPrice = 500;
+        public bool Premium => Node?.code == "nv_l2_bastion";
+        public int MissingAdamant;
         public int PurchaseCost;
         public int MissingBolts;
         public bool HasVariableResearchPrice;
@@ -35,6 +38,7 @@ namespace RAV.Scripts.UI.Tree
 
     public class VehicleResearchProgressResolver
     {
+        private readonly int _adamant;
         private readonly VehicleGraph _graph;
         private readonly int _bolts;
         private readonly Dictionary<int, OwnedVehicleDto> _ownedByVehicleId = new Dictionary<int, OwnedVehicleDto>();
@@ -44,6 +48,7 @@ namespace RAV.Scripts.UI.Tree
         public VehicleResearchProgressResolver(PlayerProfile profile, VehicleGraph graph, VehicleLite[] vehicles)
         {
             _graph = graph;
+            _adamant = profile?.adamant ?? 0;
             _bolts = profile?.bolts ?? 0;
             IndexOwnedVehicles(profile);
             IndexResearchedVehicles(profile);
@@ -67,6 +72,16 @@ namespace RAV.Scripts.UI.Tree
             progress.IsVisible = node.isVisible && (vehicle == null || vehicle.isVisible);
             progress.IsOwned = IsOwned(node.id);
             progress.IsResearched = IsResearched(node.id);
+
+            if (progress.Premium)
+            {
+                progress.IsVisible = node.isVisible;
+                progress.PurchaseCost = 0;
+                progress.MissingAdamant = System.Math.Max(0, VehicleResearchProgress.PremiumPrice - _adamant);
+                progress.Status = progress.IsOwned ? VehicleResearchStatus.Owned :
+                    node.isVisible && vehicle != null ? VehicleResearchStatus.AvailableToBuy : VehicleResearchStatus.Hidden;
+                return progress;
+            }
 
             if (!progress.IsVisible)
             {

@@ -54,3 +54,5 @@ Foundry upgrades 17 visible meshes with a second Instruments material slot for o
 
 ### Ground feedback and commander radio
 Local armor blocks only use LocalBlockSound (two rear outcomes, one hull, one turret). Deflect is unbound for all three languages. The attacker still receives Block. Bastion shares the N-17 engine and medium shot samples. Track and walker marks emit RAVGroundPuff in world space from the contact sample, limited to nearby visible vehicles.
+
+CommanderRadio plays one randomly selected report from the current language bank for penetration, blocked shots, kills, lock, loss, cancellation or countdown completion. Damage, offline and reload voice lines were retired. RobotView consumes a confirmed manual selection once the matching preview is active. Hangar_EN events use commander gain independently of locale. Whitecap supports both N-4 and N-16 display names.

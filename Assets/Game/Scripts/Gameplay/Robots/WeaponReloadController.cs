@@ -174,7 +174,6 @@ namespace RAV.Scripts.Gameplay.Robots
                         AudioEventSelector.GetReloadReadyEvent(vehicleRoot),
                         vehicleRoot != null ? vehicleRoot.transform.position : transform.position,
                         vehicleRoot?.RuntimeStats?.Code)?.ConfigureForeground(45);
-                    CommanderRadio.Speak(RadioCue.Ready);
                 }
 
                 _wasReloadingForAudio = isReloadingForAudio;

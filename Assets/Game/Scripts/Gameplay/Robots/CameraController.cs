@@ -452,7 +452,7 @@ namespace RAV.Scripts.Gameplay.Robots
             }
 
             LogCameraDiagnostics($"DEATH_BEGIN killerObjectId={killerObjectId}");
-            CommanderRadio.Speak(RadioCue.Offline);
+            CommanderRadio.Offline();
             SoundCaller.PlaySfx(AudioEventNames.OwnRobotDestroyed, vehicleRoot.transform.position)?.ConfigureForeground(20);
             DetachFromVehicleForDeath();
             _deathSpectatorPhase = DeathSpectatorPhase.SideView;
